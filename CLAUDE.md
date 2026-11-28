@@ -74,6 +74,13 @@ php artisan test
 ```
 
 
+## Aturan Rilis Mobile (Android AAB, iOS & Force Update)
+
+Lihat detail lengkap di [AGENTS.md](AGENTS.md) bagian 2:
+- **Samakan versi Android & iOS:** `mobile/pubspec.yaml` (`version: X.Y.Z+BUILD`) adalah sumber tunggal untuk Android (`build.gradle.kts`) dan iOS (`Info.plist` / `project.pbxproj` / Codemagic). Jangan gunakan `--build-name`/`--build-number` yang berbeda antara Android dan iOS, dan selalu push ke `origin/main` agar build iOS sinkron.
+- **Wajib perbarui "Versi Terbaru Saat Ini":** Setiap menaikkan versi rilis mobile ke `X.Y.Z`, selalu update `'latest_mobile_version'` di `config/sims.php` (serta fallback terkait di `MobileVersionSettingPage.php` dan `AuthController.php`) **dan** perbarui setting `app_settings` key `latest_mobile_version` di server produksi (`\App\Models\AppSetting::set('latest_mobile_version', 'X.Y.Z')` + `php artisan optimize:clear`) pada halaman **Force Update Aplikasi** (`/admin/mobile-version-setting-page`).
+- **Jangan** mengubah `min_mobile_version` atau menyalakan `force_mobile_update` secara otomatis kecuali diminta pengguna.
+
 ## Aturan Sesi (lihat juga AGENTS.md)
 
 - **WAJIB** jalankan `git pull --rebase --autostash` di awal setiap sesi sebelum mengerjakan apa pun (project dikerjakan dari banyak PC).
