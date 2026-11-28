@@ -7,14 +7,21 @@
     style="display:inline-block;"
 >
     @if ($photoUrl)
-        <img
-            src="{{ $photoUrl }}"
-            alt="{{ $record->name }}"
-            x-on:click.stop="open = true"
-            style="width:2.5rem; height:2.5rem; border-radius:0.375rem; object-fit:cover; cursor:pointer; border:2px solid #334155; transition:border-color 0.15s; display:block;"
-            onmouseover="this.style.borderColor='#6366f1'"
-            onmouseout="this.style.borderColor='#334155'"
+        <button
+            type="button"
+            x-on:click.prevent.stop="open = true"
+            title="Klik untuk memperbesar foto"
+            style="background:transparent; border:none; padding:0; margin:0; display:block; cursor:zoom-in;"
         >
+            <img
+                src="{{ $photoUrl }}"
+                alt="{{ $record->name }}"
+                data-no-lightbox
+                style="width:2.5rem; height:2.5rem; border-radius:0.375rem; object-fit:cover; cursor:zoom-in; border:2px solid #334155; transition:border-color 0.15s; display:block;"
+                onmouseover="this.style.borderColor='#6366f1'"
+                onmouseout="this.style.borderColor='#334155'"
+            >
+        </button>
     @else
         <div
             style="width:2.5rem; height:2.5rem; border-radius:0.375rem; background:#1e293b; border:1.5px dashed #475569; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; cursor:default; flex-shrink:0;"
@@ -30,6 +37,7 @@
     <template x-teleport="body">
         <div
             x-show="open"
+            x-cloak
             x-transition:enter="transition ease-out duration-200"
             x-transition:enter-start="opacity-0"
             x-transition:enter-end="opacity-100"
@@ -46,17 +54,19 @@
                 x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 scale-95"
                 x-transition:enter-end="opacity-100 scale-100"
-                style="position:relative; max-width:22rem; width:100%;"
+                style="position:relative; max-width:26rem; width:100%;"
             >
                 <img
                     src="{{ $photoUrl }}"
                     alt="{{ $record->name }}"
-                    style="width:100%; border-radius:0.75rem; box-shadow:0 25px 50px rgba(0,0,0,0.6); display:block;"
+                    data-no-lightbox
+                    style="width:100%; max-height:75vh; object-fit:contain; border-radius:0.75rem; box-shadow:0 25px 50px rgba(0,0,0,0.6); display:block;"
                 >
                 <div style="text-align:center; margin-top:0.75rem; color:#f1f5f9; font-size:0.875rem; font-weight:600;">
                     {{ $record->name }}
                 </div>
                 <button
+                    type="button"
                     x-on:click="open = false"
                     style="position:absolute; top:-0.6rem; right:-0.6rem; background:#fff; border:none; border-radius:9999px; width:1.75rem; height:1.75rem; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.35); font-size:1rem; line-height:1; color:#374151;"
                     aria-label="Tutup"

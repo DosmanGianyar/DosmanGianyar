@@ -568,7 +568,8 @@ class UserResource extends Resource
                     ->label('Foto')
                     ->view('filament.tables.columns.photo-lightbox')
                     ->alignCenter()
-                    ->width('64px'),
+                    ->width('64px')
+                    ->disabledClick(),
 
                 TextColumn::make('name')
                     ->label('Nama')
