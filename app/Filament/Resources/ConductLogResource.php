@@ -27,8 +27,8 @@ class ConductLogResource extends Resource
     protected static ?string $model = ConductLog::class;
 
     protected static string|\BackedEnum|null $navigationIcon       = 'heroicon-o-clipboard-document-list';
-    protected static string|\UnitEnum|null   $navigationGroup      = 'SIPINTER (Pendidikan Karakter)';
-    protected static ?string                 $navigationLabel      = 'SIPINTER (Catatan Karakter)';
+    protected static string|\UnitEnum|null   $navigationGroup      = 'Kesiswaan & Karakter';
+    protected static ?string                 $navigationLabel      = 'Catatan Karakter (SIPINTER)';
     protected static ?string                 $modelLabel           = 'Catatan Karakter (SIPINTER)';
     protected static ?string                 $pluralModelLabel     = 'SIPINTER — Catatan Karakter Siswa';
     protected static ?int                    $navigationSort       = 1;

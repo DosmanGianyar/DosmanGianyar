@@ -26,10 +26,11 @@ class DamageReportResource extends Resource
     protected static ?string $model = DamageReport::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-exclamation-triangle';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Sarpras';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Sarana & Prasarana';
     protected static ?string                 $navigationLabel = 'Laporan Kerusakan';
     protected static ?string                 $modelLabel       = 'Laporan Kerusakan';
     protected static ?string                 $pluralModelLabel = 'Laporan Kerusakan';
+    protected static ?int                    $navigationSort   = 6;
 
     public static function canAccess(): bool { return AdminAccess::can('Sarpras'); }
 

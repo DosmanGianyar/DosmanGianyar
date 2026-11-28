@@ -30,10 +30,11 @@ class SchoolEventResource extends Resource
     protected static ?string $model = SchoolEvent::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-megaphone';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Humas';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Humas & Dokumen';
     protected static ?string                 $navigationLabel = 'Agenda Sekolah';
     protected static ?string                 $modelLabel       = 'Agenda';
     protected static ?string                 $pluralModelLabel = 'Agenda Sekolah';
+    protected static ?int                    $navigationSort   = 2;
 
     public static function canAccess(): bool { return AdminAccess::can('Humas'); }
 

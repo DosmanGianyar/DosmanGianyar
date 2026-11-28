@@ -32,7 +32,7 @@ class OrangtuaResource extends Resource
     protected static ?string $model = User::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-user-group';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Manajemen User';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Pengguna & Master Data';
     protected static ?string $navigationLabel = 'Data Orang Tua';
     protected static ?string $modelLabel       = 'Akun Orang Tua';
     protected static ?string $pluralModelLabel = 'Data Orang Tua';

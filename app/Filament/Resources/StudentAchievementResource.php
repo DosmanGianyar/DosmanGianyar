@@ -45,11 +45,11 @@ class StudentAchievementResource extends Resource
     protected static ?string $model = StudentAchievement::class;
 
     protected static string|\BackedEnum|null $navigationIcon       = 'heroicon-o-clipboard-document-check';
-    protected static string|\UnitEnum|null   $navigationGroup      = 'Prestasi & Ekskul';
-    protected static ?string                 $navigationLabel      = 'Verifikasi & Pendataan Prestasi';
+    protected static string|\UnitEnum|null   $navigationGroup      = 'Prestasi & Ekstrakurikuler';
+    protected static ?string                 $navigationLabel      = 'Verifikasi Prestasi';
     protected static ?string                 $modelLabel           = 'Prestasi Siswa';
     protected static ?string                 $pluralModelLabel     = 'Verifikasi & Pendataan Prestasi Sekolah';
-    protected static ?int                    $navigationSort       = 12;
+    protected static ?int                    $navigationSort       = 1;
 
     public static function canAccess(): bool { return AdminAccess::can('Prestasi & Ekskul'); }
 

@@ -27,11 +27,11 @@ class TujuanPembelajaranResource extends Resource
     protected static ?string $model = TujuanPembelajaran::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-academic-cap';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum & Akademik';
     protected static ?string                 $navigationLabel = 'Tujuan Pembelajaran';
     protected static ?string                 $modelLabel       = 'Tujuan Pembelajaran';
     protected static ?string                 $pluralModelLabel = 'Tujuan Pembelajaran';
-    protected static ?int                    $navigationSort   = 10;
+    protected static ?int                    $navigationSort   = 6;
 
     public static function canAccess(): bool { return AdminAccess::can('Kurikulum'); }
 

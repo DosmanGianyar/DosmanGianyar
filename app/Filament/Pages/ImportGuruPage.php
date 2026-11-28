@@ -13,7 +13,7 @@ use Maatwebsite\Excel\Facades\Excel;
 class ImportGuruPage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-arrow-up-tray';
-    protected static string|\UnitEnum|null  $navigationGroup = 'Manajemen User';
+    protected static string|\UnitEnum|null  $navigationGroup = 'Pengguna & Master Data';
     protected static ?string                $navigationLabel = 'Import Guru & Pegawai';
     protected static ?int                   $navigationSort  = 6;
 

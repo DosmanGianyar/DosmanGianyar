@@ -24,10 +24,11 @@ class MaintenanceLogResource extends Resource
     protected static ?string $model = MaintenanceLog::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-wrench-screwdriver';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Sarpras';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Sarana & Prasarana';
     protected static ?string                 $navigationLabel = 'Log Perawatan';
     protected static ?string                 $modelLabel       = 'Log Perawatan';
     protected static ?string                 $pluralModelLabel = 'Log Perawatan';
+    protected static ?int                    $navigationSort   = 7;
 
     public static function canAccess(): bool { return AdminAccess::can('Sarpras'); }
 

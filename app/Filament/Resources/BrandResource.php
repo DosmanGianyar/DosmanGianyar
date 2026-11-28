@@ -20,10 +20,11 @@ class BrandResource extends Resource
     protected static ?string $model = Brand::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-tag';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Sarpras';
-    protected static ?string                 $navigationLabel = 'Merek';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Sarana & Prasarana';
+    protected static ?string                 $navigationLabel = 'Merek Aset';
     protected static ?string                 $modelLabel      = 'Merek';
     protected static ?string                 $pluralModelLabel = 'Data Merek';
+    protected static ?int                    $navigationSort  = 3;
 
     public static function canAccess(): bool { return AdminAccess::can('Sarpras'); }
 

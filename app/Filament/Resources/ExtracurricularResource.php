@@ -31,11 +31,11 @@ class ExtracurricularResource extends Resource
     protected static ?string $model = Extracurricular::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-academic-cap';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Prestasi & Ekskul';
-    protected static ?string                 $navigationLabel = 'Ekstrakurikuler';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Prestasi & Ekstrakurikuler';
+    protected static ?string                 $navigationLabel = 'Data Ekstrakurikuler';
     protected static ?string                 $modelLabel      = 'Ekstrakurikuler';
     protected static ?string                 $pluralModelLabel = 'Ekstrakurikuler';
-    protected static ?int                    $navigationSort  = 10;
+    protected static ?int                    $navigationSort  = 4;
 
     public static function canAccess(): bool
     {

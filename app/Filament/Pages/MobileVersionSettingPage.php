@@ -15,9 +15,9 @@ use Filament\Schemas\Schema;
 class MobileVersionSettingPage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-device-phone-mobile';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Manajemen User';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Pengaturan & Sistem';
     protected static ?string                 $navigationLabel = 'Force Update Aplikasi';
-    protected static ?int                    $navigationSort  = 95;
+    protected static ?int                    $navigationSort  = 1;
 
     public static function canAccess(): bool
     {

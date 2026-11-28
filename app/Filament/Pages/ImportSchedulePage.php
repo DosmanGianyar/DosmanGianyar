@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\Session;
 class ImportSchedulePage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-calendar';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum';
-    protected static ?string                 $navigationLabel = 'Import Jadwal CSV/Excel';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum & Akademik';
+    protected static ?string                 $navigationLabel = 'Import Jadwal';
     protected static ?string                 $slug            = 'import-schedule';
     protected static ?int                    $navigationSort  = 5;
 

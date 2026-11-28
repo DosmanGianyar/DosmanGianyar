@@ -30,9 +30,10 @@ class LibraryVisitResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-clipboard-document-check';
     protected static string|\UnitEnum|null   $navigationGroup = 'Perpustakaan';
-    protected static ?string                 $navigationLabel = 'Kunjungan (Baca)';
+    protected static ?string                 $navigationLabel = 'Kunjungan Perpustakaan';
     protected static ?string                 $modelLabel       = 'Kunjungan Perpustakaan';
     protected static ?string                 $pluralModelLabel = 'Kunjungan Perpustakaan (Baca di Tempat)';
+    protected static ?int                    $navigationSort   = 3;
 
     public static function canAccess(): bool { return AdminAccess::can('Perpustakaan'); }
 

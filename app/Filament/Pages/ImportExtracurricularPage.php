@@ -16,10 +16,10 @@ class ImportExtracurricularPage extends Page
     use WithFileUploads;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-arrow-up-tray';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Prestasi & Ekskul';
-    protected static ?string                 $navigationLabel = 'Import Ekstra CSV';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Prestasi & Ekstrakurikuler';
+    protected static ?string                 $navigationLabel = 'Import Anggota Ekskul';
     protected static ?string                 $slug            = 'import-extracurricular';
-    protected static ?int                    $navigationSort  = 11;
+    protected static ?int                    $navigationSort  = 7;
 
     public static function canAccess(): bool
     {

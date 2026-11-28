@@ -30,9 +30,10 @@ class LibraryLoanResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-book-open';
     protected static string|\UnitEnum|null   $navigationGroup = 'Perpustakaan';
-    protected static ?string                 $navigationLabel = 'Perpustakaan (Buku)';
+    protected static ?string                 $navigationLabel = 'Peminjaman Buku';
     protected static ?string                 $modelLabel       = 'Peminjaman Buku';
     protected static ?string                 $pluralModelLabel = 'Perpustakaan (Peminjaman Buku)';
+    protected static ?int                    $navigationSort   = 2;
 
     public static function canAccess(): bool { return AdminAccess::can('Perpustakaan'); }
 

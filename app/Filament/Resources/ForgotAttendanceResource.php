@@ -26,11 +26,11 @@ class ForgotAttendanceResource extends Resource
     protected static ?string $model = ForgotAttendanceRequest::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-clock';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Presensi Siswa';
-    protected static ?string                 $navigationLabel = 'Lupa Absen';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Presensi & Perizinan';
+    protected static ?string                 $navigationLabel = 'Lupa Presensi';
     protected static ?string                 $modelLabel      = 'Lupa Absen';
     protected static ?string                 $pluralModelLabel = 'Lupa Absen Siswa';
-    protected static ?int                    $navigationSort  = 32;
+    protected static ?int                    $navigationSort  = 5;
 
     public static function canAccess(): bool { return AdminAccess::can('Presensi Siswa'); }
 

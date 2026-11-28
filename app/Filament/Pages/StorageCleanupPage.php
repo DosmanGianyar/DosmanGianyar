@@ -13,10 +13,10 @@ use Illuminate\Support\Facades\Storage;
 class StorageCleanupPage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-server-stack';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Sistem';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Pengaturan & Sistem';
     protected static ?string                 $navigationLabel = 'Pembersihan Storage';
     protected static ?string                 $title           = 'Pembersihan Storage Media (Foto & Surat)';
-    protected static ?int                    $navigationSort  = 30;
+    protected static ?int                    $navigationSort  = 3;
 
     public static function canAccess(): bool
     {

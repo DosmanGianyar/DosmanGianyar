@@ -20,10 +20,10 @@ class LibraryVisitReportPage extends Page implements HasTable
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-clipboard-document-list';
     protected static string|\UnitEnum|null   $navigationGroup = 'Perpustakaan';
-    protected static ?string                 $navigationLabel = 'Rekap & Cetak Kunjungan';
+    protected static ?string                 $navigationLabel = 'Laporan Kunjungan';
     protected static ?string                 $title            = 'Rekapitulasi & Cetak Laporan Kunjungan Perpustakaan';
     protected static ?string                 $slug             = 'library-visit-report';
-    protected static ?int                    $navigationSort   = 11;
+    protected static ?int                    $navigationSort   = 5;
 
     protected string $view = 'filament.pages.library-visit-report';
 

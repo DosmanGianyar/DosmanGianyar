@@ -30,11 +30,11 @@ class AchievementReportPage extends Page implements HasTable
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-trophy';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Prestasi & Ekskul';
-    protected static ?string                 $navigationLabel = '🏆 Rekap Prestasi Disetujui';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Prestasi & Ekstrakurikuler';
+    protected static ?string                 $navigationLabel = 'Rekap & Laporan Prestasi';
     protected static ?string                 $title           = 'Rekapitulasi & Detail Prestasi Disetujui';
     protected static ?string                 $slug            = 'achievement-report';
-    protected static ?int                    $navigationSort  = 11;
+    protected static ?int                    $navigationSort  = 2;
 
     protected string $view = 'filament.pages.achievement-report';
 

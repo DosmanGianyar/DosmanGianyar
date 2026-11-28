@@ -31,10 +31,11 @@ class AssetLoanResource extends Resource
     protected static ?string $model = AssetLoan::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-arrow-right-on-rectangle';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Sarpras';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Sarana & Prasarana';
     protected static ?string                 $navigationLabel = 'Peminjaman Aset';
     protected static ?string                 $modelLabel       = 'Peminjaman';
     protected static ?string                 $pluralModelLabel = 'Peminjaman Aset';
+    protected static ?int                    $navigationSort   = 4;
 
     public static function canAccess(): bool { return AdminAccess::can('Sarpras'); }
 

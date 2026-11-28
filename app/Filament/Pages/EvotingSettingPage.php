@@ -11,9 +11,9 @@ use Filament\Schemas\Schema;
 class EvotingSettingPage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-power';
-    protected static string|\UnitEnum|null   $navigationGroup = 'E-Voting';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kesiswaan & Karakter';
     protected static ?string                 $navigationLabel = 'Pengaturan E-Voting';
-    protected static ?int                    $navigationSort  = 20;
+    protected static ?int                    $navigationSort  = 6;
 
     public static function canAccess(): bool { return auth()->user()?->role === 'admin'; }
 

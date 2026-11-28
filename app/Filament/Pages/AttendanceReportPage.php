@@ -12,10 +12,10 @@ use Illuminate\Support\Carbon;
 class AttendanceReportPage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon       = 'heroicon-o-clipboard-document-list';
-    protected static string|\UnitEnum|null   $navigationGroup      = 'Presensi Siswa';
+    protected static string|\UnitEnum|null   $navigationGroup      = 'Presensi & Perizinan';
     protected static ?string                 $navigationLabel      = 'Rekap & Laporan Presensi';
     protected static ?string                 $title                = 'Rekapitulasi & Cetak Laporan Presensi Siswa Bulanan';
-    protected static ?int                    $navigationSort       = 15;
+    protected static ?int                    $navigationSort       = 2;
 
     public static function canAccess(): bool { return AdminAccess::can('Presensi Siswa'); }
 

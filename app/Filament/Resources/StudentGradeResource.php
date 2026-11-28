@@ -26,10 +26,11 @@ class StudentGradeResource extends Resource
     protected static ?string $model = StudentGrade::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-academic-cap';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum & Akademik';
     protected static ?string                 $navigationLabel = 'Nilai Siswa';
     protected static ?string                 $modelLabel       = 'Nilai';
     protected static ?string                 $pluralModelLabel = 'Nilai Siswa';
+    protected static ?int                    $navigationSort  = 8;
 
     public static function canAccess(): bool { return AdminAccess::can('Kurikulum'); }
 

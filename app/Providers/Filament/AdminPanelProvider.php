@@ -50,24 +50,22 @@ class AdminPanelProvider extends PanelProvider
             ->font('Plus Jakarta Sans', provider: \Filament\FontProviders\GoogleFontProvider::class)
             ->navigationItems([
                 NavigationItem::make('Guru Wali')
-                    ->group('Kurikulum')
+                    ->group('Kurikulum & Akademik')
                     ->icon('heroicon-o-user-group')
                     ->url(fn () => route('admin.guru-wali.index'))
                     ->visible(fn () => AdminAccess::can('Kurikulum'))
-                    ->sort(20),
+                    ->sort(9),
             ])
             ->navigationGroups([
-                NavigationGroup::make('Manajemen User'),
-                NavigationGroup::make('Presensi Siswa'),
-                NavigationGroup::make('SIPINTER (Pendidikan Karakter)'),
-                NavigationGroup::make('Prestasi & Ekskul'),
-                NavigationGroup::make('Kesiswaan & Layanan'),
-                NavigationGroup::make('Kurikulum'),
-                NavigationGroup::make('Akademik'),
-                NavigationGroup::make('Sarpras'),
-                NavigationGroup::make('Humas'),
-                NavigationGroup::make('E-Voting'),
-                NavigationGroup::make('Sistem'),
+                NavigationGroup::make('Pengguna & Master Data'),
+                NavigationGroup::make('Presensi & Perizinan'),
+                NavigationGroup::make('Kesiswaan & Karakter')->collapsed(),
+                NavigationGroup::make('Prestasi & Ekstrakurikuler')->collapsed(),
+                NavigationGroup::make('Kurikulum & Akademik')->collapsed(),
+                NavigationGroup::make('Perpustakaan')->collapsed(),
+                NavigationGroup::make('Sarana & Prasarana')->collapsed(),
+                NavigationGroup::make('Humas & Dokumen')->collapsed(),
+                NavigationGroup::make('Pengaturan & Sistem')->collapsed(),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')

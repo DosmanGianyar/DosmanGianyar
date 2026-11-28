@@ -20,10 +20,10 @@ class ExtracurricularReportPage extends Page implements HasTable
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-chart-bar';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Prestasi & Ekskul';
-    protected static ?string                 $navigationLabel = 'Laporan Ekstra';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Prestasi & Ekstrakurikuler';
+    protected static ?string                 $navigationLabel = 'Laporan Ekstrakurikuler';
     protected static ?string                 $slug            = 'extracurricular-report';
-    protected static ?int                    $navigationSort  = 12;
+    protected static ?int                    $navigationSort  = 6;
 
     protected string $view = 'filament.pages.extracurricular-report';
 

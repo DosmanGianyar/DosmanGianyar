@@ -21,10 +21,10 @@ class LibraryLoanReportPage extends Page implements HasTable
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-document-chart-bar';
     protected static string|\UnitEnum|null   $navigationGroup = 'Perpustakaan';
-    protected static ?string                 $navigationLabel = 'Rekap & Cetak Peminjaman';
+    protected static ?string                 $navigationLabel = 'Laporan Peminjaman';
     protected static ?string                 $title            = 'Rekapitulasi & Cetak Laporan Peminjaman Buku';
     protected static ?string                 $slug             = 'library-loan-report';
-    protected static ?int                    $navigationSort   = 10;
+    protected static ?int                    $navigationSort   = 4;
 
     protected string $view = 'filament.pages.library-loan-report';
 

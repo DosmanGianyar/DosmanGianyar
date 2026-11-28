@@ -21,10 +21,11 @@ class SubjectResource extends Resource
     protected static ?string $model = Subject::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-book-open';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum & Akademik';
     protected static ?string                 $navigationLabel = 'Mata Pelajaran';
     protected static ?string                 $modelLabel       = 'Mata Pelajaran';
     protected static ?string                 $pluralModelLabel = 'Mata Pelajaran';
+    protected static ?int                    $navigationSort  = 1;
 
     public static function canAccess(): bool { return AdminAccess::can('Kurikulum'); }
 

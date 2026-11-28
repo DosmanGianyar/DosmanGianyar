@@ -25,10 +25,11 @@ class VotingSessionResource extends Resource
     protected static ?string $model = VotingSession::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-check-badge';
-    protected static string|\UnitEnum|null   $navigationGroup = 'E-Voting';
-    protected static ?string                 $navigationLabel  = 'Sesi Voting OSIS';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kesiswaan & Karakter';
+    protected static ?string                 $navigationLabel  = 'Sesi E-Voting OSIS';
     protected static ?string                 $modelLabel       = 'Sesi Voting';
     protected static ?string                 $pluralModelLabel = 'Sesi E-Voting';
+    protected static ?int                    $navigationSort   = 5;
 
     public static function canAccess(): bool { return auth()->user()?->role === 'admin'; }
 

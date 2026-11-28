@@ -29,10 +29,11 @@ class AssetResource extends Resource
     protected static ?string $model = Asset::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-cube';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Sarpras';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Sarana & Prasarana';
     protected static ?string                 $navigationLabel = 'Inventaris Aset';
     protected static ?string                 $modelLabel      = 'Aset';
     protected static ?string                 $pluralModelLabel = 'Data Aset';
+    protected static ?int                    $navigationSort  = 1;
 
     public static function canAccess(): bool { return AdminAccess::can('Sarpras'); }
 

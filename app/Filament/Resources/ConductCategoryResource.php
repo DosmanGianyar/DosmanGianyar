@@ -24,7 +24,7 @@ class ConductCategoryResource extends Resource
     protected static ?string $model = ConductCategory::class;
 
     protected static string|\BackedEnum|null $navigationIcon       = 'heroicon-o-tag';
-    protected static string|\UnitEnum|null   $navigationGroup      = 'SIPINTER (Pendidikan Karakter)';
+    protected static string|\UnitEnum|null   $navigationGroup      = 'Kesiswaan & Karakter';
     protected static ?string                 $navigationLabel      = 'Kategori Karakter (SIPINTER)';
     protected static ?string                 $modelLabel           = 'Kategori Karakter';
     protected static ?string                 $pluralModelLabel     = 'Kategori Pendidikan Karakter';

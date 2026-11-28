@@ -25,11 +25,11 @@ class ExtracurricularMemberResource extends Resource
     protected static ?string $model = ExtracurricularMember::class;
 
     protected static string|\BackedEnum|null $navigationIcon       = 'heroicon-o-user-plus';
-    protected static string|\UnitEnum|null   $navigationGroup      = 'Prestasi & Ekskul';
-    protected static ?string                 $navigationLabel      = 'Persetujuan Anggota Ekstra';
+    protected static string|\UnitEnum|null   $navigationGroup      = 'Prestasi & Ekstrakurikuler';
+    protected static ?string                 $navigationLabel      = 'Persetujuan Anggota Ekskul';
     protected static ?string                 $modelLabel           = 'Pendaftaran Ekstrakurikuler';
     protected static ?string                 $pluralModelLabel     = 'Persetujuan Anggota Ekstra';
-    protected static ?int                    $navigationSort       = 11;
+    protected static ?int                    $navigationSort       = 5;
 
     public static function canAccess(): bool
     {

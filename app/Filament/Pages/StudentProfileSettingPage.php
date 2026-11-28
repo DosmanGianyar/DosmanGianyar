@@ -13,9 +13,9 @@ use Filament\Schemas\Schema;
 class StudentProfileSettingPage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-lock-closed';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Manajemen User';
-    protected static ?string                 $navigationLabel = 'Pengaturan Kunci Profil Siswa';
-    protected static ?int                    $navigationSort  = 90;
+    protected static string|\UnitEnum|null   $navigationGroup = 'Pengaturan & Sistem';
+    protected static ?string                 $navigationLabel = 'Kunci Profil Siswa';
+    protected static ?int                    $navigationSort  = 2;
 
     public static function canAccess(): bool { return AdminAccess::can('Manajemen User'); }
 

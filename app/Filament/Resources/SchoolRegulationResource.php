@@ -28,11 +28,11 @@ class SchoolRegulationResource extends Resource
     protected static ?string $model = SchoolRegulation::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-scale';
-    protected static string|\UnitEnum|null   $navigationGroup = 'SIPINTER (Pendidikan Karakter)';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kesiswaan & Karakter';
     protected static ?string $navigationLabel   = 'Tata Tertib Sekolah';
     protected static ?string $modelLabel        = 'Peraturan';
     protected static ?string $pluralModelLabel  = 'Tata Tertib Sekolah';
-    protected static ?int    $navigationSort    = 20;
+    protected static ?int    $navigationSort    = 2;
 
     public static function canAccess(): bool { return AdminAccess::can('SIPINTER (Pendidikan Karakter)') || AdminAccess::can('Kedisiplinan & Tata Tertib'); }
 

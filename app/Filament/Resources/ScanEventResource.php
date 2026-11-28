@@ -25,11 +25,11 @@ class ScanEventResource extends Resource
     protected static ?string $model = ScanEvent::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-qr-code';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Kesiswaan & Layanan';
-    protected static ?string                 $navigationLabel = 'Absen QR Kegiatan';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kesiswaan & Karakter';
+    protected static ?string                 $navigationLabel = 'Absensi QR Kegiatan';
     protected static ?string                 $modelLabel       = 'Kegiatan';
     protected static ?string                 $pluralModelLabel = 'Absen QR Kegiatan';
-    protected static ?int                    $navigationSort  = 25;
+    protected static ?int                    $navigationSort  = 4;
 
     public static function canAccess(): bool { return AdminAccess::can('Kesiswaan & Layanan'); }
 

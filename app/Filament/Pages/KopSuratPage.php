@@ -8,11 +8,11 @@ use Filament\Pages\Page;
 class KopSuratPage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-document-arrow-down';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Sarpras';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Humas & Dokumen';
     protected static ?string                 $navigationLabel = 'Download KOP Surat';
     protected static ?string                 $title           = 'KOP Surat Resmi Sekolah';
     protected static ?string                 $slug            = 'sarpras/kop-surat';
-    protected static ?int                    $navigationSort  = 50;
+    protected static ?int                    $navigationSort  = 4;
 
     public static function canAccess(): bool
     {

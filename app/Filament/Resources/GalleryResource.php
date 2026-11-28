@@ -32,10 +32,11 @@ class GalleryResource extends Resource
     protected static ?string $model = Gallery::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-photo';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Humas';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Humas & Dokumen';
     protected static ?string                 $navigationLabel = 'Galeri & Kegiatan';
     protected static ?string                 $modelLabel       = 'Kegiatan';
     protected static ?string                 $pluralModelLabel = 'Galeri & Kegiatan';
+    protected static ?int                    $navigationSort   = 3;
 
     public static function canAccess(): bool
     {

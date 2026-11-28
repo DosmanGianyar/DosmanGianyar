@@ -9,13 +9,13 @@ class AdminAccess
      * null = akses ke semua group (superadmin).
      */
     private const SCOPES = [
-        'admin'              => null,
-        'admin_kesiswaan'    => ['Kesiswaan', 'Presensi Siswa', 'Kedisiplinan & Tata Tertib', 'SIPINTER (Pendidikan Karakter)', 'Prestasi & Ekskul', 'Kesiswaan & Layanan'],
-        'admin_kurikulum'    => ['Kurikulum'],
-        'admin_sarpras'      => ['Sarpras', 'Perpustakaan'],
-        'admin_humas'        => ['Humas'],
+        'admin'                => null,
+        'admin_kesiswaan'      => ['Kesiswaan', 'Presensi Siswa', 'Presensi & Perizinan', 'Kedisiplinan & Tata Tertib', 'SIPINTER (Pendidikan Karakter)', 'Kesiswaan & Karakter', 'Prestasi & Ekskul', 'Prestasi & Ekstrakurikuler', 'Kesiswaan & Layanan'],
+        'admin_kurikulum'      => ['Kurikulum', 'Kurikulum & Akademik'],
+        'admin_sarpras'        => ['Sarpras', 'Sarana & Prasarana', 'Perpustakaan'],
+        'admin_humas'          => ['Humas', 'Humas & Dokumen'],
         'admin_perpustakaan'   => ['Perpustakaan'],
-        'admin_prestasi'       => ['Prestasi & Ekskul'],
+        'admin_prestasi'       => ['Prestasi & Ekskul', 'Prestasi & Ekstrakurikuler'],
         'admin_reset_password' => ['Reset Password'],
     ];
 

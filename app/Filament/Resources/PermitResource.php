@@ -26,11 +26,11 @@ class PermitResource extends Resource
     protected static ?string $model = Permit::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-document-check';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Presensi Siswa';
-    protected static ?string                 $navigationLabel = 'Izin / Sakit / Dispen';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Presensi & Perizinan';
+    protected static ?string                 $navigationLabel = 'Izin / Sakit / Dispensasi';
     protected static ?string                 $modelLabel      = 'Pengajuan Izin';
     protected static ?string                 $pluralModelLabel = 'Izin / Sakit / Dispensasi';
-    protected static ?int                    $navigationSort  = 30;
+    protected static ?int                    $navigationSort  = 3;
 
     public static function canAccess(): bool { return AdminAccess::can('Presensi Siswa'); }
 

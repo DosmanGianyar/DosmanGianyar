@@ -31,7 +31,7 @@ class GuruResource extends Resource
     protected static ?string $model = User::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-briefcase';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Manajemen User';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Pengguna & Master Data';
     protected static ?string $navigationLabel = 'Data Guru & Pegawai';
     protected static ?string $modelLabel       = 'Guru / Pegawai / Admin';
     protected static ?string $pluralModelLabel = 'Data Guru & Pegawai';

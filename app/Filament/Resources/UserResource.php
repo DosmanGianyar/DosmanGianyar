@@ -45,7 +45,7 @@ class UserResource extends Resource
     protected static ?string $model = User::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-academic-cap';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Manajemen User';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Pengguna & Master Data';
     protected static ?string $navigationLabel = 'Data Siswa';
     protected static ?string $modelLabel       = 'Siswa';
     protected static ?string $pluralModelLabel = 'Data Siswa';

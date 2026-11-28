@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class ImportDapodikPage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-arrow-up-tray';
-    protected static string|\UnitEnum|null  $navigationGroup = 'Manajemen User';
+    protected static string|\UnitEnum|null  $navigationGroup = 'Pengguna & Master Data';
     protected static ?string                $navigationLabel = 'Import Data Siswa';
     protected static ?string                $title           = 'Import Data Siswa';
     protected static ?int                   $navigationSort  = 5;

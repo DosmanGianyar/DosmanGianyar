@@ -15,10 +15,11 @@ class ActivityLogResource extends Resource
     protected static ?string $model = ActivityLog::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-clipboard-document-list';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Sistem';
-    protected static ?string                 $navigationLabel  = 'Audit Log';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Pengaturan & Sistem';
+    protected static ?string                 $navigationLabel  = 'Audit Log Aktivitas';
     protected static ?string                 $modelLabel       = 'Log Aktivitas';
     protected static ?string                 $pluralModelLabel = 'Audit Log';
+    protected static ?int                    $navigationSort   = 4;
 
     public static function canAccess(): bool { return auth()->user()?->role === 'admin'; }
 

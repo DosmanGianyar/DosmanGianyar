@@ -23,8 +23,8 @@ class PasswordResetRequestResource extends Resource
     protected static ?string $model = PasswordResetRequest::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-key';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Manajemen User';
-    protected static ?string $navigationLabel = 'Reset Password';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Pengguna & Master Data';
+    protected static ?string $navigationLabel = 'Permintaan Reset Password';
     protected static ?string $modelLabel       = 'Permintaan Reset Password';
     protected static ?string $pluralModelLabel = 'Permintaan Reset Password';
     protected static ?int    $navigationSort   = 7;
@@ -35,7 +35,7 @@ class PasswordResetRequestResource extends Resource
             return null;
         }
 
-        return 'Manajemen User';
+        return 'Pengguna & Master Data';
     }
 
     public static function canAccess(): bool

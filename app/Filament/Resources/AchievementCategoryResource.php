@@ -21,10 +21,11 @@ class AchievementCategoryResource extends Resource
     protected static ?string $model = AchievementCategory::class;
 
     protected static string|\BackedEnum|null $navigationIcon       = 'heroicon-o-tag';
-    protected static string|\UnitEnum|null   $navigationGroup      = 'Prestasi & Ekskul';
+    protected static string|\UnitEnum|null   $navigationGroup      = 'Prestasi & Ekstrakurikuler';
     protected static ?string $modelLabel         = 'Kategori Prestasi';
     protected static ?string $pluralModelLabel  = 'Kategori Prestasi';
     protected static ?string $navigationLabel      = 'Kategori Prestasi';
+    protected static ?int                    $navigationSort       = 3;
 
     public static function canAccess(): bool { return AdminAccess::can('Prestasi & Ekskul'); }
 

@@ -25,10 +25,11 @@ class AcademicEventResource extends Resource
     protected static ?string $model = AcademicEvent::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-academic-cap';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum & Akademik';
     protected static ?string                 $navigationLabel = 'Kalender Akademik';
     protected static ?string                 $modelLabel       = 'Event Akademik';
     protected static ?string                 $pluralModelLabel = 'Kalender Akademik';
+    protected static ?int                    $navigationSort  = 2;
 
     public static function canAccess(): bool { return AdminAccess::can('Kurikulum'); }
 

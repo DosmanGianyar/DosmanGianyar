@@ -25,11 +25,11 @@ class EarlyCheckoutResource extends Resource
     protected static ?string $model = EarlyCheckoutRequest::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-arrow-left-end-on-rectangle';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Presensi Siswa';
-    protected static ?string                 $navigationLabel = 'Pulang Lebih Awal';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Presensi & Perizinan';
+    protected static ?string                 $navigationLabel = 'Izin Pulang Awal';
     protected static ?string                 $modelLabel      = 'Izin Pulang Awal';
     protected static ?string                 $pluralModelLabel = 'Izin Pulang Lebih Awal';
-    protected static ?int                    $navigationSort  = 31;
+    protected static ?int                    $navigationSort  = 4;
 
     public static function canAccess(): bool { return AdminAccess::can('Presensi Siswa'); }
 

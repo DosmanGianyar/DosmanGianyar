@@ -10,10 +10,10 @@ use Filament\Pages\Page;
 class StudentCardPage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-identification';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Kesiswaan & Layanan';
-    protected static ?string                 $navigationLabel = 'Download Kartu Siswa';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kesiswaan & Karakter';
+    protected static ?string                 $navigationLabel = 'Cetak Kartu Pelajar';
     protected static ?string                 $title           = 'Download Kartu Pelajar';
-    protected static ?int                    $navigationSort  = 20;
+    protected static ?int                    $navigationSort  = 3;
 
     public static function canAccess(): bool { return AdminAccess::can('Kesiswaan & Layanan'); }
 

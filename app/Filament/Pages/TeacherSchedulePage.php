@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 class TeacherSchedulePage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-table-cells';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Kurikulum & Akademik';
     protected static ?string                 $navigationLabel = 'Jadwal Per Guru';
     protected static ?string                 $title            = 'Jadwal Mengajar Guru';
     protected static ?string                 $slug             = 'jadwal-guru';

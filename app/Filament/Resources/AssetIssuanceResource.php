@@ -21,10 +21,11 @@ class AssetIssuanceResource extends Resource
     protected static ?string $model = AssetIssuance::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-arrow-up-tray';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Sarpras';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Sarana & Prasarana';
     protected static ?string                 $navigationLabel = 'Barang Keluar';
     protected static ?string                 $modelLabel      = 'Barang Keluar';
     protected static ?string                 $pluralModelLabel = 'Barang Keluar';
+    protected static ?int                    $navigationSort  = 5;
 
     public static function canAccess(): bool { return AdminAccess::can('Sarpras'); }
 

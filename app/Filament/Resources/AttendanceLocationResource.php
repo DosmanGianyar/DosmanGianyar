@@ -29,10 +29,11 @@ class AttendanceLocationResource extends Resource
     protected static ?string $model = AttendanceLocation::class;
 
     protected static string|\BackedEnum|null $navigationIcon       = 'heroicon-o-map-pin';
-    protected static string|\UnitEnum|null   $navigationGroup      = 'Presensi Siswa';
-    protected static ?string                 $navigationLabel      = 'Lokasi Presensi';
+    protected static string|\UnitEnum|null   $navigationGroup      = 'Presensi & Perizinan';
+    protected static ?string                 $navigationLabel      = 'Lokasi Presensi (GPS)';
     protected static ?string                 $modelLabel           = 'Lokasi Presensi';
     protected static ?string                 $pluralModelLabel     = 'Lokasi Presensi';
+    protected static ?int                    $navigationSort       = 7;
 
     public static function canAccess(): bool { return AdminAccess::can('Presensi Siswa'); }
 

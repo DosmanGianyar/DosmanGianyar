@@ -23,11 +23,11 @@ class SchoolClassResource extends Resource
     protected static ?string $model = SchoolClass::class;
 
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-academic-cap';
-    protected static string|\UnitEnum|null   $navigationGroup = 'Manajemen User';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Pengguna & Master Data';
     protected static ?string $navigationLabel = 'Data Kelas';
     protected static ?string $modelLabel = 'Kelas';
     protected static ?string $pluralModelLabel = 'Data Kelas';
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 4;
 
     public static function canAccess(): bool { return auth()->user()?->role === 'admin'; }
 
