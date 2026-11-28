@@ -711,12 +711,23 @@
     color: var(--tblr-primary) !important;
 }
 
+body.sims-users-actions-grid .fi-ta-table th.fi-ta-actions-header-cell,
+body.sims-users-actions-grid .fi-ta-table th:has(.fi-ta-actions),
+body.sims-users-actions-grid .fi-ta-table td.fi-ta-actions-cell,
+body.sims-users-actions-grid .fi-ta-table td.fi-ta-cell:has(.fi-ta-actions) {
+    width: 9.75rem !important;
+    min-width: 9.75rem !important;
+    text-align: center !important;
+}
+
 body.sims-users-actions-grid .fi-ta-table td .fi-ta-actions {
-    display: inline-flex !important;
-    flex-wrap: wrap !important;
-    max-width: 6.8rem !important;
+    display: inline-grid !important;
+    grid-template-columns: repeat(4, 1.85rem) !important;
     gap: 0.35rem !important;
+    width: max-content !important;
+    max-width: none !important;
     justify-content: center !important;
+    align-items: center !important;
 }
 
 /* Bulk Actions & Header Toolbar Buttons (Prevent dual mobile+desktop trigger overlap) */
