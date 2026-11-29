@@ -195,6 +195,8 @@ class DapodikSyncService
                 $phone = User::formatPhoneNumber(is_scalar($rawPhone) ? (string) $rawPhone : null);
 
                 $ptkType = $this->cleanString($row['jenis_ptk_id_str'] ?? $row['jenis_ptk'] ?? null);
+                $jabatanPtk = $this->cleanString($row['jabatan_ptk_id_str'] ?? null);
+                $positionCandidate = $jabatanPtk ?? $ptkType;
                 $studyField = $this->cleanString($row['bidang_studi_terakhir'] ?? null);
 
                 $fields = array_filter([
@@ -212,7 +214,7 @@ class DapodikSyncService
                     'ptk_type'          => $ptkType,
                     'last_education'    => $this->normalizeEducation($this->cleanString($row['pendidikan_terakhir'] ?? null)),
                     'study_field'       => $studyField,
-                    'tmt_date'          => $this->parseDate($row['tmt_pengangkatan'] ?? null),
+                    'tmt_date'          => $this->parseDate($row['tmt_pengangkatan'] ?? $row['tanggal_surat_tugas'] ?? null),
                     'address'           => $this->cleanString($row['alamat_jalan'] ?? null),
                 ], fn ($v) => $v !== null && $v !== '');
 
@@ -237,8 +239,8 @@ class DapodikSyncService
                         }
                     }
 
-                    if ($ptkType && trim((string) $existing->position) === '') {
-                        $changes['position'] = $ptkType;
+                    if ($positionCandidate && trim((string) $existing->position) === '') {
+                        $changes['position'] = $positionCandidate;
                     }
                     if ($studyField && trim((string) $existing->subject) === '') {
                         $changes['subject'] = $studyField;
@@ -321,8 +323,8 @@ class DapodikSyncService
                         if ($phone) {
                             $payload['phone'] = $phone;
                         }
-                        if ($ptkType) {
-                            $payload['position'] = $ptkType;
+                        if ($positionCandidate) {
+                            $payload['position'] = $positionCandidate;
                         }
                         if ($studyField) {
                             $payload['subject'] = $studyField;
@@ -394,6 +396,10 @@ class DapodikSyncService
             $curriculum = $this->cleanString($row['kurikulum_id_str'] ?? $row['nama_kurikulum'] ?? null);
             $semesterId = $this->cleanString($row['semester_id'] ?? null);
             $roomName = $this->cleanString($row['nama_ruang'] ?? $row['id_ruang_str'] ?? null);
+            $major = $this->cleanString($row['jurusan_id_str'] ?? null);
+            if ($major && in_array(strtolower($major), ['tidak ada', '-'], true)) {
+                $major = null;
+            }
 
             $ptkId = $this->cleanString($row['ptk_id'] ?? null);
             $teacherName = trim((string) ($row['nama_ptk'] ?? $row['nama_wali'] ?? $row['ptk_id_str'] ?? ''));
@@ -457,6 +463,9 @@ class DapodikSyncService
                 if ($roomName !== null && $existingClass->room_name !== $roomName) {
                     $classUpdates['room_name'] = $roomName;
                 }
+                if ($major !== null && $existingClass->major !== $major) {
+                    $classUpdates['major'] = $major;
+                }
                 if ($syncHomeroom && $matchedTeacherId && (int) $existingClass->homeroom_teacher_id !== $matchedTeacherId) {
                     $classUpdates['homeroom_teacher_id'] = $matchedTeacherId;
                     $homeroomUpdated++;
@@ -481,6 +490,7 @@ class DapodikSyncService
                     $newClass = SchoolClass::create([
                         'name'                => $name,
                         'grade'               => $grade,
+                        'major'               => $major,
                         'dapodik_id'          => $rombelId !== '' ? $rombelId : null,
                         'curriculum'          => $curriculum,
                         'semester_id'         => $semesterId,

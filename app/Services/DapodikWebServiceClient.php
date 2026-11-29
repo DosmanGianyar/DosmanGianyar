@@ -111,10 +111,14 @@ class DapodikWebServiceClient
             throw new \InvalidArgumentException('Host URL Web Service Dapodik tidak diizinkan.');
         }
 
-        $url = rtrim($url, '/');
-        $url = preg_replace('#/WebService(?:/[A-Za-z0-9_]+)?$#i', '', $url) ?? $url;
+        $port = isset($parsed['port']) ? ':' . $parsed['port'] : '';
+        $path = trim((string) ($parsed['path'] ?? ''), '/');
+        if ($path !== '') {
+            $path = preg_replace('#(?:^|/)WebService(?:/[A-Za-z0-9_]+)?$#i', '', $path) ?? $path;
+            $path = trim($path, '/');
+        }
 
-        return rtrim($url, '/');
+        return "{$scheme}://{$host}{$port}" . ($path !== '' ? "/{$path}" : '');
     }
 
     public function request(string $endpoint, ?string $url = null, ?string $npsn = null, ?string $token = null): array

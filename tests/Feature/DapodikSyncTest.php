@@ -44,6 +44,11 @@ class DapodikSyncTest extends TestCase
         $this->assertNotNull($rawEncrypted);
         $this->assertStringNotContainsString('rahasia-token-dapodik', $rawEncrypted);
 
+        $this->assertSame(
+            'http://192.168.50.247:5774',
+            $client->normalizeUrl('http://192.168.50.247:5774/#dashboard')
+        );
+
         $this->expectException(\InvalidArgumentException::class);
         $client->normalizeUrl('http://169.254.169.254/latest/meta-data');
     }
