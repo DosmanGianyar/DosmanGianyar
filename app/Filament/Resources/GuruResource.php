@@ -168,6 +168,11 @@ class GuruResource extends Resource
                     ->placeholder('Contoh: Guru Mapel / Staf Administrasi')
                     ->maxLength(100),
 
+                TextInput::make('ptk_type')
+                    ->label('Jenis PTK (Dapodik)')
+                    ->placeholder('Contoh: Guru Mapel / Tenaga Administrasi Sekolah')
+                    ->maxLength(100),
+
                 TextInput::make('work_unit')
                     ->label('Unit Kerja / Bagian (Khusus Pegawai)')
                     ->placeholder('Contoh: Tata Usaha / Perpustakaan / Laboratorium')
@@ -185,6 +190,10 @@ class GuruResource extends Resource
                         'S2 (Magister)'         => 'S2 (Magister)',
                         'S3 (Doktor)'           => 'S3 (Doktor)',
                     ]),
+
+                TextInput::make('study_field')
+                    ->label('Bidang Studi Sertifikasi / Terakhir')
+                    ->maxLength(150),
 
                 TextInput::make('alma_mater')
                     ->label('Perguruan Tinggi & Jurusan')

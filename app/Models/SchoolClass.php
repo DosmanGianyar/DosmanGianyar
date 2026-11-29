@@ -10,7 +10,7 @@ class SchoolClass extends Model
 {
     protected $table = 'classes';
 
-    protected $fillable = ['name', 'grade', 'major', 'homeroom_teacher_id'];
+    protected $fillable = ['name', 'grade', 'major', 'homeroom_teacher_id', 'dapodik_id', 'curriculum', 'semester_id', 'room_name'];
 
     protected static function booted(): void
     {

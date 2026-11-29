@@ -32,6 +32,7 @@ class DapodikSyncPage extends Page
     public bool $hasStoredToken = false;
     public ?array $lastConnection = null;
     public ?array $lastSync = null;
+    public ?array $schoolProfile = null;
 
     public ?array $previewResults = null;
     public ?array $results = null;
@@ -41,11 +42,18 @@ class DapodikSyncPage extends Page
     public int    $totalRows         = 0;
     public int    $processedRows     = 0;
     public string $tempDataPath      = '';
+    public int    $gtkTotal          = 0;
+    public int    $gtkCreated        = 0;
+    public int    $gtkUpdated        = 0;
     public int    $rombelTotal       = 0;
     public int    $classesMatched    = 0;
     public int    $classesCreated    = 0;
     public int    $homeroomUpdated   = 0;
+    public int    $roomsCreated      = 0;
+    public int    $subjectsCreated   = 0;
+    public int    $assignmentsLinked = 0;
     public array  $newClassNames     = [];
+    public array  $newSubjectNames   = [];
     public int    $createdCount      = 0;
     public int    $updatedCount      = 0;
     public int    $movedClassCount   = 0;
@@ -74,7 +82,7 @@ class DapodikSyncPage extends Page
                     ->schema([
                         TextInput::make('dapodik_url')
                             ->label('URL / IP Web Service Dapodik')
-                            ->placeholder('http://192.168.1.10:5774 atau http://100.x.x.x:5774')
+                            ->placeholder('http://192.168.50.xxx:5774')
                             ->helperText('Masukkan alamat IP atau domain server Dapodik beserta port (umumnya :5774). Jangan sertakan /WebService.')
                             ->required()
                             ->maxLength(255),
@@ -97,14 +105,30 @@ class DapodikSyncPage extends Page
                             ->columnSpanFull(),
 
                         Toggle::make('dapodik_overwrite_contact')
-                            ->label('Ikuti penuh Dapodik (timpa Email & No. HP siswa sesuai Dapodik)')
-                            ->helperText('Aktif: biodata resmi, kelas, email & HP siswa di SIMAK diperbarui mengikuti Dapodik (foto & password tetap aman). Nonaktif: hanya mengisi email/HP jika masih kosong atau masih email sistem.')
+                            ->label('Ikuti penuh Dapodik (timpa Email & No. HP siswa/GTK sesuai Dapodik)')
+                            ->helperText('Aktif: biodata, kelas, email & HP diperbarui mengikuti Dapodik (foto, password & role admin tetap aman).')
                             ->default(true),
 
                         Toggle::make('dapodik_sync_homeroom')
                             ->label('Sinkronkan Wali Kelas otomatis dari data Rombel')
-                            ->helperText('Jika aktif, nama wali kelas dari Dapodik akan dicocokkan ke akun Guru SIMAK pada masing-masing kelas.')
+                            ->helperText('Mencocokkan wali kelas lewat PTK ID / nama ke akun Guru SIMAK.')
                             ->default(true),
+
+                        Toggle::make('dapodik_sync_gtk')
+                            ->label('Sinkronkan Data Guru & Pegawai (GTK)')
+                            ->helperText('Tarik Guru & Tenaga Kependidikan dari getGtk (NUPTK, golongan, jenis PTK, TMT, pendidikan).')
+                            ->default(true),
+
+                        Toggle::make('dapodik_sync_subjects')
+                            ->label('Sinkronkan Mata Pelajaran & Guru Pengampu (Pembelajaran Rombel)')
+                            ->helperText('Buat daftar Mata Pelajaran & tautkan Guru pengampu otomatis dari struktur pembelajaran Dapodik.')
+                            ->default(true),
+
+                        Toggle::make('dapodik_sync_rooms')
+                            ->label('Sinkronkan Daftar Ruangan dari Rombel ke Sarpras')
+                            ->helperText('Tambahkan nama ruang kelas yang belum terdaftar ke master Ruangan SIMAK.')
+                            ->default(false)
+                            ->columnSpanFull(),
                     ])
                     ->columns(2),
             ])
@@ -148,7 +172,7 @@ class DapodikSyncPage extends Page
 
             Notification::make()
                 ->title('Koneksi Dapodik berhasil!')
-                ->body("Terhubung ke {$info['school_name']} (NPSN: {$info['npsn']}).")
+                ->body("Terhubung ke {$info['school_name']} (NPSN: {$info['npsn']}). Profil sekolah disimpan.")
                 ->success()
                 ->send();
         } catch (\Throwable $e) {
@@ -170,6 +194,8 @@ class DapodikSyncPage extends Page
             $client->saveConfig($this->mapFormStateToClientInput($state));
             $config = $client->getConfig();
 
+            $client->testConnection();
+            $gtkRows = $config['sync_gtk'] ? $client->fetchGtk() : [];
             $rombelRows = $client->fetchRombonganBelajar();
             $pdRows = $client->fetchPesertaDidik();
 
@@ -177,14 +203,18 @@ class DapodikSyncPage extends Page
                 $rombelRows,
                 $pdRows,
                 $config['overwrite_contact'],
-                $config['sync_homeroom']
+                $config['sync_homeroom'],
+                $gtkRows,
+                $config['sync_gtk'],
+                $config['sync_subjects'],
+                $config['sync_rooms']
             );
             $this->results = null;
             $this->refreshConfigState();
 
             Notification::make()
                 ->title('Simulasi Preview Selesai')
-                ->body("Ditemukan {$this->previewResults['pd_total']} peserta didik unik dari {$this->previewResults['rombel_total']} rombel reguler.")
+                ->body("Ditemukan {$this->previewResults['pd_total']} peserta didik, {$this->previewResults['rombel_total']} rombel reguler, {$this->previewResults['gtk_total']} GTK.")
                 ->info()
                 ->send();
         } catch (\Throwable $e) {
@@ -206,10 +236,27 @@ class DapodikSyncPage extends Page
             $client->saveConfig($this->mapFormStateToClientInput($state));
             $config = $client->getConfig();
 
+            $client->testConnection();
+            $gtkRows = $config['sync_gtk'] ? $client->fetchGtk() : [];
             $rombelRows = $client->fetchRombonganBelajar();
             $pdRows = $client->fetchPesertaDidik();
 
-            $classSummary = $syncService->syncClasses($rombelRows, $config['sync_homeroom'], false);
+            $gtkSummary = $config['sync_gtk']
+                ? $syncService->syncGtk($gtkRows, $config['overwrite_contact'], false)
+                : ['gtk_total' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'ptk_id_map' => [], 'warnings' => [], 'errors' => []];
+
+            $classSummary = $syncService->syncClasses(
+                $rombelRows,
+                $config['sync_homeroom'],
+                false,
+                $gtkSummary['ptk_id_map'],
+                $config['sync_rooms']
+            );
+
+            $subjectSummary = $config['sync_subjects']
+                ? $syncService->syncSubjectsAndTeaching($rombelRows, $gtkSummary['ptk_id_map'], false)
+                : ['subjects_total' => 0, 'subjects_created' => 0, 'subjects_matched' => 0, 'assignments_linked' => 0, 'new_subject_names' => []];
+
             $students = $syncService->deduplicateStudents($pdRows, array_keys($classSummary['rombel_id_map']));
 
             $pulledNisns = [];
@@ -244,19 +291,28 @@ class DapodikSyncPage extends Page
             $this->processedRows = 0;
             $this->processing = true;
 
+            $this->gtkTotal = $gtkSummary['gtk_total'];
+            $this->gtkCreated = $gtkSummary['created'];
+            $this->gtkUpdated = $gtkSummary['updated'];
+
             $this->rombelTotal = $classSummary['rombel_total'];
             $this->classesMatched = $classSummary['matched'];
             $this->classesCreated = $classSummary['created'];
             $this->homeroomUpdated = $classSummary['homeroom_updated'];
+            $this->roomsCreated = $classSummary['rooms_created'];
             $this->newClassNames = $classSummary['new_class_names'];
+
+            $this->subjectsCreated = $subjectSummary['subjects_created'];
+            $this->assignmentsLinked = $subjectSummary['assignments_linked'];
+            $this->newSubjectNames = $subjectSummary['new_subject_names'];
 
             $this->createdCount = 0;
             $this->updatedCount = 0;
             $this->movedClassCount = 0;
             $this->unchangedCount = 0;
             $this->skippedCount = 0;
-            $this->errorsList = [];
-            $this->warningsList = $classSummary['warnings'];
+            $this->errorsList = $gtkSummary['errors'];
+            $this->warningsList = array_values(array_unique(array_merge($gtkSummary['warnings'], $classSummary['warnings'])));
             $this->previewResults = null;
             $this->results = null;
 
@@ -364,24 +420,37 @@ class DapodikSyncPage extends Page
             $stored['pulled_nisns'] ?? [],
             $stored['pulled_nis'] ?? [],
             [
-                'rombel_total'     => $this->rombelTotal,
-                'classes_matched'  => $this->classesMatched,
-                'classes_created'  => $this->classesCreated,
-                'homeroom_updated' => $this->homeroomUpdated,
-                'created'          => $this->createdCount,
-                'updated'          => $this->updatedCount,
-                'moved_class'      => $this->movedClassCount,
-                'unchanged'        => $this->unchangedCount,
-                'skipped'          => $this->skippedCount,
+                'gtk_total'          => $this->gtkTotal,
+                'gtk_created'        => $this->gtkCreated,
+                'gtk_updated'        => $this->gtkUpdated,
+                'rombel_total'       => $this->rombelTotal,
+                'classes_matched'    => $this->classesMatched,
+                'classes_created'    => $this->classesCreated,
+                'homeroom_updated'   => $this->homeroomUpdated,
+                'rooms_created'      => $this->roomsCreated,
+                'subjects_created'   => $this->subjectsCreated,
+                'assignments_linked' => $this->assignmentsLinked,
+                'created'            => $this->createdCount,
+                'updated'            => $this->updatedCount,
+                'moved_class'        => $this->movedClassCount,
+                'unchanged'          => $this->unchangedCount,
+                'skipped'            => $this->skippedCount,
             ]
         );
 
         $this->results = [
+            'gtk_total'          => $this->gtkTotal,
+            'gtk_created'        => $this->gtkCreated,
+            'gtk_updated'        => $this->gtkUpdated,
             'rombel_total'       => $this->rombelTotal,
             'classes_matched'    => $this->classesMatched,
             'classes_created'    => $this->classesCreated,
             'homeroom_updated'   => $this->homeroomUpdated,
+            'rooms_created'      => $this->roomsCreated,
+            'subjects_created'   => $this->subjectsCreated,
+            'assignments_linked' => $this->assignmentsLinked,
             'new_class_names'    => $this->newClassNames,
+            'new_subject_names'  => $this->newSubjectNames,
             'created'            => $this->createdCount,
             'updated'            => $this->updatedCount,
             'moved_class'        => $this->movedClassCount,
@@ -395,7 +464,7 @@ class DapodikSyncPage extends Page
         $this->refreshConfigState();
 
         Notification::make()
-            ->title("Sinkronisasi Dapodik selesai: {$this->createdCount} ditambah, {$this->updatedCount} diperbarui")
+            ->title("Sinkronisasi Dapodik selesai: {$this->createdCount} siswa baru, {$this->updatedCount} diperbarui")
             ->success()
             ->send();
     }
@@ -406,6 +475,7 @@ class DapodikSyncPage extends Page
         $this->hasStoredToken = $config['has_token'];
         $this->lastConnection = $config['last_connection'];
         $this->lastSync = $config['last_sync'];
+        $this->schoolProfile = $config['school_profile'];
 
         $this->data = [
             'dapodik_url'               => $config['url'],
@@ -413,6 +483,9 @@ class DapodikSyncPage extends Page
             'dapodik_token'             => '',
             'dapodik_overwrite_contact' => $config['overwrite_contact'],
             'dapodik_sync_homeroom'     => $config['sync_homeroom'],
+            'dapodik_sync_gtk'          => $config['sync_gtk'],
+            'dapodik_sync_subjects'     => $config['sync_subjects'],
+            'dapodik_sync_rooms'        => $config['sync_rooms'],
         ];
     }
 
@@ -424,6 +497,9 @@ class DapodikSyncPage extends Page
             'token'             => $state['dapodik_token'] ?? '',
             'overwrite_contact' => $state['dapodik_overwrite_contact'] ?? true,
             'sync_homeroom'     => $state['dapodik_sync_homeroom'] ?? true,
+            'sync_gtk'          => $state['dapodik_sync_gtk'] ?? true,
+            'sync_subjects'     => $state['dapodik_sync_subjects'] ?? true,
+            'sync_rooms'        => $state['dapodik_sync_rooms'] ?? false,
         ];
     }
 

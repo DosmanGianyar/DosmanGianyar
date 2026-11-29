@@ -414,6 +414,78 @@ class UserResource extends Resource
                         ->label('Hubungan Dengan Siswa'),
                 ])
                 ->columns(2),
+
+            Section::make('H. Administrasi Dapodik & Program Bantuan (KIP / PIP / KPS)')
+                ->collapsible()
+                ->collapsed()
+                ->schema([
+                    TextInput::make('no_kk')
+                        ->label('No. Kartu Keluarga (KK)')
+                        ->maxLength(32),
+
+                    TextInput::make('birth_certificate_no')
+                        ->label('No. Registrasi Akta Lahir')
+                        ->maxLength(64),
+
+                    TextInput::make('postal_code')
+                        ->label('Kode Pos')
+                        ->maxLength(12),
+
+                    TextInput::make('registration_type')
+                        ->label('Jenis Pendaftaran (Dapodik)')
+                        ->maxLength(80),
+
+                    TextInput::make('curriculum')
+                        ->label('Kurikulum')
+                        ->maxLength(150),
+
+                    TextInput::make('special_needs')
+                        ->label('Kebutuhan Khusus')
+                        ->maxLength(150),
+
+                    TextInput::make('prev_exam_no')
+                        ->label('No. Peserta Ujian Sebelumnya')
+                        ->maxLength(64),
+
+                    TextInput::make('father_nik')
+                        ->label('NIK Ayah')
+                        ->maxLength(32),
+
+                    TextInput::make('mother_nik')
+                        ->label('NIK Ibu')
+                        ->maxLength(32),
+
+                    TextInput::make('guardian_nik')
+                        ->label('NIK Wali')
+                        ->maxLength(32),
+
+                    Toggle::make('is_kip_recipient')
+                        ->label('Penerima KIP'),
+
+                    TextInput::make('kip_number')
+                        ->label('Nomor KIP')
+                        ->maxLength(64),
+
+                    TextInput::make('kip_name')
+                        ->label('Nama Tertera di KIP')
+                        ->maxLength(120),
+
+                    Toggle::make('is_kps_recipient')
+                        ->label('Penerima KPS / PKH'),
+
+                    TextInput::make('kps_number')
+                        ->label('Nomor KPS / PKH')
+                        ->maxLength(64),
+
+                    Toggle::make('is_pip_eligible')
+                        ->label('Layak PIP'),
+
+                    TextInput::make('pip_eligible_reason')
+                        ->label('Alasan Layak PIP')
+                        ->maxLength(150)
+                        ->columnSpanFull(),
+                ])
+                ->columns(2),
         ]);
     }
 
@@ -506,6 +578,37 @@ class UserResource extends Resource
                 TextEntry::make('parent_phone')
                     ->label('No. HP Orang Tua')
                     ->placeholder('—'),
+            ])->columns(2),
+
+            Section::make('Administrasi Dapodik & Bantuan Sosial')->schema([
+                TextEntry::make('no_kk')
+                    ->label('No. KK')
+                    ->placeholder('—'),
+
+                TextEntry::make('registration_type')
+                    ->label('Jenis Pendaftaran')
+                    ->placeholder('—'),
+
+                TextEntry::make('special_needs')
+                    ->label('Kebutuhan Khusus')
+                    ->placeholder('Tidak Ada'),
+
+                TextEntry::make('social_aid_status')
+                    ->label('Status Bantuan (KIP / KPS / PIP)')
+                    ->getStateUsing(function (User $record): string {
+                        $tags = [];
+                        if ($record->is_kip_recipient) {
+                            $tags[] = 'KIP' . ($record->kip_number ? " ({$record->kip_number})" : '');
+                        }
+                        if ($record->is_kps_recipient) {
+                            $tags[] = 'KPS' . ($record->kps_number ? " ({$record->kps_number})" : '');
+                        }
+                        if ($record->is_pip_eligible) {
+                            $tags[] = 'Layak PIP' . ($record->pip_eligible_reason ? " ({$record->pip_eligible_reason})" : '');
+                        }
+
+                        return ! empty($tags) ? implode(' · ', $tags) : 'Tidak Terdaftar';
+                    }),
             ])->columns(2),
 
             Section::make('Perangkat Mobile (Anti-Titip Absen)')
@@ -753,6 +856,24 @@ class UserResource extends Resource
                         false: fn (Builder $q) => $q->whereDoesntHave('devices'),
                         blank: fn (Builder $q) => $q,
                     ),
+
+                SelectFilter::make('bantuan_sosial')
+                    ->label('Program Bantuan / Khusus')
+                    ->options([
+                        'kip'           => 'Penerima KIP',
+                        'kps'           => 'Penerima KPS / PKH',
+                        'pip'           => 'Layak PIP',
+                        'special_needs' => 'Berkebutuhan Khusus',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return match ($data['value'] ?? null) {
+                            'kip'           => $query->where('is_kip_recipient', true),
+                            'kps'           => $query->where('is_kps_recipient', true),
+                            'pip'           => $query->where('is_pip_eligible', true),
+                            'special_needs' => $query->whereNotNull('special_needs')->where('special_needs', '!=', ''),
+                            default         => $query,
+                        };
+                    }),
             ])
             ->recordActions([
                 ViewAction::make()

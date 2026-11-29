@@ -6,14 +6,23 @@ use App\Models\ActivityLog;
 use App\Models\AppSetting;
 use App\Models\ChatRoom;
 use App\Models\ChatRoomParticipant;
+use App\Models\Room;
 use App\Models\SchoolClass;
+use App\Models\Subject;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class DapodikSyncService
 {
+    private const STAFF_ROLES = [
+        'guru', 'pegawai', 'admin',
+        'admin_kesiswaan', 'admin_kurikulum', 'admin_sarpras',
+        'admin_humas', 'admin_perpustakaan', 'admin_prestasi', 'admin_reset_password',
+    ];
+
     public function filterRegularRombel(array $rombelRows): array
     {
         return array_values(array_filter($rombelRows, function ($row) {
@@ -108,9 +117,13 @@ class DapodikSyncService
             return null;
         }
 
-        $teachers = User::where('role', 'guru')->get(['id', 'name']);
-        $lowerRaw = mb_strtolower($raw);
+        $teachers = User::whereIn('role', ['guru', 'admin'])->get(['id', 'name', 'role']);
+        $preferred = $teachers->where('role', 'guru');
+        if ($preferred->isEmpty()) {
+            $preferred = $teachers;
+        }
 
+        $lowerRaw = mb_strtolower($raw);
         $exact = $teachers->filter(fn (User $t) => mb_strtolower(trim((string) $t->name)) === $lowerRaw);
         if ($exact->count() === 1) {
             return $exact->first()->id;
@@ -121,22 +134,245 @@ class DapodikSyncService
             return null;
         }
 
-        $fuzzy = $teachers->filter(fn (User $t) => $this->stripPersonTitles((string) $t->name) === $strippedTarget);
+        $fuzzy = $preferred->filter(fn (User $t) => $this->stripPersonTitles((string) $t->name) === $strippedTarget);
         if ($fuzzy->count() === 1) {
             return $fuzzy->first()->id;
+        }
+
+        $fuzzyAll = $teachers->filter(fn (User $t) => $this->stripPersonTitles((string) $t->name) === $strippedTarget);
+        if ($fuzzyAll->count() === 1) {
+            return $fuzzyAll->first()->id;
         }
 
         return null;
     }
 
-    public function syncClasses(array $rombelRows, bool $syncHomeroom = true, bool $dryRun = false): array
+    public function syncGtk(array $gtkRows, bool $overwriteContact = true, bool $dryRun = false): array
     {
+        $created = 0;
+        $updated = 0;
+        $unchanged = 0;
+        $skipped = 0;
+        $ptkIdMap = [];
+        $warnings = [];
+        $errors = [];
+
+        $staffList = User::whereIn('role', self::STAFF_ROLES)->get()->all();
+
+        $run = function () use (
+            $gtkRows,
+            $overwriteContact,
+            $dryRun,
+            &$staffList,
+            &$created,
+            &$updated,
+            &$unchanged,
+            &$skipped,
+            &$ptkIdMap,
+            &$warnings,
+            &$errors
+        ) {
+            foreach ($gtkRows as $row) {
+                if (! is_array($row)) {
+                    $skipped++;
+                    continue;
+                }
+
+                $ptkId = $this->cleanString($row['ptk_id'] ?? null);
+                $name = $this->cleanString($row['nama'] ?? null);
+                $nip = $this->cleanIdentifier($row['nip'] ?? null);
+                $nuptk = $this->cleanIdentifier($row['nuptk'] ?? null);
+                $nik = $this->cleanIdentifier($row['nik'] ?? null);
+
+                if (! $name && ! $ptkId && ! $nip && ! $nuptk) {
+                    $skipped++;
+                    continue;
+                }
+
+                $rawEmail = strtolower(trim((string) ($row['email'] ?? '')));
+                $email = ($rawEmail !== '' && filter_var($rawEmail, FILTER_VALIDATE_EMAIL)) ? $rawEmail : null;
+                $rawPhone = $row['nomor_telepon_seluler'] ?? $row['no_hp'] ?? $row['nomor_telepon_rumah'] ?? null;
+                $phone = User::formatPhoneNumber(is_scalar($rawPhone) ? (string) $rawPhone : null);
+
+                $ptkType = $this->cleanString($row['jenis_ptk_id_str'] ?? $row['jenis_ptk'] ?? null);
+                $studyField = $this->cleanString($row['bidang_studi_terakhir'] ?? null);
+
+                $fields = array_filter([
+                    'dapodik_id'        => $ptkId,
+                    'name'              => $name,
+                    'nip'               => $nip,
+                    'nuptk'             => $nuptk,
+                    'nik'               => $nik,
+                    'gender'            => $this->normalizeGender((string) ($row['jenis_kelamin'] ?? '')),
+                    'birth_place'       => $this->cleanString($row['tempat_lahir'] ?? null),
+                    'birth_date'        => $this->parseDate($row['tanggal_lahir'] ?? null),
+                    'religion'          => $this->cleanString($row['agama_id_str'] ?? $row['agama'] ?? null),
+                    'employment_status' => $this->cleanString($row['status_kepegawaian_id_str'] ?? null),
+                    'rank_grade'        => $this->cleanString($row['pangkat_golongan_terakhir'] ?? null),
+                    'ptk_type'          => $ptkType,
+                    'last_education'    => $this->normalizeEducation($this->cleanString($row['pendidikan_terakhir'] ?? null)),
+                    'study_field'       => $studyField,
+                    'tmt_date'          => $this->parseDate($row['tmt_pengangkatan'] ?? null),
+                    'address'           => $this->cleanString($row['alamat_jalan'] ?? null),
+                ], fn ($v) => $v !== null && $v !== '');
+
+                $existing = $this->findExistingStaff($staffList, $ptkId, $nip, $nuptk, $nik, $email, $name);
+
+                if ($existing) {
+                    if ($ptkId) {
+                        $ptkIdMap[$ptkId] = $existing->id;
+                    }
+
+                    $changes = [];
+                    foreach ($fields as $field => $newVal) {
+                        if (in_array($field, ['birth_date', 'tmt_date'], true)) {
+                            if ($existing->{$field}?->format('Y-m-d') !== $newVal) {
+                                $changes[$field] = $newVal;
+                            }
+                            continue;
+                        }
+
+                        if ($this->isDifferent($existing->{$field}, $newVal)) {
+                            $changes[$field] = $newVal;
+                        }
+                    }
+
+                    if ($ptkType && trim((string) $existing->position) === '') {
+                        $changes['position'] = $ptkType;
+                    }
+                    if ($studyField && trim((string) $existing->subject) === '') {
+                        $changes['subject'] = $studyField;
+                    }
+
+                    if ($email) {
+                        $existingEmail = trim((string) $existing->email);
+                        $canUpdateEmail = $overwriteContact
+                            || $existingEmail === ''
+                            || str_ends_with(strtolower($existingEmail), '.sims.sch.id');
+
+                        if ($canUpdateEmail && strtolower($existingEmail) !== strtolower($email)) {
+                            $emailTaken = User::where('email', $email)->where('id', '!=', $existing->id)->exists();
+                            if ($emailTaken) {
+                                $warnings[] = "Email GTK {$email} ({$existing->name}) sudah digunakan akun lain; email dilewati.";
+                            } else {
+                                $changes['email'] = $email;
+                            }
+                        }
+                    }
+
+                    if ($phone) {
+                        $existingPhone = trim((string) $existing->phone);
+                        if (($overwriteContact || $existingPhone === '') && $this->isDifferent($existingPhone, $phone)) {
+                            $changes['phone'] = $phone;
+                        }
+                    }
+
+                    if (isset($changes['nip']) && filled($changes['nip'])) {
+                        $nipTaken = User::where('nip', $changes['nip'])->where('id', '!=', $existing->id)->exists();
+                        if ($nipTaken) {
+                            $warnings[] = "NIP {$changes['nip']} ({$existing->name}) sudah digunakan akun lain; NIP dilewati.";
+                            unset($changes['nip']);
+                        }
+                    }
+
+                    if (! empty($changes)) {
+                        if (! $dryRun) {
+                            $existing->update($changes);
+                        }
+                        $updated++;
+                    } else {
+                        $unchanged++;
+                    }
+                } else {
+                    if (! $name) {
+                        $errors[] = 'GTK baru dilewati karena nama kosong.';
+                        $skipped++;
+                        continue;
+                    }
+
+                    $targetRole = $this->resolveStaffRoleFromPtkType($ptkType);
+
+                    $resolvedEmail = $email;
+                    if (! $resolvedEmail || User::where('email', $resolvedEmail)->exists()) {
+                        $emailKey = $nip ?: ($nuptk ?: 'gtk' . random_int(1000, 9999));
+                        $domain = $targetRole === 'pegawai' ? '@pegawai.sims.sch.id' : '@guru.sims.sch.id';
+                        $resolvedEmail = $emailKey . $domain;
+                        while (User::where('email', $resolvedEmail)->exists()) {
+                            $resolvedEmail = $emailKey . '_' . random_int(100, 999) . $domain;
+                        }
+                    }
+
+                    if ($nip && User::where('nip', $nip)->exists()) {
+                        $warnings[] = "NIP {$nip} untuk GTK baru {$name} sudah terdaftar; NIP dikosongkan.";
+                        unset($fields['nip']);
+                    }
+
+                    if (! $dryRun) {
+                        $defaultPass = $fields['nip'] ?? $nuptk ?? $resolvedEmail;
+                        $payload = array_merge($fields, [
+                            'name'                 => $name,
+                            'email'                => $resolvedEmail,
+                            'password'             => Hash::make($defaultPass, ['rounds' => 4]),
+                            'must_change_password' => true,
+                            'role'                 => $targetRole,
+                            'qr_code_token'        => (string) Str::uuid(),
+                        ]);
+
+                        if ($phone) {
+                            $payload['phone'] = $phone;
+                        }
+                        if ($ptkType) {
+                            $payload['position'] = $ptkType;
+                        }
+                        if ($studyField) {
+                            $payload['subject'] = $studyField;
+                        }
+
+                        $newStaff = User::create($payload);
+                        $staffList[] = $newStaff;
+                        if ($ptkId) {
+                            $ptkIdMap[$ptkId] = $newStaff->id;
+                        }
+                    }
+                    $created++;
+                }
+            }
+        };
+
+        if ($dryRun) {
+            $run();
+        } else {
+            User::withoutEvents($run);
+        }
+
+        return [
+            'gtk_total'  => count($gtkRows),
+            'created'    => $created,
+            'updated'    => $updated,
+            'unchanged'  => $unchanged,
+            'skipped'    => $skipped,
+            'ptk_id_map' => $ptkIdMap,
+            'warnings'   => $warnings,
+            'errors'     => $errors,
+        ];
+    }
+
+    public function syncClasses(
+        array $rombelRows,
+        bool $syncHomeroom = true,
+        bool $dryRun = false,
+        array $ptkIdMap = [],
+        bool $syncRooms = false
+    ): array {
         $regularRombels = $this->filterRegularRombel($rombelRows);
         $allClasses = SchoolClass::all()->all();
+        $existingRooms = Room::all()->pluck('name')->map(fn ($n) => strtolower(trim((string) $n)))->all();
+        $seenRooms = array_flip($existingRooms);
 
         $matched = 0;
         $created = 0;
         $homeroomUpdated = 0;
+        $roomsCreated = 0;
         $newClassNames = [];
         $rombelIdMap = [];
         $rombelNameMap = [];
@@ -155,10 +391,51 @@ class DapodikSyncService
                 isset($row['tingkat_pendidikan_id']) ? (string) $row['tingkat_pendidikan_id'] : null,
                 $name
             );
-            $teacherName = trim((string) ($row['nama_ptk'] ?? $row['nama_wali'] ?? $row['ptk_id_str'] ?? ''));
-            $matchedTeacherId = $syncHomeroom ? $this->matchHomeroomTeacher($teacherName) : null;
+            $curriculum = $this->cleanString($row['kurikulum_id_str'] ?? $row['nama_kurikulum'] ?? null);
+            $semesterId = $this->cleanString($row['semester_id'] ?? null);
+            $roomName = $this->cleanString($row['nama_ruang'] ?? $row['id_ruang_str'] ?? null);
 
-            $existingClass = $this->resolveClassMatch($name, $allClasses);
+            $ptkId = $this->cleanString($row['ptk_id'] ?? null);
+            $teacherName = trim((string) ($row['nama_ptk'] ?? $row['nama_wali'] ?? $row['ptk_id_str'] ?? ''));
+
+            $matchedTeacherId = null;
+            if ($syncHomeroom) {
+                if ($ptkId && isset($ptkIdMap[$ptkId])) {
+                    $matchedTeacherId = (int) $ptkIdMap[$ptkId];
+                } elseif ($ptkId) {
+                    $byDapodik = User::where('dapodik_id', $ptkId)->whereIn('role', self::STAFF_ROLES)->value('id');
+                    if ($byDapodik) {
+                        $matchedTeacherId = (int) $byDapodik;
+                    }
+                }
+                if ($matchedTeacherId === null && $teacherName !== '') {
+                    $matchedTeacherId = $this->matchHomeroomTeacher($teacherName);
+                }
+            }
+
+            if ($syncRooms && $roomName !== null) {
+                $roomKey = strtolower($roomName);
+                if (! isset($seenRooms[$roomKey])) {
+                    $seenRooms[$roomKey] = true;
+                    $roomsCreated++;
+                    if (! $dryRun) {
+                        Room::create(['name' => $roomName]);
+                    }
+                }
+            }
+
+            $existingClass = null;
+            if ($rombelId !== '') {
+                foreach ($allClasses as $c) {
+                    if ($c->dapodik_id === $rombelId) {
+                        $existingClass = $c;
+                        break;
+                    }
+                }
+            }
+            if (! $existingClass) {
+                $existingClass = $this->resolveClassMatch($name, $allClasses);
+            }
 
             if ($existingClass) {
                 $matched++;
@@ -167,11 +444,26 @@ class DapodikSyncService
                     $rombelIdMap[$rombelId] = $existingClass->id;
                 }
 
+                $classUpdates = [];
+                if ($rombelId !== '' && $existingClass->dapodik_id !== $rombelId) {
+                    $classUpdates['dapodik_id'] = $rombelId;
+                }
+                if ($curriculum !== null && $existingClass->curriculum !== $curriculum) {
+                    $classUpdates['curriculum'] = $curriculum;
+                }
+                if ($semesterId !== null && $existingClass->semester_id !== $semesterId) {
+                    $classUpdates['semester_id'] = $semesterId;
+                }
+                if ($roomName !== null && $existingClass->room_name !== $roomName) {
+                    $classUpdates['room_name'] = $roomName;
+                }
                 if ($syncHomeroom && $matchedTeacherId && (int) $existingClass->homeroom_teacher_id !== $matchedTeacherId) {
-                    if (! $dryRun) {
-                        $existingClass->update(['homeroom_teacher_id' => $matchedTeacherId]);
-                    }
+                    $classUpdates['homeroom_teacher_id'] = $matchedTeacherId;
                     $homeroomUpdated++;
+                }
+
+                if (! empty($classUpdates) && ! $dryRun) {
+                    $existingClass->update($classUpdates);
                 }
             } else {
                 $created++;
@@ -182,10 +474,17 @@ class DapodikSyncService
                     if ($rombelId !== '') {
                         $newRombelIds[$rombelId] = $name;
                     }
+                    if ($matchedTeacherId) {
+                        $homeroomUpdated++;
+                    }
                 } else {
                     $newClass = SchoolClass::create([
                         'name'                => $name,
                         'grade'               => $grade,
+                        'dapodik_id'          => $rombelId !== '' ? $rombelId : null,
+                        'curriculum'          => $curriculum,
+                        'semester_id'         => $semesterId,
+                        'room_name'           => $roomName,
                         'homeroom_teacher_id' => $matchedTeacherId,
                     ]);
                     $allClasses[] = $newClass;
@@ -209,12 +508,135 @@ class DapodikSyncService
             'matched'          => $matched,
             'created'          => $created,
             'homeroom_updated' => $homeroomUpdated,
+            'rooms_created'    => $roomsCreated,
             'new_class_names'  => $newClassNames,
             'rombel_id_map'    => $rombelIdMap,
             'rombel_name_map'  => $rombelNameMap,
             'new_rombel_ids'   => $newRombelIds,
             'new_rombel_names' => $newRombelNames,
             'warnings'         => array_values(array_unique($warnings)),
+        ];
+    }
+
+    public function syncSubjectsAndTeaching(array $rombelRows, array $ptkIdMap = [], bool $dryRun = false): array
+    {
+        $regularRombels = $this->filterRegularRombel($rombelRows);
+
+        $existingSubjects = Subject::all();
+        $subjectByLower = [];
+        $usedCodes = [];
+        foreach ($existingSubjects as $sub) {
+            $subjectByLower[strtolower(trim((string) $sub->name))] = $sub;
+            if (filled($sub->code)) {
+                $usedCodes[strtoupper(trim((string) $sub->code))] = true;
+            }
+        }
+
+        $existingPivots = [];
+        foreach (DB::table('teacher_subjects')->get(['teacher_id', 'subject_id']) as $pivot) {
+            $existingPivots[$pivot->teacher_id . ':' . $pivot->subject_id] = true;
+        }
+
+        $seenSubjectNames = [];
+        $newSubjectNames = [];
+        $seenAssignments = [];
+        $subjectsCreated = 0;
+        $subjectsMatched = 0;
+        $assignmentsLinked = 0;
+
+        foreach ($regularRombels as $rombel) {
+            $pembelajaran = $rombel['pembelajaran'] ?? null;
+            if (! is_array($pembelajaran)) {
+                continue;
+            }
+
+            foreach ($pembelajaran as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+
+                $rawName = $this->cleanString(
+                    $item['mata_pelajaran_id_str'] ?? $item['nama_mata_pelajaran'] ?? null
+                );
+                if (! $rawName) {
+                    continue;
+                }
+
+                $subjectName = mb_substr($rawName, 0, 100);
+                $lowerName = strtolower($subjectName);
+
+                $subjectModel = $subjectByLower[$lowerName] ?? null;
+
+                if (! isset($seenSubjectNames[$lowerName])) {
+                    $seenSubjectNames[$lowerName] = true;
+
+                    if ($subjectModel) {
+                        $subjectsMatched++;
+                    } else {
+                        $subjectsCreated++;
+                        $newSubjectNames[] = $subjectName;
+                        if (! $dryRun) {
+                            $code = $this->generateUniqueSubjectCode($subjectName, $usedCodes);
+                            $usedCodes[$code] = true;
+                            $subjectModel = Subject::create([
+                                'name' => $subjectName,
+                                'code' => $code,
+                            ]);
+                            $subjectByLower[$lowerName] = $subjectModel;
+                        }
+                    }
+                }
+
+                $ptkId = $this->cleanString($item['ptk_id'] ?? null);
+                $ptkName = $this->cleanString($item['ptk_id_str'] ?? $item['nama_ptk'] ?? null);
+
+                $teacherId = null;
+                if ($ptkId && isset($ptkIdMap[$ptkId])) {
+                    $teacherId = (int) $ptkIdMap[$ptkId];
+                } elseif ($ptkId) {
+                    $byDapodik = User::where('dapodik_id', $ptkId)->whereIn('role', self::STAFF_ROLES)->value('id');
+                    if ($byDapodik) {
+                        $teacherId = (int) $byDapodik;
+                    }
+                }
+                if ($teacherId === null && $ptkName) {
+                    $teacherId = $this->matchHomeroomTeacher($ptkName);
+                }
+
+                if ($teacherId) {
+                    $assignKey = $teacherId . ':' . $lowerName;
+                    if (! isset($seenAssignments[$assignKey])) {
+                        $seenAssignments[$assignKey] = true;
+
+                        if ($subjectModel) {
+                            $pivotKey = $teacherId . ':' . $subjectModel->id;
+                            if (! isset($existingPivots[$pivotKey])) {
+                                $assignmentsLinked++;
+                                $existingPivots[$pivotKey] = true;
+                                if (! $dryRun) {
+                                    DB::table('teacher_subjects')->insert([
+                                        'teacher_id' => $teacherId,
+                                        'subject_id' => $subjectModel->id,
+                                        'created_at' => now(),
+                                        'updated_at' => now(),
+                                    ]);
+                                }
+                            }
+                        } else {
+                            // Mapel baru pada mode dry-run: otomatis dianggap akan ditautkan
+                            $assignmentsLinked++;
+                        }
+                    }
+                }
+            }
+        }
+
+        return [
+            'subjects_total'     => count($seenSubjectNames),
+            'subjects_created'   => $subjectsCreated,
+            'subjects_matched'   => $subjectsMatched,
+            'assignments_linked' => $assignmentsLinked,
+            'new_subject_names'  => $newSubjectNames,
         ];
     }
 
@@ -262,8 +684,9 @@ class DapodikSyncService
 
     public function mapStudentRow(array $row, array $rombelIdMap = [], array $rombelNameMap = [], ?array $allClassesCache = null): array
     {
-        $nisn = $this->cleanString($row['nisn'] ?? null);
-        $nis = $this->cleanString($row['nipd'] ?? $row['nis'] ?? null);
+        $dapodikId = $this->cleanString($row['peserta_didik_id'] ?? null);
+        $nisn = $this->cleanIdentifier($row['nisn'] ?? null);
+        $nis = $this->cleanIdentifier($row['nipd'] ?? $row['nis'] ?? null);
         $name = $this->cleanString($row['nama'] ?? null);
         $gender = $this->normalizeGender((string) ($row['jenis_kelamin'] ?? ''));
 
@@ -289,59 +712,96 @@ class DapodikSyncService
         $rw = $this->cleanString($row['rw'] ?? null);
         $rtRw = ($rt || $rw) ? trim(($rt ?? '0') . '/' . ($rw ?? '0'), '/') : null;
 
-        $height = isset($row['tinggi_badan']) && is_numeric($row['tinggi_badan']) && (int) $row['tinggi_badan'] > 0
-            ? (int) $row['tinggi_badan']
-            : null;
-        $weight = isset($row['berat_badan']) && is_numeric($row['berat_badan']) && (int) $row['berat_badan'] > 0
-            ? (int) $row['berat_badan']
-            : null;
-        $childOrder = isset($row['anak_keberapa']) && is_numeric($row['anak_keberapa']) && (int) $row['anak_keberapa'] > 0
-            ? (int) $row['anak_keberapa']
-            : null;
+        $height = $this->positiveInt($row['tinggi_badan'] ?? null);
+        $weight = $this->positiveInt($row['berat_badan'] ?? null);
+        $childOrder = $this->positiveInt($row['anak_keberapa'] ?? null);
+        $siblingsCount = $this->nonNegativeInt($row['jml_saudara_kandung'] ?? null);
+        $travelTimeMin = $this->positiveInt($row['waktu_tempuh_ke_sekolah'] ?? null);
+        $distanceKm = $this->nonNegativeFloat($row['jarak_rumah_ke_sekolah_km'] ?? null);
+        $homeLat = $this->validCoord($row['lintang'] ?? null, -90, 90);
+        $homeLng = $this->validCoord($row['bujur'] ?? null, -180, 180);
+
+        $specialNeeds = $this->cleanString($row['kebutuhan_khusus'] ?? $row['kebutuhan_khusus_id_str'] ?? null);
+        if ($specialNeeds && in_array(strtolower($specialNeeds), ['tidak ada', 'tidak', '-'], true)) {
+            $specialNeeds = null;
+        }
 
         $fatherName = $this->cleanString($row['nama_ayah'] ?? null);
         $motherName = $this->cleanString($row['nama_ibu'] ?? null);
         $guardianName = $this->cleanString($row['nama_wali'] ?? null);
 
         $fields = array_filter([
-            'name'             => $name,
-            'nis'              => $nis,
-            'gender'           => $gender,
-            'nik'              => $this->cleanString($row['nik'] ?? null),
-            'birth_place'      => $this->cleanString($row['tempat_lahir'] ?? null),
-            'birth_date'       => $this->parseDate($row['tanggal_lahir'] ?? null),
-            'religion'         => $this->cleanString($row['agama_id_str'] ?? $row['agama'] ?? null),
-            'address'          => $this->cleanString($row['alamat_jalan'] ?? null),
-            'rt_rw'            => $rtRw,
-            'kelurahan'        => $this->cleanString($row['desa_kelurahan'] ?? $row['kelurahan'] ?? null),
-            'kecamatan'        => $this->cleanString($row['kecamatan'] ?? null),
-            'kabupaten'        => $this->cleanString($row['kabupaten'] ?? $row['nama_kabupaten'] ?? null),
-            'residence_status' => $this->cleanString($row['jenis_tinggal_id_str'] ?? null),
-            'transportation'   => $this->cleanString($row['alat_transportasi_id_str'] ?? null),
-            'child_order'      => $childOrder,
-            'height_cm'        => $height,
-            'weight_kg'        => $weight,
-            'father_name'      => $fatherName,
-            'father_job'       => $this->cleanString($row['pekerjaan_ayah_id_str'] ?? null),
-            'father_education' => $this->cleanString($row['pendidikan_ayah_id_str'] ?? null),
-            'father_income'    => $this->cleanString($row['penghasilan_ayah_id_str'] ?? null),
-            'mother_name'      => $motherName,
-            'mother_job'       => $this->cleanString($row['pekerjaan_ibu_id_str'] ?? null),
-            'mother_education' => $this->cleanString($row['pendidikan_ibu_id_str'] ?? null),
-            'mother_income'    => $this->cleanString($row['penghasilan_ibu_id_str'] ?? null),
-            'guardian_name'    => $guardianName,
-            'guardian_job'     => $this->cleanString($row['pekerjaan_wali_id_str'] ?? null),
-            'guardian_education' => $this->cleanString($row['pendidikan_wali_id_str'] ?? null),
-            'guardian_income'  => $this->cleanString($row['penghasilan_wali_id_str'] ?? null),
-            'prev_school_name' => $this->cleanString($row['sekolah_asal'] ?? null),
-            'admission_date'   => $this->parseDate($row['tanggal_masuk_sekolah'] ?? null),
+            'dapodik_id'            => $dapodikId,
+            'dapodik_registrasi_id' => $this->cleanString($row['registrasi_id'] ?? null),
+            'name'                  => $name,
+            'nis'                   => $nis,
+            'gender'                => $gender,
+            'nik'                   => $this->cleanIdentifier($row['nik'] ?? null),
+            'no_kk'                 => $this->cleanIdentifier($row['no_kk'] ?? $row['nomor_kk'] ?? null),
+            'birth_certificate_no'  => $this->cleanString($row['no_registrasi_akta_lahir'] ?? $row['no_akta_lahir'] ?? null),
+            'birth_place'           => $this->cleanString($row['tempat_lahir'] ?? null),
+            'birth_date'            => $this->parseDate($row['tanggal_lahir'] ?? null),
+            'religion'              => $this->cleanString($row['agama_id_str'] ?? $row['agama'] ?? null),
+            'address'               => $this->cleanString($row['alamat_jalan'] ?? null),
+            'rt_rw'                 => $rtRw,
+            'kelurahan'             => $this->cleanString($row['desa_kelurahan'] ?? $row['kelurahan'] ?? null),
+            'kecamatan'             => $this->cleanString($row['kecamatan'] ?? null),
+            'kabupaten'             => $this->cleanString($row['kabupaten'] ?? $row['nama_kabupaten'] ?? null),
+            'postal_code'           => $this->cleanIdentifier($row['kode_pos'] ?? null),
+            'home_latitude'         => $homeLat,
+            'home_longitude'        => $homeLng,
+            'residence_status'      => $this->cleanString($row['jenis_tinggal_id_str'] ?? null),
+            'transportation'        => $this->cleanString($row['alat_transportasi_id_str'] ?? null),
+            'distance_km'           => $distanceKm,
+            'travel_time_minutes'   => $travelTimeMin,
+            'child_order'           => $childOrder,
+            'siblings_count'        => $siblingsCount,
+            'height_cm'             => $height,
+            'weight_kg'             => $weight,
+            'special_needs'         => $specialNeeds,
+            'registration_type'     => $this->cleanString($row['jenis_pendaftaran_id_str'] ?? null),
+            'curriculum'            => $this->cleanString($row['kurikulum_id_str'] ?? null),
+            'prev_school_name'      => $this->cleanString($row['sekolah_asal'] ?? null),
+            'prev_sttb_no'          => $this->cleanString($row['no_seri_ijazah'] ?? $row['skhun'] ?? null),
+            'prev_exam_no'          => $this->cleanString($row['no_peserta_ujian'] ?? null),
+            'admission_date'        => $this->parseDate($row['tanggal_masuk_sekolah'] ?? null),
+            'kip_number'            => $this->cleanString($row['nomor_kip'] ?? null),
+            'kip_name'              => $this->cleanString($row['nama_kip'] ?? null),
+            'kps_number'            => $this->cleanString($row['no_kps'] ?? null),
+            'pip_eligible_reason'   => $this->cleanString($row['alasan_layak_pip'] ?? null),
+            'father_name'           => $fatherName,
+            'father_nik'            => $this->cleanIdentifier($row['nik_ayah'] ?? null),
+            'father_job'            => $this->cleanString($row['pekerjaan_ayah_id_str'] ?? null),
+            'father_education'      => $this->cleanString($row['pendidikan_ayah_id_str'] ?? null),
+            'father_income'         => $this->cleanString($row['penghasilan_ayah_id_str'] ?? null),
+            'mother_name'           => $motherName,
+            'mother_nik'            => $this->cleanIdentifier($row['nik_ibu'] ?? null),
+            'mother_job'            => $this->cleanString($row['pekerjaan_ibu_id_str'] ?? null),
+            'mother_education'      => $this->cleanString($row['pendidikan_ibu_id_str'] ?? null),
+            'mother_income'         => $this->cleanString($row['penghasilan_ibu_id_str'] ?? null),
+            'guardian_name'         => $guardianName,
+            'guardian_nik'          => $this->cleanIdentifier($row['nik_wali'] ?? null),
+            'guardian_job'          => $this->cleanString($row['pekerjaan_wali_id_str'] ?? null),
+            'guardian_education'    => $this->cleanString($row['pendidikan_wali_id_str'] ?? null),
+            'guardian_income'       => $this->cleanString($row['penghasilan_wali_id_str'] ?? null),
         ], fn ($v) => $v !== null && $v !== '');
+
+        if (array_key_exists('penerima_kip', $row) && $row['penerima_kip'] !== null && $row['penerima_kip'] !== '') {
+            $fields['is_kip_recipient'] = $this->parseBool($row['penerima_kip']);
+        }
+        if (array_key_exists('penerima_kps', $row) && $row['penerima_kps'] !== null && $row['penerima_kps'] !== '') {
+            $fields['is_kps_recipient'] = $this->parseBool($row['penerima_kps']);
+        }
+        if (array_key_exists('layak_pip', $row) && $row['layak_pip'] !== null && $row['layak_pip'] !== '') {
+            $fields['is_pip_eligible'] = $this->parseBool($row['layak_pip']);
+        }
 
         if ($classId !== null) {
             $fields['class_id'] = $classId;
         }
 
         return [
+            'dapodik_id'            => $dapodikId,
             'nisn'                  => $nisn,
             'nis'                   => $nis,
             'name'                  => $name,
@@ -355,9 +815,25 @@ class DapodikSyncService
         ];
     }
 
-    public function preview(array $rombelRows, array $pdRows, bool $overwriteContact = true, bool $syncHomeroom = true): array
-    {
-        $classSummary = $this->syncClasses($rombelRows, $syncHomeroom, true);
+    public function preview(
+        array $rombelRows,
+        array $pdRows,
+        bool $overwriteContact = true,
+        bool $syncHomeroom = true,
+        array $gtkRows = [],
+        bool $syncGtk = false,
+        bool $syncSubjects = false,
+        bool $syncRooms = false
+    ): array {
+        $gtkSummary = $syncGtk
+            ? $this->syncGtk($gtkRows, $overwriteContact, true)
+            : ['gtk_total' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'ptk_id_map' => [], 'warnings' => [], 'errors' => []];
+
+        $classSummary = $this->syncClasses($rombelRows, $syncHomeroom, true, $gtkSummary['ptk_id_map'], $syncRooms);
+        $subjectSummary = $syncSubjects
+            ? $this->syncSubjectsAndTeaching($rombelRows, $gtkSummary['ptk_id_map'], true)
+            : ['subjects_total' => 0, 'subjects_created' => 0, 'subjects_matched' => 0, 'assignments_linked' => 0, 'new_subject_names' => []];
+
         $regularRombelIds = array_merge(
             array_keys($classSummary['rombel_id_map']),
             array_keys($classSummary['new_rombel_ids'])
@@ -390,7 +866,7 @@ class DapodikSyncService
                 continue;
             }
 
-            $existing = $this->findExistingStudent($mapped['nisn'], $mapped['nis'], $mapped['email']);
+            $existing = $this->findExistingStudent($mapped['nisn'], $mapped['nis'], $mapped['email'], $mapped['dapodik_id']);
 
             if (! $existing) {
                 if (! $mapped['name']) {
@@ -444,11 +920,20 @@ class DapodikSyncService
         $missing = $this->findMissingSimakStudents($pulledNisns, $pulledNis);
 
         return [
+            'gtk_total'           => $gtkSummary['gtk_total'],
+            'gtk_to_create'       => $gtkSummary['created'],
+            'gtk_to_update'       => $gtkSummary['updated'],
+            'gtk_unchanged'       => $gtkSummary['unchanged'],
             'rombel_total'        => $classSummary['rombel_total'],
             'classes_matched'     => $classSummary['matched'],
             'classes_to_create'   => $classSummary['created'],
             'new_class_names'     => $classSummary['new_class_names'],
             'homeroom_to_update'  => $classSummary['homeroom_updated'],
+            'rooms_to_create'     => $classSummary['rooms_created'],
+            'subjects_total'      => $subjectSummary['subjects_total'],
+            'subjects_to_create'  => $subjectSummary['subjects_created'],
+            'assignments_to_link' => $subjectSummary['assignments_linked'],
+            'new_subject_names'   => $subjectSummary['new_subject_names'],
             'pd_total'            => count($students),
             'to_create'           => $toCreate,
             'to_update'           => $toUpdate,
@@ -456,7 +941,7 @@ class DapodikSyncService
             'unchanged'           => $unchanged,
             'skipped'             => $skipped,
             'sample_changes'      => $sampleChanges,
-            'warnings'            => $classSummary['warnings'],
+            'warnings'            => array_values(array_unique(array_merge($gtkSummary['warnings'], $classSummary['warnings']))),
             'missing_in_dapodik'  => $missing,
         ];
     }
@@ -502,7 +987,7 @@ class DapodikSyncService
                     continue;
                 }
 
-                $existing = $this->findExistingStudent($mapped['nisn'], $mapped['nis'], $mapped['email']);
+                $existing = $this->findExistingStudent($mapped['nisn'], $mapped['nis'], $mapped['email'], $mapped['dapodik_id']);
 
                 if ($existing) {
                     $changes = $this->computeStudentChanges($existing, $mapped, $overwriteContact);
@@ -646,10 +1131,16 @@ class DapodikSyncService
 
         $storedSummary = [
             'synced_at'          => now()->toIso8601String(),
+            'gtk_total'          => (int) ($summary['gtk_total'] ?? 0),
+            'gtk_created'        => (int) ($summary['gtk_created'] ?? 0),
+            'gtk_updated'        => (int) ($summary['gtk_updated'] ?? 0),
             'rombel_total'       => (int) ($summary['rombel_total'] ?? 0),
             'classes_matched'    => (int) ($summary['classes_matched'] ?? 0),
             'classes_created'    => (int) ($summary['classes_created'] ?? 0),
             'homeroom_updated'   => (int) ($summary['homeroom_updated'] ?? 0),
+            'rooms_created'      => (int) ($summary['rooms_created'] ?? 0),
+            'subjects_created'   => (int) ($summary['subjects_created'] ?? 0),
+            'assignments_linked' => (int) ($summary['assignments_linked'] ?? 0),
             'created'            => (int) ($summary['created'] ?? 0),
             'updated'            => (int) ($summary['updated'] ?? 0),
             'moved_class'        => (int) ($summary['moved_class'] ?? 0),
@@ -704,8 +1195,15 @@ class DapodikSyncService
         return $missing;
     }
 
-    private function findExistingStudent(?string $nisn, ?string $nis, ?string $email): ?User
+    private function findExistingStudent(?string $nisn, ?string $nis, ?string $email, ?string $dapodikId = null): ?User
     {
+        if ($dapodikId) {
+            $found = User::where('dapodik_id', $dapodikId)->whereIn('role', ['siswa', 'pengelola'])->first();
+            if ($found) {
+                return $found;
+            }
+        }
+
         if ($nisn) {
             $found = User::where('nisn', $nisn)->whereIn('role', ['siswa', 'pengelola'])->first();
             if ($found) {
@@ -730,6 +1228,138 @@ class DapodikSyncService
         return null;
     }
 
+    private function findExistingStaff(
+        array $staffList,
+        ?string $ptkId,
+        ?string $nip,
+        ?string $nuptk,
+        ?string $nik,
+        ?string $email,
+        ?string $name
+    ): ?User {
+        if ($ptkId) {
+            foreach ($staffList as $s) {
+                if ($s->dapodik_id === $ptkId) {
+                    return $s;
+                }
+            }
+        }
+
+        if ($nip) {
+            foreach ($staffList as $s) {
+                if ($this->cleanIdentifier($s->nip) === $nip) {
+                    return $s;
+                }
+            }
+        }
+
+        if ($nuptk) {
+            foreach ($staffList as $s) {
+                if ($this->cleanIdentifier($s->nuptk) === $nuptk) {
+                    return $s;
+                }
+            }
+        }
+
+        if ($nik) {
+            foreach ($staffList as $s) {
+                if ($this->cleanIdentifier($s->nik) === $nik) {
+                    return $s;
+                }
+            }
+        }
+
+        if ($email) {
+            foreach ($staffList as $s) {
+                if (strtolower(trim((string) $s->email)) === $email) {
+                    return $s;
+                }
+            }
+        }
+
+        if ($name) {
+            $stripped = $this->stripPersonTitles($name);
+            if ($stripped !== '') {
+                $matches = array_values(array_filter(
+                    $staffList,
+                    fn (User $s) => $this->stripPersonTitles((string) $s->name) === $stripped
+                ));
+                if (count($matches) === 1) {
+                    return $matches[0];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function resolveStaffRoleFromPtkType(?string $ptkType): string
+    {
+        if (! $ptkType) {
+            return 'guru';
+        }
+
+        $lower = strtolower($ptkType);
+        foreach (['administrasi', 'tata usaha', 'pustakawan', 'laboran', 'penjaga', 'pesuruh', 'satpam', 'kebersihan', 'teknisi'] as $kw) {
+            if (str_contains($lower, $kw)) {
+                return 'pegawai';
+            }
+        }
+
+        return 'guru';
+    }
+
+    private function normalizeEducation(?string $raw): ?string
+    {
+        if (! $raw) {
+            return null;
+        }
+
+        $u = strtoupper(trim($raw));
+        if (str_contains($u, 'S3')) {
+            return 'S3 (Doktor)';
+        }
+        if (str_contains($u, 'S2')) {
+            return 'S2 (Magister)';
+        }
+        if (str_contains($u, 'S1') || str_contains($u, 'D4')) {
+            return 'S1 / D4';
+        }
+        if (str_contains($u, 'D3') || str_contains($u, 'D2') || str_contains($u, 'D1')) {
+            return 'D1 / D2 / D3';
+        }
+        if (str_contains($u, 'SMA') || str_contains($u, 'SMK') || str_contains($u, 'SLTA')) {
+            return 'SMA / SMK / Sederajat';
+        }
+
+        return $raw;
+    }
+
+    private function generateUniqueSubjectCode(string $subjectName, array $usedCodes): string
+    {
+        $words = preg_split('/\s+/', preg_replace('/[^A-Za-z0-9\s]/', ' ', strtoupper($subjectName)) ?? '') ?: [];
+        $words = array_values(array_filter($words, fn ($w) => $w !== 'DAN' && $w !== ''));
+
+        $base = '';
+        if (count($words) >= 2) {
+            foreach (array_slice($words, 0, 4) as $w) {
+                $base .= substr($w, 0, 2);
+            }
+        } else {
+            $base = substr($words[0] ?? 'MAPEL', 0, 6);
+        }
+
+        $base = substr(preg_replace('/[^A-Z0-9]/', '', $base) ?: 'MP', 0, 12);
+        $code = $base;
+        $counter = 2;
+        while (isset($usedCodes[$code])) {
+            $code = substr($base, 0, 16) . $counter;
+            $counter++;
+        }
+
+        return $code;
+    }
+
     private function computeStudentChanges(User $existing, array $mapped, bool $overwriteContact): array
     {
         $changes = [];
@@ -747,9 +1377,23 @@ class DapodikSyncService
                 continue;
             }
 
-            if (in_array($field, ['class_id', 'child_order', 'height_cm', 'weight_kg'], true)) {
+            if (in_array($field, ['class_id', 'child_order', 'siblings_count', 'travel_time_minutes', 'height_cm', 'weight_kg'], true)) {
                 if ((int) $existing->{$field} !== (int) $newVal) {
                     $changes[$field] = (int) $newVal;
+                }
+                continue;
+            }
+
+            if (in_array($field, ['distance_km', 'home_latitude', 'home_longitude'], true)) {
+                if (abs((float) ($existing->{$field} ?? 0) - (float) $newVal) > 0.00001 || $existing->{$field} === null) {
+                    $changes[$field] = (float) $newVal;
+                }
+                continue;
+            }
+
+            if (in_array($field, ['is_kip_recipient', 'is_kps_recipient', 'is_pip_eligible'], true)) {
+                if ((bool) $existing->{$field} !== (bool) $newVal) {
+                    $changes[$field] = (bool) $newVal;
                 }
                 continue;
             }
@@ -830,7 +1474,6 @@ class DapodikSyncService
     private function stripPersonTitles(string $name): string
     {
         $base = explode(',', $name)[0] ?? $name;
-        $base = preg_replace('/^(drs|dra|dr|ir|prof|hj|h|i|ni|putu|made|komang|ketut)\.\s+/i', '$1 ', trim($base)) ?? $base;
         $base = preg_replace('/^(drs|dra|dr|ir|prof|hj|h)\.?\s+/i', '', trim($base)) ?? $base;
         $base = preg_replace('/\s+/', ' ', $base) ?? $base;
 
@@ -877,6 +1520,79 @@ class DapodikSyncService
         $trimmed = trim((string) $value);
 
         return $trimmed === '' ? null : $trimmed;
+    }
+
+    private function cleanIdentifier(mixed $value): ?string
+    {
+        $str = $this->cleanString($value);
+        if ($str === null) {
+            return null;
+        }
+
+        $cleaned = preg_replace('/\s+/', '', $str) ?? $str;
+
+        return $cleaned === '' ? null : $cleaned;
+    }
+
+    private function positiveInt(mixed $value): ?int
+    {
+        if ($value === null || $value === '' || ! is_numeric($value)) {
+            return null;
+        }
+
+        $int = (int) $value;
+
+        return $int > 0 ? $int : null;
+    }
+
+    private function nonNegativeInt(mixed $value): ?int
+    {
+        if ($value === null || $value === '' || ! is_numeric($value)) {
+            return null;
+        }
+
+        $int = (int) $value;
+
+        return $int >= 0 ? $int : null;
+    }
+
+    private function nonNegativeFloat(mixed $value): ?float
+    {
+        if ($value === null || $value === '' || ! is_numeric($value)) {
+            return null;
+        }
+
+        $num = (float) $value;
+
+        return $num >= 0 ? $num : null;
+    }
+
+    private function validCoord(mixed $value, float $min, float $max): ?float
+    {
+        if ($value === null || $value === '' || ! is_numeric($value)) {
+            return null;
+        }
+
+        $num = (float) $value;
+        if (abs($num) < 0.000001 || $num < $min || $num > $max) {
+            return null;
+        }
+
+        return round($num, 7);
+    }
+
+    private function parseBool(mixed $value): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        if (is_numeric($value)) {
+            return (int) $value === 1;
+        }
+
+        $lower = strtolower(trim((string) $value));
+
+        return in_array($lower, ['1', 'true', 'ya', 'yes', 'y'], true);
     }
 
     private function isDifferent(mixed $oldVal, mixed $newVal): bool

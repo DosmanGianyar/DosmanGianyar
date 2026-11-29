@@ -10,9 +10,10 @@ class DapodikSyncCommand extends Command
 {
     protected $signature = 'dapodik:sync
                             {--test : Tes koneksi ke Web Service Dapodik}
-                            {--dry-run : Simulasi tanpa mengubah database}';
+                            {--dry-run : Simulasi tanpa mengubah database}
+                            {--only=all : Bagian yang disinkronkan (all|siswa|gtk|kelas)}';
 
-    protected $description = 'Tarik dan sinkronkan data Kelas (Rombel) & Siswa dari Web Service Dapodik ke SIMAK';
+    protected $description = 'Tarik dan sinkronkan Profil Sekolah, GTK, Kelas (Rombel), Mapel & Siswa dari Web Service Dapodik ke SIMAK';
 
     public function handle(DapodikWebServiceClient $client, DapodikSyncService $syncService): int
     {
@@ -27,85 +28,131 @@ class DapodikSyncCommand extends Command
                 return self::SUCCESS;
             }
 
-            $config = $client->getConfig();
-            $this->info('Mengambil data Rombel & Peserta Didik dari Web Service Dapodik...');
+            $only = strtolower(trim((string) ($this->option('only') ?? 'all')));
+            if (! in_array($only, ['all', 'siswa', 'gtk', 'kelas'], true)) {
+                $this->error('Opsi --only harus bernilai all, siswa, gtk, atau kelas.');
 
-            $rombelRows = $client->fetchRombonganBelajar();
-            $pdRows = $client->fetchPesertaDidik();
+                return self::FAILURE;
+            }
+
+            $config = $client->getConfig();
+            $this->info('Menghubungi Web Service Dapodik...');
+            $client->testConnection();
+
+            $syncGtk = $only === 'gtk' || ($only === 'all' && $config['sync_gtk']);
+            $syncClasses = in_array($only, ['all', 'kelas', 'siswa'], true);
+            $syncSubjects = $only === 'all' && $config['sync_subjects'];
+            $syncRooms = $only === 'all' && $config['sync_rooms'];
+            $syncStudents = in_array($only, ['all', 'siswa'], true);
+
+            $gtkRows = $syncGtk ? $client->fetchGtk() : [];
+            $rombelRows = ($syncClasses || $syncSubjects) ? $client->fetchRombonganBelajar() : [];
+            $pdRows = $syncStudents ? $client->fetchPesertaDidik() : [];
 
             if ($this->option('dry-run')) {
                 $preview = $syncService->preview(
                     $rombelRows,
                     $pdRows,
                     $config['overwrite_contact'],
-                    $config['sync_homeroom']
+                    $config['sync_homeroom'],
+                    $gtkRows,
+                    $syncGtk,
+                    $syncSubjects,
+                    $syncRooms
                 );
 
                 $this->info('=== SIMULASI PREVIEW DAPODIK (DATABASE TIDAK DIUBAH) ===');
-                $this->line("Rombel reguler : {$preview['rombel_total']} (cocok: {$preview['classes_matched']}, baru: {$preview['classes_to_create']})");
-                $this->line("Peserta didik  : {$preview['pd_total']} unik");
-                $this->line("Akan ditambah  : {$preview['to_create']}");
-                $this->line("Akan diperbarui: {$preview['to_update']} (pindah kelas: {$preview['to_move_class']})");
-                $this->line("Sudah sesuai   : {$preview['unchanged']}");
-                $this->line('Tidak ada di Dapodik: ' . count($preview['missing_in_dapodik']));
+                if ($syncGtk) {
+                    $this->line("GTK            : {$preview['gtk_total']} (+{$preview['gtk_to_create']} baru, {$preview['gtk_to_update']} update)");
+                }
+                if ($syncClasses) {
+                    $this->line("Rombel reguler : {$preview['rombel_total']} (cocok: {$preview['classes_matched']}, baru: {$preview['classes_to_create']}, ruangan baru: {$preview['rooms_to_create']})");
+                }
+                if ($syncSubjects) {
+                    $this->line("Mata Pelajaran : {$preview['subjects_total']} (+{$preview['subjects_to_create']} baru, {$preview['assignments_to_link']} pengampu)");
+                }
+                if ($syncStudents) {
+                    $this->line("Peserta didik  : {$preview['pd_total']} unik (+{$preview['to_create']} baru, {$preview['to_update']} update, {$preview['to_move_class']} pindah kelas)");
+                    $this->line('Tidak ada di Dapodik: ' . count($preview['missing_in_dapodik']));
+                }
 
                 return self::SUCCESS;
             }
 
-            $classSummary = $syncService->syncClasses($rombelRows, $config['sync_homeroom'], false);
-            $students = $syncService->deduplicateStudents($pdRows, array_keys($classSummary['rombel_id_map']));
+            $gtkSummary = $syncGtk
+                ? $syncService->syncGtk($gtkRows, $config['overwrite_contact'], false)
+                : ['gtk_total' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'ptk_id_map' => [], 'warnings' => [], 'errors' => []];
 
-            $pulledNisns = [];
-            $pulledNis = [];
-            foreach ($students as $row) {
-                $nisn = trim((string) ($row['nisn'] ?? ''));
-                $nis = trim((string) ($row['nipd'] ?? $row['nis'] ?? ''));
-                if ($nisn !== '') {
-                    $pulledNisns[] = $nisn;
-                }
-                if ($nis !== '') {
-                    $pulledNis[] = $nis;
-                }
-            }
+            $classSummary = $syncClasses
+                ? $syncService->syncClasses($rombelRows, $config['sync_homeroom'], false, $gtkSummary['ptk_id_map'], $syncRooms)
+                : ['rombel_total' => 0, 'matched' => 0, 'created' => 0, 'homeroom_updated' => 0, 'rooms_created' => 0, 'rombel_id_map' => [], 'rombel_name_map' => []];
+
+            $subjectSummary = $syncSubjects
+                ? $syncService->syncSubjectsAndTeaching($rombelRows, $gtkSummary['ptk_id_map'], false)
+                : ['subjects_total' => 0, 'subjects_created' => 0, 'subjects_matched' => 0, 'assignments_linked' => 0];
 
             $created = 0;
             $updated = 0;
             $movedClass = 0;
             $unchanged = 0;
             $skipped = 0;
+            $pulledNisns = [];
+            $pulledNis = [];
 
-            foreach (array_chunk($students, 50) as $chunk) {
-                $res = $syncService->syncStudentChunk(
-                    $chunk,
-                    $classSummary['rombel_id_map'],
-                    $classSummary['rombel_name_map'],
-                    $config['overwrite_contact']
-                );
-                $created += $res['created'];
-                $updated += $res['updated'];
-                $movedClass += $res['moved_class'];
-                $unchanged += $res['unchanged'];
-                $skipped += $res['skipped'];
+            if ($syncStudents) {
+                $students = $syncService->deduplicateStudents($pdRows, array_keys($classSummary['rombel_id_map']));
+                foreach ($students as $row) {
+                    $nisn = trim((string) ($row['nisn'] ?? ''));
+                    $nis = trim((string) ($row['nipd'] ?? $row['nis'] ?? ''));
+                    if ($nisn !== '') {
+                        $pulledNisns[] = $nisn;
+                    }
+                    if ($nis !== '') {
+                        $pulledNis[] = $nis;
+                    }
+                }
+
+                foreach (array_chunk($students, 50) as $chunk) {
+                    $res = $syncService->syncStudentChunk(
+                        $chunk,
+                        $classSummary['rombel_id_map'],
+                        $classSummary['rombel_name_map'],
+                        $config['overwrite_contact']
+                    );
+                    $created += $res['created'];
+                    $updated += $res['updated'];
+                    $movedClass += $res['moved_class'];
+                    $unchanged += $res['unchanged'];
+                    $skipped += $res['skipped'];
+                }
             }
 
             $final = $syncService->finalizeSync(
                 array_values(array_unique($pulledNisns)),
                 array_values(array_unique($pulledNis)),
                 [
-                    'rombel_total'     => $classSummary['rombel_total'],
-                    'classes_matched'  => $classSummary['matched'],
-                    'classes_created'  => $classSummary['created'],
-                    'homeroom_updated' => $classSummary['homeroom_updated'],
-                    'created'          => $created,
-                    'updated'          => $updated,
-                    'moved_class'      => $movedClass,
-                    'unchanged'        => $unchanged,
-                    'skipped'          => $skipped,
+                    'gtk_total'          => $gtkSummary['gtk_total'],
+                    'gtk_created'        => $gtkSummary['created'],
+                    'gtk_updated'        => $gtkSummary['updated'],
+                    'rombel_total'       => $classSummary['rombel_total'],
+                    'classes_matched'    => $classSummary['matched'],
+                    'classes_created'    => $classSummary['created'],
+                    'homeroom_updated'   => $classSummary['homeroom_updated'],
+                    'rooms_created'      => $classSummary['rooms_created'],
+                    'subjects_created'   => $subjectSummary['subjects_created'],
+                    'assignments_linked' => $subjectSummary['assignments_linked'],
+                    'created'            => $created,
+                    'updated'            => $updated,
+                    'moved_class'        => $movedClass,
+                    'unchanged'          => $unchanged,
+                    'skipped'            => $skipped,
                 ]
             );
 
-            $this->info("Sinkronisasi selesai: {$created} ditambah, {$updated} diperbarui ({$movedClass} pindah kelas), {$unchanged} sama.");
-            $this->line('Siswa SIMAK tidak ditemukan di Dapodik: ' . count($final['missing_in_dapodik']));
+            $this->info("Sinkronisasi selesai: GTK +{$gtkSummary['created']}/{$gtkSummary['updated']}, Kelas +{$classSummary['created']}, Mapel +{$subjectSummary['subjects_created']} ({$subjectSummary['assignments_linked']} pengampu), Siswa +{$created}/{$updated} ({$movedClass} pindah kelas).");
+            if ($syncStudents) {
+                $this->line('Siswa SIMAK tidak ditemukan di Dapodik: ' . count($final['missing_in_dapodik']));
+            }
 
             return self::SUCCESS;
         } catch (\Throwable $e) {

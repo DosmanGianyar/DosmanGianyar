@@ -1,20 +1,30 @@
 <x-filament-panels::page>
-    {{-- Status Koneksi & Sinkronisasi Terakhir --}}
+    {{-- Status Koneksi, Profil Sekolah & Sinkronisasi Terakhir --}}
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px;">
         <div style="background: {{ $lastConnection ? '#ecfdf5' : '#f8fafc' }}; border: 1px solid {{ $lastConnection ? '#a7f3d0' : '#e2e8f0' }}; border-radius: 14px; padding: 16px 20px;">
             <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: {{ $lastConnection ? '#047857' : '#64748b' }};">
-                Status Koneksi Web Service
+                Profil Sekolah &amp; Koneksi Dapodik
             </div>
             @if ($lastConnection)
                 <div style="font-size: 15px; font-weight: 700; color: #065f46; margin-top: 6px;">
-                    Terhubung: {{ $lastConnection['school_name'] ?? '-' }}
+                    Terhubung: {{ $schoolProfile['nama'] ?? $lastConnection['school_name'] ?? '-' }}
                 </div>
                 <div style="font-size: 12.5px; color: #047857; margin-top: 4px;">
-                    NPSN: <code>{{ $lastConnection['npsn'] ?? '-' }}</code>
+                    NPSN: <code>{{ $schoolProfile['npsn'] ?? $lastConnection['npsn'] ?? '-' }}</code>
+                    @if (! empty($schoolProfile['nss']))
+                        &middot; NSS: <code>{{ $schoolProfile['nss'] }}</code>
+                    @endif
                     @if (! empty($lastConnection['semester_id']))
                         &middot; Semester: <code>{{ $lastConnection['semester_id'] }}</code>
                     @endif
                 </div>
+                @if (! empty($schoolProfile['alamat_jalan']))
+                    <div style="font-size: 12px; color: #065f46; margin-top: 4px;">
+                        {{ $schoolProfile['alamat_jalan'] }}
+                        @if (! empty($schoolProfile['kecamatan'])) , {{ $schoolProfile['kecamatan'] }} @endif
+                        @if (! empty($schoolProfile['kabupaten_kota'])) , {{ $schoolProfile['kabupaten_kota'] }} @endif
+                    </div>
+                @endif
                 <div style="font-size: 11.5px; color: #059669; margin-top: 4px;">
                     Terakhir dicek: {{ \Carbon\Carbon::parse($lastConnection['tested_at'])->timezone('Asia/Makassar')->format('d M Y H:i') }} WITA
                 </div>
@@ -37,9 +47,12 @@
                     {{ \Carbon\Carbon::parse($lastSync['synced_at'])->timezone('Asia/Makassar')->format('d M Y H:i') }} WITA
                 </div>
                 <div style="font-size: 12.5px; color: #1d4ed8; margin-top: 4px;">
-                    +{{ $lastSync['created'] ?? 0 }} baru &middot; {{ $lastSync['updated'] ?? 0 }} diperbarui &middot; {{ $lastSync['moved_class'] ?? 0 }} pindah kelas &middot; {{ $lastSync['classes_created'] ?? 0 }} kelas baru
+                    Siswa: +{{ $lastSync['created'] ?? 0 }} baru, {{ $lastSync['updated'] ?? 0 }} diperbarui, {{ $lastSync['moved_class'] ?? 0 }} pindah kelas
                 </div>
-                <div style="font-size: 11.5px; color: #2563eb; margin-top: 4px;">
+                <div style="font-size: 12px; color: #2563eb; margin-top: 2px;">
+                    GTK: +{{ $lastSync['gtk_created'] ?? 0 }}/{{ $lastSync['gtk_updated'] ?? 0 }} &middot; Mapel baru: {{ $lastSync['subjects_created'] ?? 0 }} &middot; Kelas baru: {{ $lastSync['classes_created'] ?? 0 }}
+                </div>
+                <div style="font-size: 11.5px; color: #2563eb; margin-top: 2px;">
                     {{ $lastSync['missing_count'] ?? 0 }} siswa SIMAK tidak ditemukan di Dapodik
                 </div>
             @else
@@ -60,9 +73,9 @@
         </div>
         <ol style="margin: 0; padding-left: 18px; font-size: 13px; color: #1e3a8a; line-height: 1.6;">
             <li>Buka aplikasi <strong>Dapodik</strong> sebagai Operator Sekolah, masuk ke menu <strong>Pengaturan &rarr; Web Service</strong>.</li>
-            <li>Klik <strong>Tambah</strong>, beri nama aplikasi <code>SIMAK</code>, lalu masukkan <strong>IP Address server SIMAK</strong> (jika beda jaringan/VPN/Tailscale, gunakan IP yang dapat diakses server SIMAK) dan pastikan firewall Windows membuka port <code>5774</code>.</li>
-            <li>Salin <strong>Token Web Service</strong> yang dibuat oleh Dapodik dan tempelkan ke kolom Token di bawah beserta URL/IP Dapodik (misal <code>http://100.x.x.x:5774</code>) dan NPSN.</li>
-            <li>Klik <strong>Tes Koneksi Dapodik</strong> untuk memastikan SIMAK terhubung, lalu jalankan <strong>Preview Perubahan</strong> atau <strong>Mulai Sinkronisasi Sekarang</strong>.</li>
+            <li>Klik <strong>Tambah</strong>, beri nama aplikasi <code>SIMAK</code>, lalu masukkan <strong>IP Address server SIMAK</strong> (<code>192.168.50.253</code> / <code>100.73.61.126</code>) dan pastikan firewall Windows membuka port <code>5774</code>.</li>
+            <li>Salin <strong>Token Web Service</strong> yang dibuat oleh Dapodik dan tempelkan ke kolom Token di bawah beserta URL/IP Dapodik (misal <code>http://192.168.50.xxx:5774</code>) dan NPSN.</li>
+            <li>Klik <strong>Tes Koneksi Dapodik</strong>, jalankan <strong>Preview Perubahan</strong>, lalu <strong>Mulai Sinkronisasi Sekarang</strong>.</li>
         </ol>
     </div>
 
@@ -92,7 +105,7 @@
                     <x-filament::button
                         type="button"
                         wire:click="startSync"
-                        wire:confirm="Yakin ingin menyinkronkan data Kelas dan Siswa dari Dapodik sekarang? Foto dan password siswa yang sudah ada tetap aman."
+                        wire:confirm="Yakin ingin menyinkronkan Profil Sekolah, GTK, Kelas, Mata Pelajaran, dan Siswa dari Dapodik sekarang? Foto, password, dan role admin tetap aman."
                         color="success"
                         icon="heroicon-o-arrow-path"
                         wire:loading.attr="disabled"
@@ -155,23 +168,26 @@
     {{-- Hasil Preview Simulasi --}}
     @if ($previewResults !== null && ! $processing)
         <div style="margin-top: 28px; border: 1px solid #fde68a; background: #fffbeb; border-radius: 14px; padding: 20px;">
-            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px;">
-                <div>
-                    <h3 style="font-size: 16px; font-weight: 700; color: #92400e; margin: 0;">Hasil Preview Simulasi (Database Belum Diubah)</h3>
-                    <p style="font-size: 12.5px; color: #b45309; margin: 4px 0 0;">
-                        Rombel reguler Dapodik: {{ $previewResults['rombel_total'] }} (cocok: {{ $previewResults['classes_matched'] }}, kelas baru akan dibuat: {{ $previewResults['classes_to_create'] }}, update wali kelas: {{ $previewResults['homeroom_to_update'] }}).
-                    </p>
-                </div>
+            <div style="margin-bottom: 14px;">
+                <h3 style="font-size: 16px; font-weight: 700; color: #92400e; margin: 0;">Hasil Preview Simulasi (Database Belum Diubah)</h3>
+                <p style="font-size: 12.5px; color: #b45309; margin: 4px 0 0;">
+                    GTK: {{ $previewResults['gtk_total'] ?? 0 }} (+{{ $previewResults['gtk_to_create'] ?? 0 }} baru, {{ $previewResults['gtk_to_update'] ?? 0 }} update)
+                    &middot; Rombel: {{ $previewResults['rombel_total'] }} (cocok: {{ $previewResults['classes_matched'] }}, baru: {{ $previewResults['classes_to_create'] }}, wali kelas: {{ $previewResults['homeroom_to_update'] }})
+                    &middot; Mapel baru: {{ $previewResults['subjects_to_create'] ?? 0 }}, pengampu: {{ $previewResults['assignments_to_link'] ?? 0 }}
+                    @if (($previewResults['rooms_to_create'] ?? 0) > 0)
+                        &middot; Ruangan baru: {{ $previewResults['rooms_to_create'] }}
+                    @endif
+                </p>
             </div>
 
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px;">
                 <div style="background: #ffffff; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px; text-align: center;">
                     <div style="font-size: 22px; font-weight: 700; color: #15803d;">{{ $previewResults['to_create'] }}</div>
-                    <div style="font-size: 11.5px; color: #16a34a;">Akan Ditambah</div>
+                    <div style="font-size: 11.5px; color: #16a34a;">Siswa Akan Ditambah</div>
                 </div>
                 <div style="background: #ffffff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 12px; text-align: center;">
                     <div style="font-size: 22px; font-weight: 700; color: #1d4ed8;">{{ $previewResults['to_update'] }}</div>
-                    <div style="font-size: 11.5px; color: #2563eb;">Akan Diperbarui</div>
+                    <div style="font-size: 11.5px; color: #2563eb;">Siswa Akan Diperbarui</div>
                 </div>
                 <div style="background: #ffffff; border: 1px solid #fde68a; border-radius: 10px; padding: 12px; text-align: center;">
                     <div style="font-size: 22px; font-weight: 700; color: #a16207;">{{ $previewResults['to_move_class'] }}</div>
@@ -188,8 +204,14 @@
             </div>
 
             @if (! empty($previewResults['new_class_names']))
-                <div style="font-size: 12.5px; color: #92400e; margin-bottom: 12px;">
+                <div style="font-size: 12.5px; color: #92400e; margin-bottom: 8px;">
                     <strong>Kelas baru yang akan dibuat:</strong> {{ implode(', ', $previewResults['new_class_names']) }}
+                </div>
+            @endif
+
+            @if (! empty($previewResults['new_subject_names']))
+                <div style="font-size: 12.5px; color: #92400e; margin-bottom: 12px;">
+                    <strong>Mata pelajaran baru yang akan dibuat:</strong> {{ implode(', ', $previewResults['new_subject_names']) }}
                 </div>
             @endif
 
@@ -220,7 +242,7 @@
 
             @if (! empty($previewResults['warnings']))
                 <div style="background: #fff; border: 1px solid #fed7aa; border-radius: 10px; padding: 12px; font-size: 12px; color: #9a3412; margin-bottom: 12px;">
-                    <strong>Catatan ({!! count($previewResults['warnings']) !!}):</strong>
+                    <strong>Catatan ({{ count($previewResults['warnings']) }}):</strong>
                     <ul style="margin: 6px 0 0; padding-left: 18px;">
                         @foreach (array_slice($previewResults['warnings'], 0, 10) as $w)
                             <li>{{ $w }}</li>
@@ -238,7 +260,12 @@
         <div style="margin-top: 28px; border: 1px solid #a7f3d0; background: #ecfdf5; border-radius: 14px; padding: 20px;">
             <h3 style="font-size: 16px; font-weight: 700; color: #065f46; margin: 0 0 6px;">Hasil Sinkronisasi Dapodik</h3>
             <p style="font-size: 12.5px; color: #047857; margin: 0 0 16px;">
-                Rombel reguler diproses: {{ $results['rombel_total'] }} (cocok: {{ $results['classes_matched'] }}, kelas baru dibuat: {{ $results['classes_created'] }}, wali kelas diperbarui: {{ $results['homeroom_updated'] }}).
+                GTK: {{ $results['gtk_total'] ?? 0 }} (+{{ $results['gtk_created'] ?? 0 }} baru, {{ $results['gtk_updated'] ?? 0 }} diperbarui)
+                &middot; Rombel: {{ $results['rombel_total'] }} (cocok: {{ $results['classes_matched'] }}, kelas baru: {{ $results['classes_created'] }}, wali kelas: {{ $results['homeroom_updated'] }})
+                &middot; Mapel baru: {{ $results['subjects_created'] ?? 0 }}, pengampu ditautkan: {{ $results['assignments_linked'] ?? 0 }}
+                @if (($results['rooms_created'] ?? 0) > 0)
+                    &middot; Ruangan baru: {{ $results['rooms_created'] }}
+                @endif
             </p>
 
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px;">
@@ -265,8 +292,14 @@
             </div>
 
             @if (! empty($results['new_class_names']))
-                <div style="font-size: 12.5px; color: #065f46; margin-bottom: 12px;">
+                <div style="font-size: 12.5px; color: #065f46; margin-bottom: 8px;">
                     <strong>Kelas baru yang dibuat:</strong> {{ implode(', ', $results['new_class_names']) }}
+                </div>
+            @endif
+
+            @if (! empty($results['new_subject_names']))
+                <div style="font-size: 12.5px; color: #065f46; margin-bottom: 12px;">
+                    <strong>Mata pelajaran baru yang dibuat:</strong> {{ implode(', ', $results['new_subject_names']) }}
                 </div>
             @endif
 

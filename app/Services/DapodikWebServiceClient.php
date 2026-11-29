@@ -15,13 +15,18 @@ class DapodikWebServiceClient
     public const KEY_TOKEN_ENCRYPTED = 'dapodik_token_encrypted';
     public const KEY_OVERWRITE_CONTACT = 'dapodik_overwrite_contact';
     public const KEY_SYNC_HOMEROOM = 'dapodik_sync_homeroom';
+    public const KEY_SYNC_GTK = 'dapodik_sync_gtk';
+    public const KEY_SYNC_SUBJECTS = 'dapodik_sync_subjects';
+    public const KEY_SYNC_ROOMS = 'dapodik_sync_rooms';
     public const KEY_LAST_CONNECTION = 'dapodik_last_connection';
     public const KEY_LAST_SYNC = 'dapodik_last_sync';
+    public const KEY_SCHOOL_PROFILE = 'school_profile';
 
     public function getConfig(): array
     {
         $lastConnection = AppSetting::get(self::KEY_LAST_CONNECTION);
         $lastSync = AppSetting::get(self::KEY_LAST_SYNC);
+        $schoolProfile = AppSetting::get(self::KEY_SCHOOL_PROFILE);
 
         return [
             'url'               => (string) AppSetting::get(self::KEY_URL, ''),
@@ -29,8 +34,12 @@ class DapodikWebServiceClient
             'has_token'         => filled($this->getDecryptedToken()),
             'overwrite_contact' => (bool) AppSetting::get(self::KEY_OVERWRITE_CONTACT, true),
             'sync_homeroom'     => (bool) AppSetting::get(self::KEY_SYNC_HOMEROOM, true),
+            'sync_gtk'          => (bool) AppSetting::get(self::KEY_SYNC_GTK, true),
+            'sync_subjects'     => (bool) AppSetting::get(self::KEY_SYNC_SUBJECTS, true),
+            'sync_rooms'        => (bool) AppSetting::get(self::KEY_SYNC_ROOMS, false),
             'last_connection'   => is_array($lastConnection) ? $lastConnection : null,
             'last_sync'         => is_array($lastSync) ? $lastSync : null,
+            'school_profile'    => is_array($schoolProfile) ? $schoolProfile : null,
         ];
     }
 
@@ -44,11 +53,17 @@ class DapodikWebServiceClient
 
         $overwriteContact = (bool) ($input['overwrite_contact'] ?? $input['dapodik_overwrite_contact'] ?? true);
         $syncHomeroom = (bool) ($input['sync_homeroom'] ?? $input['dapodik_sync_homeroom'] ?? true);
+        $syncGtk = (bool) ($input['sync_gtk'] ?? $input['dapodik_sync_gtk'] ?? true);
+        $syncSubjects = (bool) ($input['sync_subjects'] ?? $input['dapodik_sync_subjects'] ?? true);
+        $syncRooms = (bool) ($input['sync_rooms'] ?? $input['dapodik_sync_rooms'] ?? false);
 
         AppSetting::set(self::KEY_URL, $url);
         AppSetting::set(self::KEY_NPSN, $npsn);
         AppSetting::set(self::KEY_OVERWRITE_CONTACT, $overwriteContact);
         AppSetting::set(self::KEY_SYNC_HOMEROOM, $syncHomeroom);
+        AppSetting::set(self::KEY_SYNC_GTK, $syncGtk);
+        AppSetting::set(self::KEY_SYNC_SUBJECTS, $syncSubjects);
+        AppSetting::set(self::KEY_SYNC_ROOMS, $syncRooms);
 
         $rawToken = trim((string) ($input['token'] ?? $input['dapodik_token'] ?? ''));
         if ($rawToken !== '') {
@@ -185,15 +200,43 @@ class DapodikWebServiceClient
             throw new \RuntimeException('Koneksi ke Dapodik terhubung, namun data sekolah tidak ditemukan pada respons getSekolah. Pastikan NPSN sesuai dengan database Dapodik.');
         }
 
+        $resolvedNpsn = (string) ($school['npsn'] ?? ($npsn ?: AppSetting::get(self::KEY_NPSN, '')));
+        $resolvedSemester = (string) ($school['semester_id'] ?? ($json['semester_id'] ?? ''));
+
         $info = [
             'tested_at'   => now()->toIso8601String(),
             'school_name' => (string) ($school['nama'] ?? '-'),
-            'npsn'        => (string) ($school['npsn'] ?? ($npsn ?: AppSetting::get(self::KEY_NPSN, ''))),
+            'npsn'        => $resolvedNpsn,
             'address'     => (string) ($school['alamat_jalan'] ?? ''),
-            'semester_id' => (string) ($school['semester_id'] ?? ($json['semester_id'] ?? '')),
+            'semester_id' => $resolvedSemester,
+        ];
+
+        $profile = [
+            'sekolah_id'        => (string) ($school['sekolah_id'] ?? ''),
+            'nama'              => (string) ($school['nama'] ?? '-'),
+            'npsn'              => $resolvedNpsn,
+            'nss'               => (string) ($school['nss'] ?? ''),
+            'bentuk_pendidikan' => (string) ($school['bentuk_pendidikan_id_str'] ?? $school['bentuk_pendidikan'] ?? ''),
+            'status_sekolah'    => (string) ($school['status_sekolah_str'] ?? $school['status_sekolah'] ?? ''),
+            'alamat_jalan'      => (string) ($school['alamat_jalan'] ?? ''),
+            'rt'                => (string) ($school['rt'] ?? ''),
+            'rw'                => (string) ($school['rw'] ?? ''),
+            'desa_kelurahan'    => (string) ($school['desa_kelurahan'] ?? $school['nama_wilayah'] ?? ''),
+            'kecamatan'         => (string) ($school['kecamatan'] ?? ''),
+            'kabupaten_kota'    => (string) ($school['kabupaten_kota'] ?? ''),
+            'provinsi'          => (string) ($school['provinsi'] ?? ''),
+            'kode_pos'          => (string) ($school['kode_pos'] ?? ''),
+            'lintang'           => $school['lintang'] ?? null,
+            'bujur'             => $school['bujur'] ?? null,
+            'nomor_telepon'     => (string) ($school['nomor_telepon'] ?? ''),
+            'email'             => (string) ($school['email'] ?? ''),
+            'website'           => (string) ($school['website'] ?? ''),
+            'semester_id'       => $resolvedSemester,
+            'synced_at'         => now()->toIso8601String(),
         ];
 
         AppSetting::set(self::KEY_LAST_CONNECTION, $info);
+        AppSetting::set(self::KEY_SCHOOL_PROFILE, $profile);
 
         return $info;
     }
@@ -208,6 +251,13 @@ class DapodikWebServiceClient
     public function fetchPesertaDidik(?string $url = null, ?string $npsn = null, ?string $token = null): array
     {
         $json = $this->request('getPesertaDidik', $url, $npsn, $token);
+
+        return $this->extractRows($json);
+    }
+
+    public function fetchGtk(?string $url = null, ?string $npsn = null, ?string $token = null): array
+    {
+        $json = $this->request('getGtk', $url, $npsn, $token);
 
         return $this->extractRows($json);
     }

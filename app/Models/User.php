@@ -36,6 +36,10 @@ class User extends Authenticatable implements FilamentUser
         'mother_name', 'mother_phone', 'mother_job', 'mother_birth_place', 'mother_birth_date', 'mother_religion', 'mother_citizenship', 'mother_education', 'mother_income', 'mother_address', 'mother_status',
         'guardian_name', 'guardian_phone', 'guardian_job', 'guardian_birth_place', 'guardian_birth_date', 'guardian_religion', 'guardian_citizenship', 'guardian_education', 'guardian_income', 'guardian_address', 'guardian_relation',
         'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relation',
+        'dapodik_id', 'dapodik_registrasi_id', 'no_kk', 'birth_certificate_no', 'postal_code',
+        'home_latitude', 'home_longitude', 'special_needs', 'registration_type', 'curriculum', 'prev_exam_no',
+        'is_kip_recipient', 'kip_number', 'kip_name', 'is_kps_recipient', 'kps_number', 'is_pip_eligible', 'pip_eligible_reason',
+        'father_nik', 'mother_nik', 'guardian_nik', 'ptk_type', 'study_field',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -55,6 +59,11 @@ class User extends Authenticatable implements FilamentUser
             'password'              => 'hashed',
             'must_change_password'  => 'boolean',
             'distance_km'           => 'float',
+            'home_latitude'         => 'float',
+            'home_longitude'        => 'float',
+            'is_kip_recipient'      => 'boolean',
+            'is_kps_recipient'      => 'boolean',
+            'is_pip_eligible'       => 'boolean',
             'travel_time_minutes'   => 'integer',
             'height_cm'             => 'integer',
             'weight_kg'             => 'integer',
