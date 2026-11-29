@@ -27,7 +27,7 @@ class PasswordResetRequestResource extends Resource
     protected static ?string $navigationLabel = 'Permintaan Reset Password';
     protected static ?string $modelLabel       = 'Permintaan Reset Password';
     protected static ?string $pluralModelLabel = 'Permintaan Reset Password';
-    protected static ?int    $navigationSort   = 7;
+    protected static ?int    $navigationSort   = 8;
 
     public static function getNavigationGroup(): string|\UnitEnum|null
     {

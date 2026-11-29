@@ -15,7 +15,7 @@ class ImportGuruPage extends Page
     protected static string|\BackedEnum|null $navigationIcon  = 'heroicon-o-arrow-up-tray';
     protected static string|\UnitEnum|null  $navigationGroup = 'Pengguna & Master Data';
     protected static ?string                $navigationLabel = 'Import Guru & Pegawai';
-    protected static ?int                   $navigationSort  = 6;
+    protected static ?int                   $navigationSort  = 7;
 
     public static function canAccess(): bool { return auth()->user()?->role === 'admin'; }
 
