@@ -45,7 +45,12 @@
     vertical-align: top !important;
     word-wrap: break-word;
   }
-  table.data-table tr:nth-child(even) td { background-color: #f8fafc; }
+  table.data-table tr.row-even td { background-color: #f8fafc; }
+  table.data-table tr.row-odd td { background-color: #ffffff; }
+  table.data-table tr td.group-cell-top { border-bottom: none !important; }
+  table.data-table tr td.group-cell-mid { border-top: none !important; border-bottom: none !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+  table.data-table tr td.group-cell-last { border-top: none !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+  table.data-table tr td.col-siswa-mid { border-bottom: 0.75px solid #cbd5e1 !important; }
   .text-center { text-align: center; vertical-align: top !important; }
   .text-left { text-align: left; vertical-align: top !important; }
 
@@ -68,10 +73,9 @@
   }
   .member-item {
     padding: 4px 7px;
-    border-bottom: 0.75px solid #cbd5e1;
+    border-bottom: none;
     line-height: 1.3;
   }
-  .member-item:last-child { border-bottom: none; }
   .single-student-box {
     padding: 6px 7px;
     line-height: 1.35;
@@ -165,39 +169,124 @@
   <tbody>
     @forelse($achievements as $index => $item)
       @php
-        $members = $item->grouped_members ?? collect([$item]);
+        $members = ($item->grouped_members ?? collect([$item]))->values();
         $isGroup = $members->count() > 1 || $item->isBeregu();
         $pembinaList = $item->pembinaList();
+        $rowParityClass = ($index % 2 === 1) ? 'row-even' : 'row-odd';
       @endphp
-      <tr>
-        <td class="text-center">{{ $index + 1 }}</td>
 
-        {{-- Kolom 1: Nama Lomba / Kejuaraan (1 baris per lomba) --}}
-        <td class="text-left">
-          <strong>{{ $item->title }}</strong>
-          @if($item->event_name && mb_strtolower(trim($item->event_name)) !== mb_strtolower(trim($item->title)))
-            <br><span style="font-size: 8pt; color: #374151;">Ajang: {{ $item->event_name }}</span>
-          @endif
-          @if($item->organizer)
-            <br><span style="font-size: 8pt; color: #4b5563;">Penyelenggara: {{ $item->organizer }}</span>
-          @endif
-        </td>
+      @if($isGroup && $members->count() > 1)
+        @foreach($members as $mIdx => $member)
+          @php
+            $isFirstMember = ($mIdx === 0);
+            $isLastMember  = ($mIdx === $members->count() - 1);
+            $outerCellClass = $isFirstMember ? 'group-cell-top' : ($isLastMember ? 'group-cell-last' : 'group-cell-mid');
+          @endphp
+          <tr class="{{ $rowParityClass }}">
+            @if($isFirstMember)
+              <td class="text-center {{ $outerCellClass }}">{{ $index + 1 }}</td>
 
-        {{-- Kolom 2 (di kanannya): Nama Siswa / Kelompok Siswa yang Juara (dengan garis pembatas tiap siswa) --}}
-        <td class="text-left col-siswa">
-          @if($isGroup && $members->count() > 1)
-            <div class="member-group-header">
-              Kelompok / Beregu ({{ $members->count() }} Siswa):
-            </div>
-            @foreach($members as $mIdx => $member)
+              {{-- Kolom 1: Nama Lomba / Kejuaraan --}}
+              <td class="text-left {{ $outerCellClass }}">
+                <strong>{{ $item->title }}</strong>
+                @if($item->event_name && mb_strtolower(trim($item->event_name)) !== mb_strtolower(trim($item->title)))
+                  <br><span style="font-size: 8pt; color: #374151;">Ajang: {{ $item->event_name }}</span>
+                @endif
+                @if($item->organizer)
+                  <br><span style="font-size: 8pt; color: #4b5563;">Penyelenggara: {{ $item->organizer }}</span>
+                @endif
+              </td>
+            @else
+              <td class="text-center {{ $outerCellClass }}"></td>
+              <td class="text-left {{ $outerCellClass }}"></td>
+            @endif
+
+            {{-- Kolom 2: Nama Siswa / Kelompok Juara (1 baris per siswa agar DomPDF tidak memotong saat ganti halaman) --}}
+            <td class="text-left col-siswa {{ $isLastMember ? '' : 'col-siswa-mid' }}">
+              @if($isFirstMember)
+                <div class="member-group-header">
+                  Kelompok / Beregu ({{ $members->count() }} Siswa):
+                </div>
+              @endif
               <div class="member-item">
                 <strong>{{ $mIdx + 1 }}. {{ $member->student?->name ?? '—' }}</strong>
                 @if($member->student?->schoolClass?->name)
                   <span style="font-size: 8pt; color: #374151;">({{ $member->student->schoolClass->name }})</span>
                 @endif
               </div>
-            @endforeach
-          @else
+            </td>
+
+            @if($isFirstMember)
+              {{-- Kolom 3: Bidang / Ekstra --}}
+              <td class="text-center {{ $outerCellClass }}">
+                <strong>{{ $item->fieldCategoryLabel() }}</strong>
+                @if($item->extracurricularName() !== '—')
+                  <br><span style="font-size: 8pt; color: #1e40af;">{{ $item->extracurricularName() }}</span>
+                @endif
+              </td>
+
+              {{-- Kolom 4: Tingkat --}}
+              <td class="text-center {{ $outerCellClass }}">
+                <span class="badge lvl-{{ $item->level }}">
+                  {{ $item->levelLabel() }}
+                </span>
+                <br>
+                <span style="font-size: 7.5pt; color: #475569;">
+                  Beregu
+                </span>
+              </td>
+
+              {{-- Kolom 5: Peringkat / Juara --}}
+              <td class="text-center {{ $outerCellClass }}"><strong>{{ $item->rank ?? '—' }}</strong></td>
+
+              {{-- Kolom 6: Pembina Ekstrakurikuler --}}
+              <td class="text-left {{ $outerCellClass }}">
+                @if(count($pembinaList) > 1)
+                  @foreach($pembinaList as $pIdx => $pName)
+                    <div class="pembina-item">
+                      <strong>{{ $pIdx + 1 }}. {{ $pName }}</strong>
+                    </div>
+                  @endforeach
+                @elseif(count($pembinaList) === 1)
+                  <strong>{{ $pembinaList[0] }}</strong>
+                @else
+                  <span>—</span>
+                @endif
+                @if($item->extracurricularName() !== '—')
+                  <div style="font-size: 7.5pt; color: #4338ca; margin-top: 2px;">
+                    Ekstra: {{ $item->extracurricularName() }}
+                  </div>
+                @endif
+              </td>
+
+              {{-- Kolom 7: Tanggal --}}
+              <td class="text-center {{ $outerCellClass }}">{{ $item->achievement_date ? \Carbon\Carbon::parse($item->achievement_date)->format('d/m/Y') : '—' }}</td>
+            @else
+              <td class="text-center {{ $outerCellClass }}"></td>
+              <td class="text-center {{ $outerCellClass }}"></td>
+              <td class="text-center {{ $outerCellClass }}"></td>
+              <td class="text-left {{ $outerCellClass }}"></td>
+              <td class="text-center {{ $outerCellClass }}"></td>
+            @endif
+          </tr>
+        @endforeach
+      @else
+        <tr class="{{ $rowParityClass }}">
+          <td class="text-center">{{ $index + 1 }}</td>
+
+          {{-- Kolom 1: Nama Lomba / Kejuaraan (1 baris per lomba) --}}
+          <td class="text-left">
+            <strong>{{ $item->title }}</strong>
+            @if($item->event_name && mb_strtolower(trim($item->event_name)) !== mb_strtolower(trim($item->title)))
+              <br><span style="font-size: 8pt; color: #374151;">Ajang: {{ $item->event_name }}</span>
+            @endif
+            @if($item->organizer)
+              <br><span style="font-size: 8pt; color: #4b5563;">Penyelenggara: {{ $item->organizer }}</span>
+            @endif
+          </td>
+
+          {{-- Kolom 2: Nama Siswa Perorangan --}}
+          <td class="text-left col-siswa">
             <div class="single-student-box">
               <strong>{{ $item->student?->name ?? '—' }}</strong>
               @if($item->student?->schoolClass?->name)
@@ -207,54 +296,54 @@
                 <br><span style="font-size: 8pt; color: #4b5563;">NISN: {{ $item->student->nisn }}</span>
               @endif
             </div>
-          @endif
-        </td>
+          </td>
 
-        {{-- Kolom 3: Bidang / Ekstra --}}
-        <td class="text-center">
-          <strong>{{ $item->fieldCategoryLabel() }}</strong>
-          @if($item->extracurricularName() !== '—')
-            <br><span style="font-size: 8pt; color: #1e40af;">{{ $item->extracurricularName() }}</span>
-          @endif
-        </td>
+          {{-- Kolom 3: Bidang / Ekstra --}}
+          <td class="text-center">
+            <strong>{{ $item->fieldCategoryLabel() }}</strong>
+            @if($item->extracurricularName() !== '—')
+              <br><span style="font-size: 8pt; color: #1e40af;">{{ $item->extracurricularName() }}</span>
+            @endif
+          </td>
 
-        {{-- Kolom 4: Tingkat --}}
-        <td class="text-center">
-          <span class="badge lvl-{{ $item->level }}">
-            {{ $item->levelLabel() }}
-          </span>
-          <br>
-          <span style="font-size: 7.5pt; color: #475569;">
-            {{ $isGroup ? 'Beregu' : 'Perorangan' }}
-          </span>
-        </td>
+          {{-- Kolom 4: Tingkat --}}
+          <td class="text-center">
+            <span class="badge lvl-{{ $item->level }}">
+              {{ $item->levelLabel() }}
+            </span>
+            <br>
+            <span style="font-size: 7.5pt; color: #475569;">
+              {{ $isGroup ? 'Beregu' : 'Perorangan' }}
+            </span>
+          </td>
 
-        {{-- Kolom 5: Peringkat / Juara --}}
-        <td class="text-center"><strong>{{ $item->rank ?? '—' }}</strong></td>
+          {{-- Kolom 5: Peringkat / Juara --}}
+          <td class="text-center"><strong>{{ $item->rank ?? '—' }}</strong></td>
 
-        {{-- Kolom 6: Pembina Ekstrakurikuler (menggantikan Status Kurasi, tampil semua jika > 1) --}}
-        <td class="text-left">
-          @if(count($pembinaList) > 1)
-            @foreach($pembinaList as $pIdx => $pName)
-              <div class="pembina-item">
-                <strong>{{ $pIdx + 1 }}. {{ $pName }}</strong>
+          {{-- Kolom 6: Pembina Ekstrakurikuler --}}
+          <td class="text-left">
+            @if(count($pembinaList) > 1)
+              @foreach($pembinaList as $pIdx => $pName)
+                <div class="pembina-item">
+                  <strong>{{ $pIdx + 1 }}. {{ $pName }}</strong>
+                </div>
+              @endforeach
+            @elseif(count($pembinaList) === 1)
+              <strong>{{ $pembinaList[0] }}</strong>
+            @else
+              <span>—</span>
+            @endif
+            @if($item->extracurricularName() !== '—')
+              <div style="font-size: 7.5pt; color: #4338ca; margin-top: 2px;">
+                Ekstra: {{ $item->extracurricularName() }}
               </div>
-            @endforeach
-          @elseif(count($pembinaList) === 1)
-            <strong>{{ $pembinaList[0] }}</strong>
-          @else
-            <span>—</span>
-          @endif
-          @if($item->extracurricularName() !== '—')
-            <div style="font-size: 7.5pt; color: #4338ca; margin-top: 2px;">
-              Ekstra: {{ $item->extracurricularName() }}
-            </div>
-          @endif
-        </td>
+            @endif
+          </td>
 
-        {{-- Kolom 7: Tanggal --}}
-        <td class="text-center">{{ $item->achievement_date ? \Carbon\Carbon::parse($item->achievement_date)->format('d/m/Y') : '—' }}</td>
-      </tr>
+          {{-- Kolom 7: Tanggal --}}
+          <td class="text-center">{{ $item->achievement_date ? \Carbon\Carbon::parse($item->achievement_date)->format('d/m/Y') : '—' }}</td>
+        </tr>
+      @endif
     @empty
       <tr>
         <td colspan="8" class="text-center" style="padding: 15px; color: #6b7280;">
