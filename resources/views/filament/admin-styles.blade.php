@@ -538,12 +538,14 @@
 }
 
 .fi-ta-table th {
-    font-size: 0.75rem !important;
+    font-size: 0.72rem !important;
     text-transform: uppercase !important;
-    letter-spacing: 0.05em !important;
+    letter-spacing: 0.04em !important;
     color: #1e293b !important;
     font-weight: 700 !important;
-    padding: 0.55rem 0.65rem !important;
+    padding: 0.5rem 0.55rem !important;
+    white-space: normal !important;
+    line-height: 1.25 !important;
 }
 
 .fi-ta-table tbody tr {

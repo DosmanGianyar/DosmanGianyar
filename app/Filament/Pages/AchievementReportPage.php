@@ -17,6 +17,7 @@ use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -33,6 +34,11 @@ class AchievementReportPage extends Page implements HasTable
     protected static string|\UnitEnum|null   $navigationGroup = 'Prestasi & Ekstrakurikuler';
     protected static ?string                 $navigationLabel = 'Rekap & Laporan Prestasi';
     protected static ?string                 $title           = 'Rekapitulasi & Detail Prestasi Disetujui';
+
+    public function getMaxContentWidth(): Width | string | null
+    {
+        return Width::Full;
+    }
     protected static ?string                 $slug            = 'achievement-report';
     protected static ?int                    $navigationSort  = 2;
 
@@ -139,7 +145,7 @@ class AchievementReportPage extends Page implements HasTable
                     ->width('40px'),
 
                 TextColumn::make('title')
-                    ->label('Nama Lomba / Kejuaraan')
+                    ->label('Nama Lomba')
                     ->searchable()
                     ->weight('bold')
                     ->wrap()
@@ -159,7 +165,7 @@ class AchievementReportPage extends Page implements HasTable
                     }),
 
                 TextColumn::make('student.name')
-                    ->label('Nama Siswa / Kelompok Juara')
+                    ->label('Siswa / Tim')
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         return $query->where(function ($q) use ($search) {
                             $q->whereHas('student', fn (Builder $s) => $s->where('name', 'like', "%{$search}%")->orWhere('nisn', 'like', "%{$search}%")->orWhere('nis', 'like', "%{$search}%"))
@@ -212,7 +218,7 @@ class AchievementReportPage extends Page implements HasTable
                     ->tooltip('Klik untuk lihat detail prestasi & seluruh anggota tim'),
 
                 TextColumn::make('field_category')
-                    ->label('Bidang & Ekstra')
+                    ->label('Bidang')
                     ->badge()
                     ->color('info')
                     ->extraCellAttributes(['style' => 'vertical-align: top;'])
@@ -220,7 +226,7 @@ class AchievementReportPage extends Page implements HasTable
                     ->description(fn (StudentAchievement $record): ?string => $record->extracurricularName() !== '—' ? '🏅 ' . $record->extracurricularName() : null),
 
                 TextColumn::make('level')
-                    ->label('Tingkat & Partisipasi')
+                    ->label('Tingkat')
                     ->html()
                     ->extraCellAttributes(['style' => 'vertical-align: top;'])
                     ->formatStateUsing(function (StudentAchievement $record): string {
@@ -258,7 +264,7 @@ class AchievementReportPage extends Page implements HasTable
                     ->placeholder('—'),
 
                 TextColumn::make('pembina_id')
-                    ->label('Pembina Ekstrakurikuler')
+                    ->label('Pembina')
                     ->html()
                     ->wrap()
                     ->extraCellAttributes(['style' => 'vertical-align: top;'])
@@ -298,8 +304,7 @@ class AchievementReportPage extends Page implements HasTable
                     ->tooltip('Pilih / Ganti Pembina Ekstra & Ekstrakurikuler')
                     ->icon('heroicon-o-user-plus')
                     ->color('success')
-                    ->size('xs')
-                    ->outlined()
+                    ->iconButton()
                     ->modalHeading('Pilih / Ganti Pembina Ekstra')
                     ->modalDescription('Kaitkan prestasi ini dengan Ekstrakurikuler dan Guru Pembina yang sesuai.')
                     ->fillForm(fn (StudentAchievement $record): array => [
@@ -356,8 +361,7 @@ class AchievementReportPage extends Page implements HasTable
                     ->tooltip('Periksa Berkas & Detail Prestasi')
                     ->icon('heroicon-o-eye')
                     ->color('info')
-                    ->size('xs')
-                    ->outlined()
+                    ->iconButton()
                     ->url(fn (StudentAchievement $record): string => StudentAchievementResource::getUrl('view', ['record' => $record])),
             ])
             ->defaultSort('achievement_date', 'desc')
