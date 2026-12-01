@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="max-w-4xl mx-auto space-y-6" x-data="{
-    uploadCurationFiles: false,
+    uploadCurationFiles: {{ ($errors->any() || old('reward_types') || old('selection_level') || old('frequency_consistency') || old('infrastructure_type')) ? 'true' : 'false' }},
     participationType: '{{ old('participation_type', 'individu') }}',
     selectedExtracurricularId: '{{ old('extracurricular_id', '') }}',
     selectedPembinaId: '{{ old('pembina_id', '') }}',
@@ -70,6 +70,19 @@
 
     <form action="{{ route('siswa.achievements.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
         @csrf
+
+        @if($errors->any())
+            <div class="bg-red-50 border border-red-300 text-red-800 rounded-2xl p-4 text-xs space-y-1.5 shadow-sm">
+                <div class="font-extrabold text-sm flex items-center gap-2 text-red-700">
+                    <span>⚠️ Pengajuan belum dapat dikirim. Mohon periksa kembali:</span>
+                </div>
+                <ul class="list-disc pl-5 space-y-0.5 font-medium">
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         {{-- ─── ALUR PENGAJUAN & KURASI PRESTASI ──────── --}}
         <div class="bg-blue-50/90 border border-blue-200 rounded-3xl p-5 shadow-sm flex items-start gap-4">
@@ -297,18 +310,18 @@
                     <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Foto Kegiatan / Penyerahan Piala (Wajib) <span class="text-red-500">*</span></label>
                     <label class="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-2xl p-4 cursor-pointer hover:border-blue-500 transition-colors bg-gray-50/50">
                         <svg class="w-6 h-6 text-gray-400 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        <span id="photo-name" class="text-xs text-gray-600 font-bold">Upload Foto Panggung / Piala (Wajib, Maks 5MB)</span>
+                        <span id="photo-name" class="text-xs text-gray-600 font-bold">Upload Foto Panggung / Piala (Wajib, Maks 10MB)</span>
                         <input type="file" name="photo" accept="image/*" required class="hidden" onchange="document.getElementById('photo-name').textContent = this.files[0]?.name ?? 'Upload Foto'">
                     </label>
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Scan Piagam / Sertifikat (Khusus PDF)</label>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Scan Piagam / Sertifikat (PDF / JPG / PNG)</label>
                     <label class="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-2xl p-4 cursor-pointer hover:border-blue-500 transition-colors bg-gray-50/50">
                         <svg class="w-6 h-6 text-gray-400 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 01-2-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                        <span id="cert-name" class="text-xs text-gray-600 font-bold">Upload Scan Piagam (Format PDF Saja, Maks 10MB)</span>
-                        <input type="file" name="certificate" accept=".pdf,application/pdf" class="hidden" onchange="document.getElementById('cert-name').textContent = this.files[0]?.name ?? 'Upload Piagam'">
+                        <span id="cert-name" class="text-xs text-gray-600 font-bold">Upload Scan Piagam (PDF / JPG / PNG, Maks 10MB)</span>
+                        <input type="file" name="certificate" accept=".pdf,application/pdf,image/*" class="hidden" onchange="document.getElementById('cert-name').textContent = this.files[0]?.name ?? 'Upload Piagam'">
                     </label>
-                    <p class="text-[11px] text-amber-700 font-medium mt-1.5 flex items-center gap-1">⚠️ Wajib berupa PDF scan/convert resmi. Foto piagam fisik (seperti foto di atas kasur/meja) tidak etis & akan ditolak.</p>
+                    <p class="text-[11px] text-amber-700 font-medium mt-1.5 flex items-center gap-1">💡 Disarankan format PDF hasil scan, atau foto/gambar piagam yang rapi dan jelas terbaca.</p>
                 </div>
             </div>
         </div>
@@ -581,8 +594,8 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 mb-1">Scan Piagam Resmi (Khusus PDF)</label>
-                        <input type="file" name="reward_certificate_file" accept=".pdf,application/pdf" class="w-full text-xs border rounded-xl p-2 bg-gray-50">
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Scan Piagam Resmi (PDF / JPG / PNG)</label>
+                        <input type="file" name="reward_certificate_file" accept=".pdf,application/pdf,image/*" class="w-full text-xs border rounded-xl p-2 bg-gray-50">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Foto Panggung Juara (JPG/PNG)</label>
@@ -596,6 +609,20 @@
             </div>
 
         </div>
+
+        {{-- ─── ALERT ERROR VALIDASI ─────────────────────────────────────────── --}}
+        @if($errors->any())
+            <div class="bg-red-50 border border-red-300 text-red-800 rounded-2xl p-4 text-xs space-y-1.5 shadow-sm">
+                <div class="font-extrabold text-sm flex items-center gap-2 text-red-700">
+                    <span>⚠️ Pengajuan belum dapat dikirim. Mohon periksa kembali:</span>
+                </div>
+                <ul class="list-disc pl-5 space-y-0.5 font-medium">
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         {{-- ─── TOMBOL SUBMIT PENGAJUAN ────────────────────────────────────────── --}}
         <div class="pt-4">

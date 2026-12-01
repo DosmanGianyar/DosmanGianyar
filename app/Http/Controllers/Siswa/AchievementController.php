@@ -74,8 +74,8 @@ class AchievementController extends Controller
             'team_member_ids.*'           => 'exists:users,id',
             'achievement_date'            => 'required|date|before_or_equal:today',
             'description'                 => 'nullable|string|max:1000',
-            'photo'                       => 'required|image|max:5120',
-            'certificate'                 => 'nullable|file|mimes:pdf|max:10240',
+            'photo'                       => 'required|image|max:10240',
+            'certificate'                 => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
 
             // Berkas Kurasi (Opsional)
             'doc_standard_checklist'      => 'nullable|array',
@@ -96,7 +96,7 @@ class AchievementController extends Controller
 
             'reward_types'                => 'nullable|array',
             'reward_types.*'              => 'string',
-            'reward_certificate_file'     => 'nullable|file|mimes:pdf|max:10240',
+            'reward_certificate_file'     => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
             'reward_photo_file'           => 'nullable|file|mimes:jpg,jpeg,png|max:10240',
             'reward_recap_file'           => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
         ];
@@ -104,9 +104,10 @@ class AchievementController extends Controller
         $data = $request->validate($rules, [
             'pembina_id.required'           => 'Wajib memilih Nama Guru Pembina / Pendamping pada ajuan prestasi.',
             'pembina_id.exists'             => 'Guru pembina yang dipilih tidak valid.',
-            'certificate.mimes'             => 'Scan sertifikat / piagam WAJIB berformat PDF (bukan foto). Silakan scan atau convert foto ke PDF terlebih dahulu.',
-            'reward_certificate_file.mimes' => 'Scan sertifikat penghargaan WAJIB berformat PDF.',
+            'certificate.mimes'             => 'Scan sertifikat / piagam harus berformat PDF, JPG, atau PNG.',
+            'reward_certificate_file.mimes' => 'Scan piagam resmi harus berformat PDF, JPG, atau PNG.',
             'photo.required'                => 'Foto kegiatan / panggung penyerahan piala wajib diunggah.',
+            'photo.max'                     => 'Ukuran foto kegiatan maksimal 10 MB.',
         ]);
 
         /** @var \App\Models\User $siswa */

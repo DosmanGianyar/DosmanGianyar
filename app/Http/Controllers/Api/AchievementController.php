@@ -124,8 +124,8 @@ class AchievementController extends Controller
             'achievement_date'   => 'required|date|before_or_equal:today',
             'description'        => 'nullable|string|max:1000',
             'event_url'          => 'nullable|string|max:500',
-            'photo'              => 'required|image|max:5120',
-            'certificate'        => 'nullable|file|mimes:pdf|max:10240',
+            'photo'              => 'required|image|max:10240',
+            'certificate'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
             'assignment_letter'  => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:10240',
         ];
 
@@ -149,7 +149,7 @@ class AchievementController extends Controller
 
                 'reward_types'                => 'nullable|array',
                 'reward_types.*'              => 'string',
-                'reward_certificate_file'     => 'nullable|file|mimes:pdf|max:10240',
+                'reward_certificate_file'     => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
                 'reward_photo_file'           => 'nullable|file|mimes:jpg,jpeg,png|max:10240',
                 'reward_recap_file'           => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
             ]);
