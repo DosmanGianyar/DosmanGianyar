@@ -27,6 +27,15 @@
     color: var(--tblr-text) !important;
 }
 
+.fi-main-ctn,
+.fi-main,
+.fi-page,
+.fi-section,
+.fi-section-content {
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+
 /* ─── Topbar (Tabler Crisp White + Top Royal Blue Accent Line) ─────────── */
 .fi-topbar-ctn {
     border-bottom: 1px solid var(--tblr-border) !important;
@@ -186,6 +195,22 @@
 .fi-header {
     flex-wrap: wrap !important;
     gap: 1rem !important;
+    align-items: center !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+
+.fi-header-actions-ctn {
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+
+.fi-header-actions-ctn .fi-ac,
+.fi-header-actions-ctn > div {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+    max-width: 100% !important;
     align-items: center !important;
 }
 
