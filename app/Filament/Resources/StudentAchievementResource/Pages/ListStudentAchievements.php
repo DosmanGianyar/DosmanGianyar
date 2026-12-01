@@ -7,11 +7,17 @@ use App\Models\StudentAchievement;
 use Filament\Actions\Action;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Support\Enums\Width;
 use Illuminate\Database\Eloquent\Builder;
 
 class ListStudentAchievements extends ListRecords
 {
     protected static string $resource = StudentAchievementResource::class;
+
+    public function getMaxContentWidth(): Width | string | null
+    {
+        return Width::Full;
+    }
 
     protected function getHeaderActions(): array
     {

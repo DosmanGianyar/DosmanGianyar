@@ -512,7 +512,7 @@ class StudentAchievementResource extends Resource
                     ->weight('bold')
                     ->description(function (StudentAchievement $record): ?string {
                         $desc = [];
-                        if ($record->event_name) {
+                        if ($record->event_name && mb_strtolower(trim($record->event_name)) !== mb_strtolower(trim((string) $record->title))) {
                             $desc[] = 'Ajang: ' . $record->event_name;
                         }
                         if ($record->organizer) {
@@ -525,10 +525,9 @@ class StudentAchievementResource extends Resource
                     }),
 
                 TextColumn::make('achievement_date')
-                    ->label('Tanggal & Bulan')
-                    ->formatStateUsing(fn ($state) => $state ? \Carbon\Carbon::parse($state)->translatedFormat('d F Y') : '—')
-                    ->description(fn ($state) => $state ? '🗓️ Bulan ' . \Carbon\Carbon::parse($state)->translatedFormat('F Y') : null)
-                    ->width('140px')
+                    ->label('Tanggal')
+                    ->formatStateUsing(fn ($state) => $state ? \Carbon\Carbon::parse($state)->translatedFormat('d M Y') : '—')
+                    ->description(fn ($state) => $state ? \Carbon\Carbon::parse($state)->translatedFormat('F Y') : null)
                     ->sortable(),
 
                 TextColumn::make('organizer')
@@ -544,7 +543,7 @@ class StudentAchievementResource extends Resource
                     ->formatStateUsing(fn (StudentAchievement $record): string => $record->fieldCategoryLabel()),
 
                 TextColumn::make('pembina_id')
-                    ->label('Pembina Ekstrakurikuler')
+                    ->label('Pembina')
                     ->html()
                     ->wrap()
                     ->formatStateUsing(function (StudentAchievement $record): string {
@@ -567,7 +566,7 @@ class StudentAchievementResource extends Resource
                     }),
 
                 TextColumn::make('level')
-                    ->label('Tingkat & Partisipasi')
+                    ->label('Tingkat')
                     ->html()
                     ->formatStateUsing(function (StudentAchievement $record): string {
                         $levelLabel = e($record->levelLabel());
