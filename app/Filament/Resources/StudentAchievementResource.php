@@ -55,7 +55,14 @@ class StudentAchievementResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = static::getModel()::where('status', 'pending')->count();
+        $count = static::getModel()::query()
+            ->where('status', 'pending')
+            ->where('curation_status', '!=', 'revision')
+            ->orderBy('id')
+            ->get(['id', 'student_id', 'team_code', 'title', 'achievement_date', 'rank', 'level', 'participation_type'])
+            ->groupBy(fn (StudentAchievement $item) => $item->competitionGroupKey())
+            ->count();
+
         return $count > 0 ? (string) $count : null;
     }
 
@@ -1005,8 +1012,8 @@ class StudentAchievementResource extends Resource
 
         $representativeIds = static::getModel()::query()
             ->orderBy('id')
-            ->get(['id', 'student_id', 'team_code', 'title', 'achievement_date', 'rank', 'level', 'participation_type'])
-            ->groupBy(fn (StudentAchievement $item) => $item->competitionGroupKey())
+            ->get(['id', 'student_id', 'team_code', 'title', 'achievement_date', 'rank', 'level', 'participation_type', 'status', 'curation_status'])
+            ->groupBy(fn (StudentAchievement $item) => $item->competitionGroupKey() . '|' . ($item->curation_status === 'revision' ? 'revision' : $item->status))
             ->map(fn ($group) => $group->first()->id)
             ->values()
             ->all();
