@@ -4,6 +4,8 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\DamageReportResource\Pages;
 use App\Models\DamageReport;
+use App\Services\NotificationService;
+use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -20,6 +22,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
 
 class DamageReportResource extends Resource
 {
@@ -144,7 +147,77 @@ class DamageReportResource extends Resource
                         'resolved'    => 'Selesai',
                     ]),
             ])
-            ->recordActions([EditAction::make()])
+            ->recordActions([
+                Action::make('handle')
+                    ->label('Tangani')
+                    ->tooltip('Tandai Sedang Ditangani')
+                    ->icon('heroicon-o-wrench-screwdriver')
+                    ->color('info')
+                    ->iconButton()
+                    ->visible(fn (DamageReport $record): bool => $record->status === 'pending')
+                    ->requiresConfirmation()
+                    ->modalHeading('Tandai Sedang Ditangani?')
+                    ->modalDescription('Status laporan kerusakan akan diubah menjadi "Ditangani".')
+                    ->action(function (DamageReport $record): void {
+                        $record->update([
+                            'status'     => 'in_progress',
+                            'handled_by' => Auth::id(),
+                        ]);
+
+                        if ($record->reporter_id) {
+                            $itemName = $record->title ?: ($record->asset?->name ?? 'Fasilitas Sekolah');
+                            NotificationService::send(
+                                $record->reporter_id,
+                                'Laporan Kerusakan Sedang Ditangani',
+                                "Laporan kerusakan \"{$itemName}\" sedang dalam proses penanganan oleh tim Sarpras.",
+                                'info'
+                            );
+                        }
+
+                        Notification::make()->title('Laporan ditandai sedang ditangani.')->info()->send();
+                    }),
+
+                Action::make('resolve')
+                    ->label('Selesai')
+                    ->tooltip('Konfirmasi Sudah Ditangani / Selesai')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->iconButton()
+                    ->visible(fn (DamageReport $record): bool => $record->status !== 'resolved')
+                    ->modalHeading('Konfirmasi Penanganan Selesai')
+                    ->modalDescription('Laporan kerusakan akan ditandai selesai dan pelapor akan menerima notifikasi.')
+                    ->fillForm(fn (DamageReport $record): array => [
+                        'resolution_note' => $record->resolution_note,
+                    ])
+                    ->form([
+                        Textarea::make('resolution_note')
+                            ->label('Catatan Penanganan (Opsional)')
+                            ->placeholder('Contoh: WiFi sudah di-restart & normal kembali / Proyektor sudah diperbaiki.')
+                            ->rows(3),
+                    ])
+                    ->action(function (DamageReport $record, array $data): void {
+                        $record->update([
+                            'status'          => 'resolved',
+                            'handled_by'      => $record->handled_by ?: Auth::id(),
+                            'resolution_note' => $data['resolution_note'] ?? $record->resolution_note,
+                        ]);
+
+                        if ($record->reporter_id) {
+                            $itemName = $record->title ?: ($record->asset?->name ?? 'Fasilitas Sekolah');
+                            $noteText = filled($data['resolution_note'] ?? null) ? " Catatan: {$data['resolution_note']}" : '';
+                            NotificationService::send(
+                                $record->reporter_id,
+                                'Laporan Kerusakan Selesai Ditangani',
+                                "Laporan kerusakan \"{$itemName}\" telah selesai ditangani.{$noteText}",
+                                'success'
+                            );
+                        }
+
+                        Notification::make()->title('Laporan kerusakan dikonfirmasi selesai.')->success()->send();
+                    }),
+
+                EditAction::make()->iconButton()->tooltip('Edit Detail Laporan'),
+            ])
             ->bulkActions([
                 BulkActionGroup::make([
                     BulkAction::make('bulk_resolve')
