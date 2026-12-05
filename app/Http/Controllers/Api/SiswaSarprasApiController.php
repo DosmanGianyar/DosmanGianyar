@@ -75,12 +75,13 @@ class SiswaSarprasApiController extends Controller
             ->get()
             ->map(fn (AssetLoan $l) => [
                 'id'            => $l->id,
-                'asset_name'    => $l->asset?->name ?? 'Aset',
+                'asset_name'    => $l->itemName(),
                 'asset_code'    => $l->asset?->code ?? '',
-                'room_name'     => $l->asset?->room?->name ?? '—',
-                'loan_date'     => $l->loan_date ? $l->loan_date->toDateString() : '—',
-                'return_date'   => $l->return_date ? $l->return_date->toDateString() : '—',
-                'actual_return' => $l->actual_return_date ? $l->actual_return_date->toDateString() : null,
+                'is_custom'     => blank($l->asset_id),
+                'room_name'     => $l->asset?->room?->name ?? (blank($l->asset_id) ? 'Input Manual' : '—'),
+                'loan_date'     => $l->start_date ? $l->start_date->toDateString() : '—',
+                'return_date'   => $l->end_date ? $l->end_date->toDateString() : '—',
+                'actual_return' => null,
                 'status'        => $l->status,
                 'status_label'  => match ($l->status) {
                     'pending'   => 'Menunggu Persetujuan',
@@ -89,7 +90,7 @@ class SiswaSarprasApiController extends Controller
                     'rejected'  => 'Ditolak',
                     default     => $l->status,
                 },
-                'notes'         => $l->notes,
+                'notes'         => $l->purpose,
             ]);
 
         return response()->json($loans);
@@ -99,33 +100,44 @@ class SiswaSarprasApiController extends Controller
     public function storeLoan(Request $request): JsonResponse
     {
         $request->validate([
-            'asset_id'    => 'required|exists:assets,id',
-            'loan_date'   => 'required|date',
-            'return_date' => 'required|date|after_or_equal:loan_date',
-            'notes'       => 'nullable|string|max:500',
+            'asset_id'         => 'nullable|required_without:custom_item_name|exists:assets,id',
+            'custom_item_name' => 'nullable|required_without:asset_id|string|max:255',
+            'loan_date'        => 'required|date',
+            'return_date'      => 'required|date|after_or_equal:loan_date',
+            'notes'            => 'nullable|string|max:500',
+        ], [
+            'asset_id.required_without'         => 'Pilih barang dari daftar atau ketik nama barang secara manual.',
+            'custom_item_name.required_without' => 'Nama barang wajib diisi jika tidak memilih dari daftar.',
         ]);
 
-        $asset = Asset::find($request->asset_id);
-        if ($asset->condition === 'rusak_berat') {
-            return response()->json(['message' => 'Aset dalam kondisi rusak berat dan tidak dapat dipinjam.'], 400);
-        }
+        $asset = $request->filled('asset_id') ? Asset::find($request->asset_id) : null;
+        $customItemName = $asset ? null : trim((string) $request->custom_item_name);
 
-        $existingLoan = AssetLoan::where('asset_id', $asset->id)
-            ->where('user_id', Auth::id())
-            ->whereIn('status', ['pending', 'approved', 'active'])
-            ->first();
+        if ($asset) {
+            if ($asset->condition === 'rusak_berat') {
+                return response()->json(['message' => 'Aset dalam kondisi rusak berat dan tidak dapat dipinjam.'], 400);
+            }
 
-        if ($existingLoan) {
-            return response()->json(['message' => 'Anda sudah memiliki pengajuan pinjaman aktif untuk aset ini.'], 400);
+            $existingLoan = AssetLoan::where('asset_id', $asset->id)
+                ->where('user_id', Auth::id())
+                ->whereIn('status', ['pending', 'approved', 'active'])
+                ->first();
+
+            if ($existingLoan) {
+                return response()->json(['message' => 'Anda sudah memiliki pengajuan pinjaman aktif untuk aset ini.'], 400);
+            }
+        } elseif ($customItemName === '') {
+            return response()->json(['message' => 'Nama barang yang dipinjam tidak boleh kosong.'], 422);
         }
 
         $loan = AssetLoan::create([
-            'asset_id'    => $asset->id,
-            'user_id'     => Auth::id(),
-            'loan_date'   => $request->loan_date,
-            'return_date' => $request->return_date,
-            'notes'       => $request->notes,
-            'status'      => 'pending',
+            'asset_id'         => $asset?->id,
+            'custom_item_name' => $customItemName,
+            'user_id'          => Auth::id(),
+            'start_date'       => $request->loan_date,
+            'end_date'         => $request->return_date,
+            'purpose'          => filled($request->notes) ? trim((string) $request->notes) : 'Peminjaman sarana siswa',
+            'status'           => 'pending',
         ]);
 
         return response()->json([

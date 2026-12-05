@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AssetLoan extends Model
 {
     protected $fillable = [
-        'asset_id', 'user_id', 'start_date', 'end_date',
+        'asset_id', 'custom_item_name', 'user_id', 'start_date', 'end_date',
         'status', 'purpose', 'approved_by', 'rejection_note',
     ];
 
@@ -30,6 +30,11 @@ class AssetLoan extends Model
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function itemName(): string
+    {
+        return $this->asset?->name ?? $this->custom_item_name ?? 'Barang Sarana';
     }
 
     public function statusLabel(): string

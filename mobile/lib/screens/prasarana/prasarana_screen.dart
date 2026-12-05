@@ -540,10 +540,12 @@ class _BorrowAssetModal extends StatefulWidget {
 class _BorrowAssetModalState extends State<_BorrowAssetModal> {
   bool _loading = true;
   bool _submitting = false;
+  bool _manualMode = false;
   List<Map<String, dynamic>> _assets = [];
   int? _selectedAssetId;
-  final DateTime _loanDate   = DateTime.now();
-  final DateTime _returnDate = DateTime.now().add(const Duration(days: 1));
+  DateTime _loanDate   = DateTime.now();
+  DateTime _returnDate = DateTime.now().add(const Duration(days: 1));
+  final _manualItemCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
 
   @override
@@ -552,40 +554,95 @@ class _BorrowAssetModalState extends State<_BorrowAssetModal> {
     _fetchCatalog();
   }
 
+  @override
+  void dispose() {
+    _manualItemCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _fetchCatalog() async {
     try {
       final res = await ApiClient.get('/siswa/sarpras/catalog');
       final list = (res['assets'] as List? ?? []);
+      if (!mounted) return;
       setState(() {
         _assets  = List<Map<String, dynamic>>.from(list);
         _loading = false;
+        if (_assets.isEmpty) {
+          _manualMode = true;
+        }
       });
     } catch (_) {
-      setState(() => _loading = false);
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _manualMode = true;
+      });
     }
   }
 
+  Future<void> _pickDate({required bool isStart}) async {
+    final initial = isStart ? _loanDate : _returnDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      lastDate: DateTime.now().add(const Duration(days: 90)),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (isStart) {
+        _loanDate = picked;
+        if (_returnDate.isBefore(_loanDate)) {
+          _returnDate = _loanDate;
+        }
+      } else {
+        _returnDate = picked;
+      }
+    });
+  }
+
   Future<void> _submit() async {
-    if (_selectedAssetId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih barang terlebih dahulu')));
+    if (_manualMode) {
+      if (_manualItemCtrl.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ketik nama barang yang akan dipinjam terlebih dahulu')),
+        );
+        return;
+      }
+    } else if (_selectedAssetId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih barang terlebih dahulu atau gunakan mode Ketik Manual')),
+      );
       return;
     }
 
     setState(() => _submitting = true);
     try {
-      await ApiClient.post('/siswa/sarpras/loans', data: {
-        'asset_id': _selectedAssetId,
+      final payload = <String, dynamic>{
         'loan_date': _loanDate.toIso8601String().substring(0, 10),
         'return_date': _returnDate.toIso8601String().substring(0, 10),
-        'notes': _notesCtrl.text,
-      });
+        'notes': _notesCtrl.text.trim(),
+      };
+      if (_manualMode) {
+        payload['custom_item_name'] = _manualItemCtrl.text.trim();
+      } else {
+        payload['asset_id'] = _selectedAssetId;
+      }
+
+      await ApiClient.post('/siswa/sarpras/loans', data: payload);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pengajuan peminjaman berhasil dikirim!'), backgroundColor: AppColors.emerald600));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Pengajuan peminjaman berhasil dikirim!'), backgroundColor: AppColors.emerald600),
+        );
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal: $e'), backgroundColor: AppColors.red600));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal: $e'), backgroundColor: AppColors.red600),
+        );
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -594,6 +651,9 @@ class _BorrowAssetModalState extends State<_BorrowAssetModal> {
 
   @override
   Widget build(BuildContext context) {
+    final loanDateStr   = _loanDate.toIso8601String().substring(0, 10);
+    final returnDateStr = _returnDate.toIso8601String().substring(0, 10);
+
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -612,28 +672,136 @@ class _BorrowAssetModalState extends State<_BorrowAssetModal> {
                 IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             if (_loading)
-              const Center(child: CircularProgressIndicator())
+              const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
             else ...[
-              const Text('Pilih Barang', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.gray700)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<int>(
-                value: _selectedAssetId,
-                decoration: InputDecoration(
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                ),
-                hint: const Text('— Pilih Barang / Aset —'),
-                items: _assets.map((a) {
-                  return DropdownMenuItem<int>(
-                    value: a['id'] as int,
-                    child: Text('${a['name']} (${a['room_name']})', style: const TextStyle(fontSize: 12)),
-                  );
-                }).toList(),
-                onChanged: (val) => setState(() => _selectedAssetId = val),
+              // Mode selector: Pilih dari Daftar vs Ketik Manual
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _manualMode = false),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: !_manualMode ? AppColors.violet600 : AppColors.gray100,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Pilih dari Daftar',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: !_manualMode ? Colors.white : AppColors.gray700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _manualMode = true),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: _manualMode ? AppColors.violet600 : AppColors.gray100,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Ketik Manual',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _manualMode ? Colors.white : AppColors.gray700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
+
+              if (_manualMode) ...[
+                const Text('Nama Barang yang Dipinjam', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.gray700)),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _manualItemCtrl,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(
+                    hintText: 'Contoh: Kabel HDMI 10m / Speaker Portable',
+                    helperText: 'Gunakan jika barang belum terdata di daftar sarana.',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  ),
+                ),
+              ] else ...[
+                const Text('Pilih Barang', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.gray700)),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<int>(
+                  value: _selectedAssetId,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
+                  hint: const Text('— Pilih Barang / Aset —'),
+                  items: _assets.map((a) {
+                    return DropdownMenuItem<int>(
+                      value: a['id'] as int,
+                      child: Text(
+                        '${a['name']} (${a['room_name']})',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (val) => setState(() => _selectedAssetId = val),
+                ),
+              ],
+              const SizedBox(height: 12),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _pickDate(isStart: true),
+                      borderRadius: BorderRadius.circular(10),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: 'Tgl Pinjam',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        ),
+                        child: Text(loanDateStr, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _pickDate(isStart: false),
+                      borderRadius: BorderRadius.circular(10),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: 'Rencana Kembali',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        ),
+                        child: Text(returnDateStr, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
               TextField(
                 controller: _notesCtrl,
                 decoration: InputDecoration(

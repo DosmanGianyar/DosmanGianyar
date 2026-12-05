@@ -67,14 +67,22 @@ class AssetLoanResource extends Resource
                     ->default(fn ($record) => $record?->asset?->category),
 
                 Select::make('asset_id')
-                    ->label('Aset yang Dipinjam')
+                    ->label('Aset yang Dipinjam (Dari Database)')
                     ->options(fn ($get) => Asset::when(
                         $get('asset_category'),
                         fn ($q, $cat) => $q->where('category', $cat)
                     )->orderBy('name')->pluck('name', 'id'))
                     ->searchable()
-                    ->required()
-                    ->helperText('Pilih kategori dulu untuk mempersempit daftar aset.'),
+                    ->nullable()
+                    ->requiredWithout('custom_item_name')
+                    ->helperText('Pilih dari daftar aset, atau kosongkan dan isi kolom "Nama Barang Manual" di bawah.'),
+
+                TextInput::make('custom_item_name')
+                    ->label('Nama Barang Manual (Jika belum ada di database)')
+                    ->placeholder('Contoh: Kabel HDMI 10m / Speaker Portable')
+                    ->maxLength(255)
+                    ->nullable()
+                    ->requiredWithout('asset_id'),
 
                 Select::make('user_id')
                     ->label('Peminjam')
@@ -134,14 +142,21 @@ class AssetLoanResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('asset.name')
-                    ->label('Aset')
-                    ->searchable()
+                    ->label('Barang / Aset')
+                    ->state(fn (AssetLoan $record): string => $record->itemName())
+                    ->description(fn (AssetLoan $record): ?string => blank($record->asset_id) ? 'Input Manual Siswa (Belum di database)' : null)
+                    ->searchable(query: function ($query, string $search) {
+                        return $query->where(function ($q) use ($search) {
+                            $q->whereHas('asset', fn ($aq) => $aq->where('name', 'like', "%{$search}%"))
+                              ->orWhere('custom_item_name', 'like', "%{$search}%");
+                        });
+                    })
                     ->sortable(),
 
                 TextColumn::make('asset.category')
                     ->label('Kategori')
                     ->badge()
-                    ->formatStateUsing(fn (AssetLoan $record) => $record->asset?->categoryLabel()),
+                    ->state(fn (AssetLoan $record): string => $record->asset ? $record->asset->categoryLabel() : 'Sarana (Manual)'),
 
                 TextColumn::make('user.name')
                     ->label('Peminjam')
@@ -207,7 +222,7 @@ class AssetLoanResource extends Resource
                     ->modalHeading('Konfirmasi Pengembalian Barang?')
                     ->modalDescription(fn (AssetLoan $record): string => sprintf(
                         '%s dari %s akan ditandai sudah dikembalikan.',
-                        $record->asset?->name, $record->user?->name,
+                        $record->itemName(), $record->user?->name,
                     ))
                     ->modalSubmitActionLabel('Ya, Sudah Kembali')
                     ->action(function (AssetLoan $record): void {
