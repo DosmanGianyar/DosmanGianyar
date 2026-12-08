@@ -42,7 +42,7 @@ class HolidayResource extends Resource
             Section::make('Informasi')->schema([
 
                 DatePicker::make('date')
-                    ->label(fn (string $operation): string => $operation === 'create' ? 'Dari Tanggal' : 'Tanggal')
+                    ->label('Dari Tanggal')
                     ->required()
                     ->live()
                     ->native(false)
@@ -55,8 +55,7 @@ class HolidayResource extends Resource
                     ->displayFormat('d F Y')
                     ->minDate(fn (Get $get) => $get('date'))
                     ->rule('after_or_equal:date')
-                    ->dehydrated(false)
-                    ->visibleOn('create')
+                    ->nullable()
                     ->helperText('Kosongkan untuk 1 hari saja. Isi jika libur berlangsung beberapa hari (misal: Libur Semester).'),
 
                 TextInput::make('description')
@@ -115,7 +114,8 @@ class HolidayResource extends Resource
             ->columns([
                 TextColumn::make('date')
                     ->label('Tanggal')
-                    ->date('d F Y')
+                    ->formatStateUsing(fn (Holiday $record): string => $record->dateRangeLabel())
+                    ->description(fn (Holiday $record): ?string => $record->durationDays() > 1 ? $record->durationDays() . ' hari' : null)
                     ->sortable()
                     ->searchable(),
 

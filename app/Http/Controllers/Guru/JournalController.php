@@ -401,10 +401,16 @@ class JournalController extends Controller
             ? User::where('role', 'siswa')->where('class_id', $selectedClass->id)->orderBy('name')->get(['id', 'name', 'nis'])
             : collect();
 
-        // Ambil Hari Libur di bulan ini
-        $holidays = \App\Models\Holiday::whereBetween('date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
-            ->get()
-            ->keyBy(fn ($h) => $h->date instanceof \Illuminate\Support\Carbon ? $h->date->format('Y-m-d') : (string) $h->date);
+        // Ambil Hari Libur di bulan ini (termasuk libur rentang tanggal)
+        $holidays = collect();
+        $rawHolidays = \App\Models\Holiday::overlappingRange($startOfMonth, $endOfMonth)->get();
+        foreach ($rawHolidays as $h) {
+            $from = $h->date->gt($startOfMonth) ? $h->date->copy() : $startOfMonth->copy();
+            $to   = $h->effectiveEndDate()->lt($endOfMonth) ? $h->effectiveEndDate()->copy() : $endOfMonth->copy();
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $holidays->put($d->format('Y-m-d'), $h);
+            }
+        }
 
         // Ambil Jurnal Mengajar di bulan ini
         $journals = TeacherJournal::where('class_id', $classId)

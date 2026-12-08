@@ -8,11 +8,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Holiday extends Model
 {
-    protected $fillable = ['date', 'description', 'type', 'applies_to'];
+    protected $fillable = ['date', 'end_date', 'description', 'type', 'applies_to'];
 
     protected function casts(): array
     {
-        return ['date' => 'date'];
+        return [
+            'date'     => 'date',
+            'end_date' => 'date',
+        ];
     }
 
     protected static function booted(): void
@@ -22,11 +25,57 @@ class Holiday extends Model
         });
     }
 
+    public function effectiveEndDate(): Carbon
+    {
+        return ($this->end_date && $this->end_date->gt($this->date))
+            ? $this->end_date->copy()
+            : $this->date->copy();
+    }
+
+    public function durationDays(): int
+    {
+        if (! $this->date) {
+            return 1;
+        }
+        return (int) $this->date->copy()->startOfDay()->diffInDays($this->effectiveEndDate()->startOfDay()) + 1;
+    }
+
+    public function dateRangeLabel(): string
+    {
+        if (! $this->date) {
+            return '—';
+        }
+        $startStr = $this->date->copy()->locale('id')->translatedFormat('d F Y');
+        if ($this->end_date && $this->end_date->gt($this->date)) {
+            $endStr = $this->end_date->copy()->locale('id')->translatedFormat('d F Y');
+            return "{$startStr} s.d. {$endStr}";
+        }
+        return $startStr;
+    }
+
+    public function scopeCoveringDate($query, Carbon $date)
+    {
+        $ds = $date->toDateString();
+        return $query->whereDate('date', '<=', $ds)
+            ->whereRaw('COALESCE(end_date, date) >= ?', [$ds]);
+    }
+
+    public function scopeOverlappingRange($query, Carbon $start, Carbon $end)
+    {
+        $s = $start->toDateString();
+        $e = $end->toDateString();
+        return $query->whereDate('date', '<=', $e)
+            ->whereRaw('COALESCE(end_date, date) >= ?', [$s]);
+    }
+
     public static function purgeAlpaForHoliday(Holiday $holiday): void
     {
-        if ($holiday->type !== 'libur') return;
+        if ($holiday->type !== 'libur' || ! $holiday->date) return;
 
-        $query = Attendance::whereDate('date', $holiday->date)
+        $startStr = $holiday->date->toDateString();
+        $endStr   = $holiday->effectiveEndDate()->toDateString();
+
+        $query = Attendance::whereBetween('date', [$startStr, $endStr])
             ->where('status', 'alpa');
 
         if ($holiday->applies_to === 'kelas_tertentu') {
@@ -62,7 +111,7 @@ class Holiday extends Model
 
     public static function holidayExistsFor(Carbon $date, ?int $classId): bool
     {
-        return static::whereDate('date', $date)
+        return static::coveringDate($date)
             ->where('type', 'libur')
             ->where(fn ($q) => $q
                 ->where('applies_to', 'semua')
@@ -76,7 +125,7 @@ class Holiday extends Model
 
     public static function specialSchoolDayExistsFor(Carbon $date, ?int $classId): bool
     {
-        return static::whereDate('date', $date)
+        return static::coveringDate($date)
             ->where('type', 'sekolah_khusus')
             ->where(fn ($q) => $q
                 ->where('applies_to', 'semua')
@@ -91,7 +140,7 @@ class Holiday extends Model
     /** Date => true map of libur days in range for this class. */
     public static function getHolidayDates(Carbon $start, Carbon $end, ?int $classId): array
     {
-        return static::whereBetween('date', [$start, $end])
+        $holidays = static::overlappingRange($start, $end)
             ->where('type', 'libur')
             ->where(fn ($q) => $q
                 ->where('applies_to', 'semua')
@@ -100,15 +149,15 @@ class Holiday extends Model
                     ->whereHas('schoolClasses', fn ($q3) => $q3->where('classes.id', $classId))
                 )
             )
-            ->pluck('date')
-            ->mapWithKeys(fn ($d) => [$d->format('Y-m-d') => true])
-            ->all();
+            ->get(['date', 'end_date']);
+
+        return static::expandToDateMap($holidays, $start, $end);
     }
 
     /** Date => true map of sekolah_khusus days in range for this class. */
     public static function getSpecialSchoolDates(Carbon $start, Carbon $end, ?int $classId): array
     {
-        return static::whereBetween('date', [$start, $end])
+        $holidays = static::overlappingRange($start, $end)
             ->where('type', 'sekolah_khusus')
             ->where(fn ($q) => $q
                 ->where('applies_to', 'semua')
@@ -117,9 +166,33 @@ class Holiday extends Model
                     ->whereHas('schoolClasses', fn ($q3) => $q3->where('classes.id', $classId))
                 )
             )
-            ->pluck('date')
-            ->mapWithKeys(fn ($d) => [$d->format('Y-m-d') => true])
-            ->all();
+            ->get(['date', 'end_date']);
+
+        return static::expandToDateMap($holidays, $start, $end);
+    }
+
+    protected static function expandToDateMap($holidays, Carbon $rangeStart, Carbon $rangeEnd): array
+    {
+        $map = [];
+        $rStart = $rangeStart->copy()->startOfDay();
+        $rEnd   = $rangeEnd->copy()->startOfDay();
+
+        foreach ($holidays as $h) {
+            if (! $h->date) {
+                continue;
+            }
+            $hStart = $h->date->copy()->startOfDay();
+            $hEnd   = $h->effectiveEndDate()->startOfDay();
+
+            $from = $hStart->gt($rStart) ? $hStart : $rStart->copy();
+            $to   = $hEnd->lt($rEnd) ? $hEnd : $rEnd->copy();
+
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $map[$d->format('Y-m-d')] = true;
+            }
+        }
+
+        return $map;
     }
 
     protected static ?array $cachedInactiveDays = null;

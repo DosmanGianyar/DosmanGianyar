@@ -63,7 +63,7 @@ class StudentDataService
         $specialDays   = Holiday::getSpecialSchoolDates($start, $end, $student->class_id);
         $today         = today();
 
-        $holidayList = Holiday::whereBetween('date', [$start, $end])
+        $holidayList = Holiday::overlappingRange($start, $end)
             ->where('type', 'libur')
             ->where(fn ($q) => $q
                 ->where('applies_to', 'semua')

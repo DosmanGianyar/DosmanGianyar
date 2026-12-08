@@ -48,7 +48,7 @@ class DashboardController extends Controller
                     })
                     ->count();
 
-            $todayHoliday = \App\Models\Holiday::whereDate('date', today())
+            $todayHoliday = \App\Models\Holiday::coveringDate(today())
                 ->where('type', 'libur')
                 ->where(fn ($q) => $q
                     ->where('applies_to', 'semua')

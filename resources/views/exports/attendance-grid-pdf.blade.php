@@ -261,7 +261,7 @@
     </div>
 
     @php
-        $holidayList = \App\Models\Holiday::whereBetween('date', [$start, $start->copy()->endOfMonth()])
+        $holidayList = \App\Models\Holiday::overlappingRange($start, $start->copy()->endOfMonth())
             ->where('type', 'libur')
             ->where(fn ($q) => $q
                 ->where('applies_to', 'semua')
@@ -279,7 +279,7 @@
             <strong style="color: #0f172a;">* Daftar Hari Libur Khusus / Nasional (Bulan {{ $monthName }} {{ $yearNum }}):</strong>
             <div style="margin-top: 2px; font-size: 8.5px; color: #1e293b;">
                 @foreach($holidayList as $h)
-                    <span>• <strong>Tgl {{ $h->date->format('j') }} ({{ $h->date->isoFormat('D MMMM Y') }} - {{ $h->date->isoFormat('dddd') }}):</strong> {{ $h->description ?? 'Hari Libur Sekolah' }}</span>{{ !$loop->last ? ' | ' : '' }}
+                    <span>• <strong>{{ $h->dateRangeLabel() }}:</strong> {{ $h->description ?? 'Hari Libur Sekolah' }}</span>{{ !$loop->last ? ' | ' : '' }}
                 @endforeach
             </div>
         </div>
