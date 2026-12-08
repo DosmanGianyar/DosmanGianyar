@@ -105,23 +105,27 @@ class SemesterAttendanceReportService
                     ->filter(fn (Attendance $a) => (int) Carbon::parse($a->date)->month === $mNum)
                     ->keyBy(fn (Attendance $a) => (int) Carbon::parse($a->date)->format('j'));
 
-                $mH = 0; $mT = 0; $mI = 0; $mS = 0; $mA = 0; $mD = 0;
+                $mH = 0; $mT = 0; $mI = 0; $mS = 0; $mA = 0; $mD = 0; $mLp = 0;
 
                 for ($d = 1; $d <= $daysInMonth; $d++) {
                     $curDate     = $mStart->copy()->setDay($d)->startOfDay();
                     $att         = $dayMap->get($d);
                     $status      = $att?->status;
+                    $viaLupa     = (bool) ($att?->via_lupa_absen ?? false);
                     $isSchoolDay = Holiday::isSchoolDay($curDate, $mHolidays, $mSpecialDays);
                     $isFuture    = $curDate->gt($today);
 
                     $mGrid[$student->id][$d] = [
                         'status'         => $status,
-                        'via_lupa_absen' => (bool) ($att?->via_lupa_absen ?? false),
+                        'via_lupa_absen' => $viaLupa,
                     ];
 
                     if (! $isFuture && $isSchoolDay) {
                         if ($status === 'hadir') {
                             $mH++;
+                            if ($viaLupa) {
+                                $mLp++;
+                            }
                         } elseif ($status === 'terlambat') {
                             $mT++;
                         } elseif ($status === 'izin') {
@@ -140,6 +144,7 @@ class SemesterAttendanceReportService
                 $studentMonthStats[$student->id][$mNum] = [
                     'hadir'      => $mH,
                     'terlambat'  => $mT,
+                    'lupa'       => $mLp,
                     'izin'       => $mI,
                     'sakit'      => $mS,
                     'alpa'       => $mA,
@@ -164,15 +169,17 @@ class SemesterAttendanceReportService
 
             $hadir      = 0;
             $terlambat  = 0;
+            $lupa       = 0;
             $izin       = 0;
             $sakit      = 0;
             $alpa       = 0;
             $dispensasi = 0;
 
             foreach ($months as $mNum => $mLabel) {
-                $ms = $monthBreakdown[$mNum] ?? ['hadir'=>0,'terlambat'=>0,'izin'=>0,'sakit'=>0,'alpa'=>0,'dispensasi'=>0];
+                $ms = $monthBreakdown[$mNum] ?? ['hadir'=>0,'terlambat'=>0,'lupa'=>0,'izin'=>0,'sakit'=>0,'alpa'=>0,'dispensasi'=>0];
                 $hadir      += $ms['hadir'];
                 $terlambat  += $ms['terlambat'];
+                $lupa       += $ms['lupa'] ?? 0;
                 $izin       += $ms['izin'];
                 $sakit      += $ms['sakit'];
                 $alpa       += $ms['alpa'];
@@ -189,6 +196,7 @@ class SemesterAttendanceReportService
                 'months'     => $monthBreakdown,
                 'hadir'      => $hadir,
                 'terlambat'  => $terlambat,
+                'lupa'       => $lupa,
                 'izin'       => $izin,
                 'sakit'      => $sakit,
                 'alpa'       => $alpa,

@@ -128,12 +128,14 @@
   .m-other { color: #475569; font-size: 6.3pt; }
   .m-alpa  { color: #b91c1c; font-weight: bold; }
 
-  .tot-h { font-weight: bold; color: #15803d; }
-  .tot-t { font-weight: bold; color: #b45309; }
-  .tot-i { font-weight: bold; color: #1d4ed8; }
-  .tot-s { font-weight: bold; color: #7e22ce; }
-  .tot-a { font-weight: bold; color: #b91c1c; }
-  .tot-d { font-weight: bold; color: #0f766e; }
+  .tot-h  { font-weight: bold; color: #15803d; }
+  .tot-t  { font-weight: bold; color: #b45309; }
+  .tot-lp { font-weight: bold; color: #7e22ce; background-color: #faf5ff; }
+  .tot-i  { font-weight: bold; color: #1d4ed8; }
+  .tot-s  { font-weight: bold; color: #6d28d9; }
+  .tot-a  { font-weight: bold; color: #b91c1c; }
+  .tot-d  { font-weight: bold; color: #0f766e; }
+  .m-lupa { color: #7e22ce; font-weight: bold; }
 
   .pct-high { font-weight: bold; color: #15803d; }
   .pct-mid  { font-weight: bold; color: #b45309; }
@@ -340,10 +342,10 @@
   <thead>
     <tr>
       <th rowspan="2" style="width: 3%;">No</th>
-      <th rowspan="2" style="width: 7%;">NIS</th>
-      <th rowspan="2" style="width: 18%;">Nama Siswa</th>
+      <th rowspan="2" style="width: 6.5%;">NIS</th>
+      <th rowspan="2" style="width: 17.5%;">Nama Siswa</th>
       <th colspan="6" style="width: 45%;">Rincian Kehadiran Per Bulan</th>
-      <th colspan="7" style="width: 27%;">Total Semester</th>
+      <th colspan="8" style="width: 28%;">Total Semester</th>
     </tr>
     <tr>
       @foreach($months as $mNum => $mLabel)
@@ -352,13 +354,14 @@
           <span style="font-weight:normal; font-size:6pt;">({{ $working_days_per_month[$mNum] ?? 0 }}h)</span>
         </th>
       @endforeach
-      <th class="sub-th" style="width: 3.6%;">H</th>
-      <th class="sub-th" style="width: 3.6%;">T</th>
-      <th class="sub-th" style="width: 3.6%;">I</th>
-      <th class="sub-th" style="width: 3.6%;">S</th>
-      <th class="sub-th" style="width: 3.6%;">A</th>
-      <th class="sub-th" style="width: 3.6%;">D</th>
-      <th class="sub-th" style="width: 5.4%;">%</th>
+      <th class="sub-th" style="width: 3.3%;">H</th>
+      <th class="sub-th" style="width: 3.1%;">T</th>
+      <th class="sub-th" style="width: 3.4%; background-color:#7e22ce;">Lp</th>
+      <th class="sub-th" style="width: 3.1%;">I</th>
+      <th class="sub-th" style="width: 3.1%;">S</th>
+      <th class="sub-th" style="width: 3.4%;">A</th>
+      <th class="sub-th" style="width: 3.1%;">D</th>
+      <th class="sub-th" style="width: 5.5%;">%</th>
     </tr>
   </thead>
   <tbody>
@@ -369,9 +372,11 @@
         <td><strong>{{ $row['name'] }}</strong></td>
 
         @foreach($months as $mNum => $mLabel)
-          @php $m = $row['months'][$mNum] ?? ['hadir'=>0,'terlambat'=>0,'izin'=>0,'sakit'=>0,'alpa'=>0,'dispensasi'=>0]; @endphp
+          @php $m = $row['months'][$mNum] ?? ['hadir'=>0,'terlambat'=>0,'lupa'=>0,'izin'=>0,'sakit'=>0,'alpa'=>0,'dispensasi'=>0]; @endphp
           <td class="m-cell">
-            <div class="m-hadir">H:{{ $m['hadir'] + $m['terlambat'] + $m['dispensasi'] }}</div>
+            <div class="m-hadir">
+              H:{{ $m['hadir'] + $m['terlambat'] + $m['dispensasi'] }}@if(($m['lupa'] ?? 0) > 0) <span class="m-lupa">Lp:{{ $m['lupa'] }}</span>@endif
+            </div>
             <div class="m-other">
               I:{{ $m['izin'] }} S:{{ $m['sakit'] }}
               @if($m['alpa'] > 0)
@@ -385,6 +390,7 @@
 
         <td class="c tot-h">{{ $row['hadir'] }}</td>
         <td class="c tot-t">{{ $row['terlambat'] }}</td>
+        <td class="c tot-lp">{{ $row['lupa'] ?? 0 }}</td>
         <td class="c tot-i">{{ $row['izin'] }}</td>
         <td class="c tot-s">{{ $row['sakit'] }}</td>
         <td class="c tot-a">{{ $row['alpa'] }}</td>
@@ -395,7 +401,7 @@
       </tr>
     @empty
       <tr>
-        <td colspan="16" class="c" style="padding: 14px; color: #64748b;">
+        <td colspan="17" class="c" style="padding: 14px; color: #64748b;">
           Belum ada data siswa atau presensi pada kelas dan semester ini.
         </td>
       </tr>
@@ -405,8 +411,9 @@
 
 <div class="legend">
   <strong>Keterangan:</strong>
-  <strong>H</strong> = Hadir Tepat Waktu &bull;
+  <strong>H</strong> = Hadir &bull;
   <strong>T</strong> = Terlambat &bull;
+  <strong style="color:#7e22ce;">Lp</strong> = Lupa Absen (disetujui) &bull;
   <strong>I</strong> = Izin &bull;
   <strong>S</strong> = Sakit &bull;
   <strong>A</strong> = Alpa &bull;

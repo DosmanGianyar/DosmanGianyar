@@ -672,6 +672,7 @@
                     @endforeach
                     <th class="c" title="Hadir">H</th>
                     <th class="c" title="Terlambat">T</th>
+                    <th class="c" title="Lupa Absen (Disetujui)" style="color:#c084fc;">Lp</th>
                     <th class="c" title="Izin">I</th>
                     <th class="c" title="Sakit">S</th>
                     <th class="c" title="Alpa">A</th>
@@ -686,9 +687,11 @@
                         <td class="name" style="font-weight:600;color:#fff">{{ $r['name'] }}</td>
                         <td class="nis">{{ $r['nis'] }}</td>
                         @foreach ($semMonths as $mNum => $mLabel)
-                            @php $m = $r['months'][$mNum] ?? ['hadir'=>0,'terlambat'=>0,'izin'=>0,'sakit'=>0,'alpa'=>0,'dispensasi'=>0]; @endphp
+                            @php $m = $r['months'][$mNum] ?? ['hadir'=>0,'terlambat'=>0,'lupa'=>0,'izin'=>0,'sakit'=>0,'alpa'=>0,'dispensasi'=>0]; @endphp
                             <td class="c" style="font-size:0.72rem;line-height:1.35">
-                                <div style="color:#4ade80;font-weight:700">H:{{ $m['hadir'] + $m['terlambat'] + $m['dispensasi'] }}</div>
+                                <div style="color:#4ade80;font-weight:700">
+                                    H:{{ $m['hadir'] + $m['terlambat'] + $m['dispensasi'] }}@if(($m['lupa'] ?? 0) > 0) <span style="color:#c084fc;">Lp:{{ $m['lupa'] }}</span>@endif
+                                </div>
                                 <div style="color:rgba(255,255,255,0.55)">
                                     I:{{ $m['izin'] }} S:{{ $m['sakit'] }}
                                     <span style="{{ $m['alpa'] > 0 ? 'color:#f87171;font-weight:700;' : '' }}">A:{{ $m['alpa'] }}</span>
@@ -697,6 +700,7 @@
                         @endforeach
                         <td class="c"><span class="ar-badge hadir {{ $r['hadir'] === 0 ? 'zero' : '' }}">{{ $r['hadir'] }}</span></td>
                         <td class="c"><span class="ar-badge terlambat {{ $r['terlambat'] === 0 ? 'zero' : '' }}">{{ $r['terlambat'] }}</span></td>
+                        <td class="c"><span class="ar-badge sakit {{ ($r['lupa'] ?? 0) === 0 ? 'zero' : '' }}">{{ $r['lupa'] ?? 0 }}</span></td>
                         <td class="c"><span class="ar-badge izin {{ $r['izin'] === 0 ? 'zero' : '' }}">{{ $r['izin'] }}</span></td>
                         <td class="c"><span class="ar-badge sakit {{ $r['sakit'] === 0 ? 'zero' : '' }}">{{ $r['sakit'] }}</span></td>
                         <td class="c"><span class="ar-badge alpa {{ $r['alpa'] === 0 ? 'zero' : '' }}">{{ $r['alpa'] }}</span></td>
