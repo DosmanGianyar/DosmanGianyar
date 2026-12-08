@@ -80,13 +80,47 @@ class SemesterAttendanceReportService
         $attendances = $studentIds->isNotEmpty()
             ? Attendance::whereIn('user_id', $studentIds)
                 ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-                ->get(['user_id', 'status', 'date'])
+                ->get(['user_id', 'status', 'date', 'via_lupa_absen'])
                 ->reject(function (Attendance $att) use ($holidays, $specialDays) {
                     $isSchool = Holiday::isSchoolDay($att->date, $holidays, $specialDays);
                     return ! $isSchool && $att->status === 'alpa';
                 })
                 ->groupBy('user_id')
             : collect();
+
+        $monthlyGrids = [];
+        foreach ($months as $mNum => $mLabel) {
+            $mStart       = Carbon::createFromDate($year, $mNum, 1);
+            $mEnd         = $mStart->copy()->endOfMonth();
+            $daysInMonth  = $mStart->daysInMonth;
+            $mHolidays    = Holiday::getHolidayDates($mStart, $mEnd, $effectiveClassId);
+            $mSpecialDays = Holiday::getSpecialSchoolDates($mStart, $mEnd, $effectiveClassId);
+
+            $mGrid = [];
+            foreach ($students as $student) {
+                $dayMap = $attendances->get($student->id, collect())
+                    ->filter(fn (Attendance $a) => (int) Carbon::parse($a->date)->month === $mNum)
+                    ->keyBy(fn (Attendance $a) => (int) Carbon::parse($a->date)->format('j'));
+
+                for ($d = 1; $d <= $daysInMonth; $d++) {
+                    $att = $dayMap->get($d);
+                    $mGrid[$student->id][$d] = [
+                        'status'         => $att?->status,
+                        'via_lupa_absen' => (bool) ($att?->via_lupa_absen ?? false),
+                    ];
+                }
+            }
+
+            $monthlyGrids[] = [
+                'month_num'     => $mNum,
+                'month_name'    => $mStart->isoFormat('MMMM'),
+                'start'         => $mStart,
+                'days_in_month' => $daysInMonth,
+                'holidays'      => $mHolidays,
+                'special_days'  => $mSpecialDays,
+                'grid'          => $mGrid,
+            ];
+        }
 
         $rows = [];
         foreach ($students as $student) {
@@ -146,6 +180,8 @@ class SemesterAttendanceReportService
             'months'                 => $months,
             'working_days'           => $workingDays,
             'working_days_per_month' => $workingDaysPerMonth,
+            'students'               => $students,
+            'monthly_grids'          => $monthlyGrids,
             'rows'                   => $rows,
             'total_students'         => count($rows),
             'avg_pct'                => count($rows) > 0 ? round(collect($rows)->avg('pct'), 1) : 0,
