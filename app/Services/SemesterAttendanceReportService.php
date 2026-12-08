@@ -88,7 +88,10 @@ class SemesterAttendanceReportService
                 ->groupBy('user_id')
             : collect();
 
+        $today = now()->startOfDay();
         $monthlyGrids = [];
+        $studentMonthStats = [];
+
         foreach ($months as $mNum => $mLabel) {
             $mStart       = Carbon::createFromDate($year, $mNum, 1);
             $mEnd         = $mStart->copy()->endOfMonth();
@@ -102,13 +105,46 @@ class SemesterAttendanceReportService
                     ->filter(fn (Attendance $a) => (int) Carbon::parse($a->date)->month === $mNum)
                     ->keyBy(fn (Attendance $a) => (int) Carbon::parse($a->date)->format('j'));
 
+                $mH = 0; $mT = 0; $mI = 0; $mS = 0; $mA = 0; $mD = 0;
+
                 for ($d = 1; $d <= $daysInMonth; $d++) {
-                    $att = $dayMap->get($d);
+                    $curDate     = $mStart->copy()->setDay($d)->startOfDay();
+                    $att         = $dayMap->get($d);
+                    $status      = $att?->status;
+                    $isSchoolDay = Holiday::isSchoolDay($curDate, $mHolidays, $mSpecialDays);
+                    $isFuture    = $curDate->gt($today);
+
                     $mGrid[$student->id][$d] = [
-                        'status'         => $att?->status,
+                        'status'         => $status,
                         'via_lupa_absen' => (bool) ($att?->via_lupa_absen ?? false),
                     ];
+
+                    if (! $isFuture && $isSchoolDay) {
+                        if ($status === 'hadir') {
+                            $mH++;
+                        } elseif ($status === 'terlambat') {
+                            $mT++;
+                        } elseif ($status === 'izin') {
+                            $mI++;
+                        } elseif ($status === 'sakit') {
+                            $mS++;
+                        } elseif ($status === 'dispensasi') {
+                            $mD++;
+                        } else {
+                            // Tidak ada presensi pada hari sekolah yang sudah berlalu => Alpa (selaras dengan grid harian)
+                            $mA++;
+                        }
+                    }
                 }
+
+                $studentMonthStats[$student->id][$mNum] = [
+                    'hadir'      => $mH,
+                    'terlambat'  => $mT,
+                    'izin'       => $mI,
+                    'sakit'      => $mS,
+                    'alpa'       => $mA,
+                    'dispensasi' => $mD,
+                ];
             }
 
             $monthlyGrids[] = [
@@ -124,27 +160,24 @@ class SemesterAttendanceReportService
 
         $rows = [];
         foreach ($students as $student) {
-            $studentAtts = $attendances->get($student->id, collect());
+            $monthBreakdown = $studentMonthStats[$student->id] ?? [];
 
-            $monthBreakdown = [];
+            $hadir      = 0;
+            $terlambat  = 0;
+            $izin       = 0;
+            $sakit      = 0;
+            $alpa       = 0;
+            $dispensasi = 0;
+
             foreach ($months as $mNum => $mLabel) {
-                $mAtts = $studentAtts->filter(fn (Attendance $a) => (int) Carbon::parse($a->date)->month === $mNum);
-                $monthBreakdown[$mNum] = [
-                    'hadir'      => $mAtts->where('status', 'hadir')->count(),
-                    'terlambat'  => $mAtts->where('status', 'terlambat')->count(),
-                    'izin'       => $mAtts->where('status', 'izin')->count(),
-                    'sakit'      => $mAtts->where('status', 'sakit')->count(),
-                    'alpa'       => $mAtts->where('status', 'alpa')->count(),
-                    'dispensasi' => $mAtts->where('status', 'dispensasi')->count(),
-                ];
+                $ms = $monthBreakdown[$mNum] ?? ['hadir'=>0,'terlambat'=>0,'izin'=>0,'sakit'=>0,'alpa'=>0,'dispensasi'=>0];
+                $hadir      += $ms['hadir'];
+                $terlambat  += $ms['terlambat'];
+                $izin       += $ms['izin'];
+                $sakit      += $ms['sakit'];
+                $alpa       += $ms['alpa'];
+                $dispensasi += $ms['dispensasi'];
             }
-
-            $hadir      = $studentAtts->where('status', 'hadir')->count();
-            $terlambat  = $studentAtts->where('status', 'terlambat')->count();
-            $izin       = $studentAtts->where('status', 'izin')->count();
-            $sakit      = $studentAtts->where('status', 'sakit')->count();
-            $alpa       = $studentAtts->where('status', 'alpa')->count();
-            $dispensasi = $studentAtts->where('status', 'dispensasi')->count();
 
             $present = $hadir + $terlambat + $dispensasi;
             $pct     = $workingDays > 0 ? round($present / $workingDays * 100, 1) : 0;
