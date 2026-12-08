@@ -180,11 +180,18 @@ class NotificationService
     /**
      * Broadcast notifikasi saat Admin membuat Hari Libur atau Hari Sekolah Khusus.
      */
-    public static function broadcastHoliday(\App\Models\Holiday $holiday): void
+    public static function broadcastHoliday(\App\Models\Holiday $holiday, ?\Carbon\Carbon $endDate = null): void
     {
-        $dateFormatted = $holiday->date
+        $startFormatted = $holiday->date
             ? \Illuminate\Support\Carbon::parse($holiday->date)->locale('id')->translatedFormat('l, d F Y')
             : '';
+
+        if ($endDate && $holiday->date && $endDate->gt(\Illuminate\Support\Carbon::parse($holiday->date))) {
+            $endFormatted = \Illuminate\Support\Carbon::parse($endDate)->locale('id')->translatedFormat('l, d F Y');
+            $dateFormatted = "{$startFormatted} s.d. {$endFormatted}";
+        } else {
+            $dateFormatted = $startFormatted;
+        }
 
         $isLibur = $holiday->type === 'libur';
         $title = $isLibur

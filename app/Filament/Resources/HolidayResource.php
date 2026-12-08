@@ -42,17 +42,29 @@ class HolidayResource extends Resource
             Section::make('Informasi')->schema([
 
                 DatePicker::make('date')
-                    ->label('Tanggal')
+                    ->label(fn (string $operation): string => $operation === 'create' ? 'Dari Tanggal' : 'Tanggal')
                     ->required()
+                    ->live()
                     ->native(false)
                     ->displayFormat('d F Y')
-                    ->helperText('Pilih tanggal yang akan dikonfigurasi'),
+                    ->helperText('Pilih tanggal mulai hari libur / sekolah khusus'),
+
+                DatePicker::make('end_date')
+                    ->label('Sampai Tanggal (Opsional)')
+                    ->native(false)
+                    ->displayFormat('d F Y')
+                    ->minDate(fn (Get $get) => $get('date'))
+                    ->rule('after_or_equal:date')
+                    ->dehydrated(false)
+                    ->visibleOn('create')
+                    ->helperText('Kosongkan untuk 1 hari saja. Isi jika libur berlangsung beberapa hari (misal: Libur Semester).'),
 
                 TextInput::make('description')
                     ->label('Nama / Keterangan')
                     ->required()
                     ->maxLength(200)
-                    ->placeholder('Contoh: Hari Raya Idul Fitri, Pentas Seni, Rapat Koordinasi'),
+                    ->columnSpanFull()
+                    ->placeholder('Contoh: Libur Semester Ganjil, Hari Raya Galungan, Cuti Bersama'),
 
             ])->columns(2),
 
