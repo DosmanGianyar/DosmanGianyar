@@ -103,8 +103,8 @@
 
 {{-- ── JUDUL LAPORAN ────────────────────────────────────────────────────── --}}
 <div class="title-box">
-    <div class="title-main">REKAPITULASI ABSENSI SISWA BULANAN (TGL. 1 S/D {{ $daysInMonth }})</div>
-    <div class="title-sub">Bulan: {{ $monthName }} {{ $yearNum }}</div>
+    <div class="title-main">REKAPITULASI ABSENSI SISWA BULAN {{ strtoupper($monthName) }} {{ $yearNum }}</div>
+    <div class="title-sub">Tanggal 1 s/d {{ $daysInMonth }}</div>
 </div>
 
 {{-- ── META INFORMATION ──────────────────────────────────────────────────── --}}

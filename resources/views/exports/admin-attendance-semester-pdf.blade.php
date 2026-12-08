@@ -200,8 +200,8 @@
   @include('partials.kop-surat-pdf')
 
   <div class="doc-header">
-    <div class="doc-title">REKAPITULASI ABSENSI SISWA BULANAN (TGL. 1 S/D {{ $daysInMonth }})</div>
-    <div class="doc-subtitle">Bulan: {{ $gMonthName }} {{ $year }} &mdash; {{ $semester_label }}</div>
+    <div class="doc-title">REKAPITULASI ABSENSI SISWA BULAN {{ strtoupper($gMonthName) }} {{ $year }}</div>
+    <div class="doc-subtitle">Tanggal 1 s/d {{ $daysInMonth }} &mdash; {{ $semester_label }}</div>
   </div>
 
   <table class="meta-table">
