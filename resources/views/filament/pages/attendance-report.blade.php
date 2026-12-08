@@ -367,60 +367,62 @@
         $gridMonthStr  = sprintf('%04d-%02d', $this->year, $this->month);
     @endphp
     <div style="margin-left:auto;display:flex;flex-wrap:wrap;gap:0.625rem;align-items:flex-end">
-        @if ($activeTab === 'semester' && $targetClassId)
-        <a href="{{ route('admin.attendance-report.semester-pdf', ['class_id' => $targetClassId, 'semester' => $this->semester, 'year' => $this->year]) }}"
-            target="_blank"
-            style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.55rem 1.1rem;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.45);border-radius:0.5rem;color:rgb(252,165,165);font-size:0.82rem;font-weight:700;text-decoration:none;transition:background 0.15s"
-            onmouseover="this.style.background='rgba(239,68,68,0.3)'" onmouseout="this.style.background='rgba(239,68,68,0.18)'">
-            <svg style="width:1rem;height:1rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-            </svg>
-            🖨️ Cetak PDF Semester (Per Kelas)
-        </a>
+        @if ($activeTab === 'semester')
+            @if ($targetClassId)
+            <a href="{{ route('admin.attendance-report.semester-pdf', ['class_id' => $targetClassId, 'semester' => $this->semester, 'year' => $this->year]) }}"
+                target="_blank"
+                style="display:inline-flex;align-items:center;gap:0.45rem;padding:0.6rem 1.25rem;background:#dc2626;border:1px solid #b91c1c;border-radius:0.5rem;color:#ffffff;font-size:0.85rem;font-weight:700;text-decoration:none;box-shadow:0 2px 6px rgba(220,38,38,0.25);transition:background 0.15s"
+                onmouseover="this.style.background='#b91c1c'" onmouseout="this.style.background='#dc2626'">
+                <svg style="width:1.05rem;height:1.05rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+                Cetak PDF Semester ({{ $this->semester === 'genap' ? 'Jan–Jun' : 'Jul–Des' }} {{ $this->year }})
+            </a>
+            @endif
+        @else
+            {{-- Preview Cetak Laporan Grid (PDF) --}}
+            <button type="button"
+                @click="showGridPreviewModal = true"
+                style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.5rem 1rem;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);border-radius:0.5rem;color:rgb(52,211,153);font-size:0.8rem;font-weight:700;cursor:pointer;transition:background 0.15s"
+                onmouseover="this.style.background='rgba(16,185,129,0.25)'" onmouseout="this.style.background='rgba(16,185,129,0.15)'">
+                <svg style="width:1rem;height:1rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                </svg>
+                👁️ Preview Rekap Grid (PDF)
+            </button>
+
+            @if ($targetClassId)
+            <a href="{{ route('admin.attendance-report.grid-pdf', ['month' => $gridMonthStr, 'class_id' => $targetClassId]) }}"
+                target="_blank"
+                style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.5rem 1rem;background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.35);border-radius:0.5rem;color:rgb(96,165,250);font-size:0.8rem;font-weight:700;text-decoration:none;transition:background 0.15s"
+                onmouseover="this.style.background='rgba(59,130,246,0.25)'" onmouseout="this.style.background='rgba(59,130,246,0.15)'">
+                <svg style="width:1rem;height:1rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                Cetak Rekap Grid (PDF)
+            </a>
+            @endif
+
+            <a href="{{ route('admin.attendance-report.excel') . '?' . $dlParams }}"
+               target="_blank"
+               style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.5rem 1rem;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);border-radius:0.5rem;color:rgb(74,222,128);font-size:0.8rem;font-weight:600;text-decoration:none;transition:background 0.15s"
+               onmouseover="this.style.background='rgba(34,197,94,0.2)'" onmouseout="this.style.background='rgba(34,197,94,0.12)'">
+                <svg style="width:1rem;height:1rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 01-2-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                Summary Excel
+            </a>
+            <a href="{{ route('admin.attendance-report.pdf') . '?' . $dlParams }}"
+               target="_blank"
+               style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.5rem 1rem;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);border-radius:0.5rem;color:rgb(248,113,113);font-size:0.8rem;font-weight:600;text-decoration:none;transition:background 0.15s"
+               onmouseover="this.style.background='rgba(239,68,68,0.2)'" onmouseout="this.style.background='rgba(239,68,68,0.12)'">
+                <svg style="width:1rem;height:1rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+                Summary PDF
+            </a>
         @endif
-
-        {{-- Preview Cetak Laporan Grid (PDF) --}}
-        <button type="button"
-            @click="showGridPreviewModal = true"
-            style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.5rem 1rem;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);border-radius:0.5rem;color:rgb(52,211,153);font-size:0.8rem;font-weight:700;cursor:pointer;transition:background 0.15s"
-            onmouseover="this.style.background='rgba(16,185,129,0.25)'" onmouseout="this.style.background='rgba(16,185,129,0.15)'">
-            <svg style="width:1rem;height:1rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-            </svg>
-            👁️ Preview Rekap Grid (PDF)
-        </button>
-
-        @if ($targetClassId)
-        <a href="{{ route('admin.attendance-report.grid-pdf', ['month' => $gridMonthStr, 'class_id' => $targetClassId]) }}"
-            target="_blank"
-            style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.5rem 1rem;background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.35);border-radius:0.5rem;color:rgb(96,165,250);font-size:0.8rem;font-weight:700;text-decoration:none;transition:background 0.15s"
-            onmouseover="this.style.background='rgba(59,130,246,0.25)'" onmouseout="this.style.background='rgba(59,130,246,0.15)'">
-            <svg style="width:1rem;height:1rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-            </svg>
-            Cetak Rekap Grid (PDF)
-        </a>
-        @endif
-
-        <a href="{{ route('admin.attendance-report.excel') . '?' . $dlParams }}"
-           target="_blank"
-           style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.5rem 1rem;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);border-radius:0.5rem;color:rgb(74,222,128);font-size:0.8rem;font-weight:600;text-decoration:none;transition:background 0.15s"
-           onmouseover="this.style.background='rgba(34,197,94,0.2)'" onmouseout="this.style.background='rgba(34,197,94,0.12)'">
-            <svg style="width:1rem;height:1rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 01-2-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-            Summary Excel
-        </a>
-        <a href="{{ route('admin.attendance-report.pdf') . '?' . $dlParams }}"
-           target="_blank"
-           style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.5rem 1rem;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);border-radius:0.5rem;color:rgb(248,113,113);font-size:0.8rem;font-weight:600;text-decoration:none;transition:background 0.15s"
-           onmouseover="this.style.background='rgba(239,68,68,0.2)'" onmouseout="this.style.background='rgba(239,68,68,0.12)'">
-            <svg style="width:1rem;height:1rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-            </svg>
-            Summary PDF
-        </a>
     </div>
 </div>
 

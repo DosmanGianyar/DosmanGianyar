@@ -54,13 +54,16 @@ class SemesterAttendanceReportService
 
         $workingDays = 0;
         $workingDaysPerMonth = array_fill_keys(array_keys($months), 0);
+        $effectiveEnd = $end->gt(now()) ? now()->endOfDay() : $end;
 
-        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
-            if (Holiday::isSchoolDay($d, $holidays, $specialDays)) {
-                $workingDays++;
-                $mNum = (int) $d->month;
-                if (isset($workingDaysPerMonth[$mNum])) {
-                    $workingDaysPerMonth[$mNum]++;
+        if ($start->lte($effectiveEnd)) {
+            for ($d = $start->copy(); $d->lte($effectiveEnd); $d->addDay()) {
+                if (Holiday::isSchoolDay($d, $holidays, $specialDays)) {
+                    $workingDays++;
+                    $mNum = (int) $d->month;
+                    if (isset($workingDaysPerMonth[$mNum])) {
+                        $workingDaysPerMonth[$mNum]++;
+                    }
                 }
             }
         }
