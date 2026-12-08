@@ -24,6 +24,7 @@ class AttendanceReportPage extends Page
     public ?int $classId = null;
     public int $month;
     public int $year;
+    public string $semester = 'ganjil';
 
     public bool $showDetailModal = false;
     public ?int $selectedStudentId = null;
@@ -31,8 +32,9 @@ class AttendanceReportPage extends Page
 
     public function mount(): void
     {
-        $this->month = (int) now()->month;
-        $this->year  = (int) now()->year;
+        $this->month    = (int) now()->month;
+        $this->year     = (int) now()->year;
+        $this->semester = $this->month >= 7 ? 'ganjil' : 'genap';
     }
 
     public function openStudentDetail(int $studentId): void
@@ -195,6 +197,19 @@ class AttendanceReportPage extends Page
             'holidays'     => $holidays,
             'specialDays'  => $specialDays,
         ];
+    }
+
+    public function getSemesterReportData(): array
+    {
+        if ($this->activeTab !== 'semester') {
+            return [];
+        }
+
+        return \App\Services\SemesterAttendanceReportService::getSemesterReport(
+            $this->classId,
+            $this->semester,
+            $this->year
+        );
     }
 
     public function getYears(): array

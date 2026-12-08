@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\SemesterAttendanceReportService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Maatwebsite\Excel\Facades\Excel;
@@ -58,6 +60,25 @@ class AttendanceReportController extends Controller
             'avgPct'      => $avgPct,
             'total'       => count($rows),
         ]);
+    }
+
+    public function downloadSemesterPdf(Request $request)
+    {
+        @ini_set('memory_limit', '512M');
+        @set_time_limit(180);
+
+        $classId  = $request->integer('class_id') ?: null;
+        $semester = $request->input('semester') === 'genap' ? 'genap' : 'ganjil';
+        $year     = $request->integer('year', now()->year);
+
+        $data = SemesterAttendanceReportService::getSemesterReport($classId, $semester, $year);
+
+        $safeClass = preg_replace('/[^A-Za-z0-9_-]/', '_', $data['class_name']);
+        $filename  = "rekap_presensi_semester_{$semester}_{$year}_{$safeClass}.pdf";
+
+        return Pdf::loadView('exports.admin-attendance-semester-pdf', $data)
+            ->setPaper('a4', 'landscape')
+            ->stream($filename);
     }
 
     private function buildData(?int $classId, int $month, int $year): array

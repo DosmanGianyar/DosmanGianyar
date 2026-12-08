@@ -329,6 +329,15 @@
         </select>
     </div>
 
+    @if ($activeTab === 'semester')
+    <div class="ar-filter-group">
+        <span class="ar-filter-label">Semester</span>
+        <select class="ar-select" wire:model.live="semester" style="min-width:190px">
+            <option value="ganjil">Ganjil (Juli – Desember)</option>
+            <option value="genap">Genap (Januari – Juni)</option>
+        </select>
+    </div>
+    @else
     <div class="ar-filter-group">
         <span class="ar-filter-label">Bulan</span>
         <select class="ar-select" wire:model.live="month">
@@ -337,6 +346,7 @@
             @endforeach
         </select>
     </div>
+    @endif
 
     <div class="ar-filter-group">
         <span class="ar-filter-label">Tahun</span>
@@ -357,6 +367,18 @@
         $gridMonthStr  = sprintf('%04d-%02d', $this->year, $this->month);
     @endphp
     <div style="margin-left:auto;display:flex;flex-wrap:wrap;gap:0.625rem;align-items:flex-end">
+        @if ($activeTab === 'semester' && $targetClassId)
+        <a href="{{ route('admin.attendance-report.semester-pdf', ['class_id' => $targetClassId, 'semester' => $this->semester, 'year' => $this->year]) }}"
+            target="_blank"
+            style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.55rem 1.1rem;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.45);border-radius:0.5rem;color:rgb(252,165,165);font-size:0.82rem;font-weight:700;text-decoration:none;transition:background 0.15s"
+            onmouseover="this.style.background='rgba(239,68,68,0.3)'" onmouseout="this.style.background='rgba(239,68,68,0.18)'">
+            <svg style="width:1rem;height:1rem;flex-shrink:0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+            </svg>
+            🖨️ Cetak PDF Semester (Per Kelas)
+        </a>
+        @endif
+
         {{-- Preview Cetak Laporan Grid (PDF) --}}
         <button type="button"
             @click="showGridPreviewModal = true"
@@ -411,6 +433,10 @@
     <button type="button" wire:click="$set('activeTab', 'summary')"
         style="padding:0.5rem 1rem;font-size:0.8rem;font-weight:700;border-radius:0.5rem;cursor:pointer;transition:all 0.15s;border:none;{{ $activeTab === 'summary' ? 'background:rgb(245,158,11);color:#000;' : 'background:#0f1d33;color:rgba(255,255,255,0.7);' }}">
         📊 Ringkasan Total Bulanan
+    </button>
+    <button type="button" wire:click="$set('activeTab', 'semester')"
+        style="padding:0.5rem 1rem;font-size:0.8rem;font-weight:700;border-radius:0.5rem;cursor:pointer;transition:all 0.15s;border:none;{{ $activeTab === 'semester' ? 'background:rgb(245,158,11);color:#000;' : 'background:#0f1d33;color:rgba(255,255,255,0.7);' }}">
+        📚 Rekap Semester (Jul–Des / Jan–Jun)
     </button>
 </div>
 
@@ -586,6 +612,103 @@
     <span><span class="ar-badge alpa">A</span> Alpa</span>
     <span><span class="ar-badge dispensasi">D</span> Dispensasi</span>
     <span style="margin-left:auto;opacity:0.6">*Klik nama siswa untuk melihat rincian tanggal alpa/izin/sakit</span>
+</div>
+@elseif ($activeTab === 'semester')
+@php
+    $semData = $this->getSemesterReportData();
+    $semRows = $semData['rows'] ?? [];
+    $semMonths = $semData['months'] ?? [];
+    $semDaysPerMonth = $semData['working_days_per_month'] ?? [];
+    $semAvg = $semData['avg_pct'] ?? 0;
+    $semAvgClass = $semAvg >= 90 ? 'green' : ($semAvg >= 75 ? 'yellow' : 'red');
+@endphp
+
+<div class="ar-stats">
+    <div class="ar-stat-card">
+        <div class="ar-stat-label">Kelas (Wali Kelas)</div>
+        <div class="ar-stat-value amber" style="font-size:1.15rem">{{ $semData['class_name'] ?? '—' }}</div>
+        <div style="font-size:0.72rem;color:rgba(255,255,255,0.5);margin-top:0.2rem">{{ $semData['homeroom_name'] ?? '—' }}</div>
+    </div>
+    <div class="ar-stat-card">
+        <div class="ar-stat-label">Periode Semester</div>
+        <div class="ar-stat-value" style="font-size:1rem">{{ $semData['semester_label'] ?? '—' }}</div>
+    </div>
+    <div class="ar-stat-card">
+        <div class="ar-stat-label">Hari Efektif Semester</div>
+        <div class="ar-stat-value">{{ $semData['working_days'] ?? 0 }} hari</div>
+    </div>
+    <div class="ar-stat-card">
+        <div class="ar-stat-label">Jumlah Siswa</div>
+        <div class="ar-stat-value">{{ $semData['total_students'] ?? 0 }}</div>
+    </div>
+    <div class="ar-stat-card">
+        <div class="ar-stat-label">Rata-rata Kehadiran</div>
+        <div class="ar-stat-value {{ $semAvgClass }}">{{ $semAvg }}%</div>
+    </div>
+</div>
+
+@if (!$this->classId)
+    <div style="margin-bottom:0.85rem;padding:0.65rem 1rem;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);border-radius:0.6rem;color:#93c5fd;font-size:0.8rem;">
+        💡 Menampilkan kelas <strong>{{ $semData['class_name'] ?? '—' }}</strong>. Pilih kelas spesifik pada filter <strong>Kelas</strong> di atas untuk melihat & mencetak PDF semester kelas lain.
+    </div>
+@endif
+
+<div class="ar-table-wrap">
+    @if (empty($semRows))
+        <div class="ar-empty">
+            <p style="font-size:0.9rem">Belum ada data presensi pada semester dan kelas ini.</p>
+        </div>
+    @else
+        <table class="ar-table">
+            <thead>
+                <tr>
+                    <th style="width:2.5rem">#</th>
+                    <th>Nama Siswa</th>
+                    <th>NIS</th>
+                    @foreach ($semMonths as $mNum => $mLabel)
+                        <th class="c" style="min-width:80px">{{ $mLabel }} ({{ $semDaysPerMonth[$mNum] ?? 0 }}h)</th>
+                    @endforeach
+                    <th class="c" title="Hadir">H</th>
+                    <th class="c" title="Terlambat">T</th>
+                    <th class="c" title="Izin">I</th>
+                    <th class="c" title="Sakit">S</th>
+                    <th class="c" title="Alpa">A</th>
+                    <th class="c" title="Dispensasi">D</th>
+                    <th class="c">% Hadir</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($semRows as $idx => $r)
+                    <tr>
+                        <td style="color:rgba(255,255,255,0.25);font-size:0.72rem;text-align:right">{{ $idx + 1 }}</td>
+                        <td class="name" style="font-weight:600;color:#fff">{{ $r['name'] }}</td>
+                        <td class="nis">{{ $r['nis'] }}</td>
+                        @foreach ($semMonths as $mNum => $mLabel)
+                            @php $m = $r['months'][$mNum] ?? ['hadir'=>0,'terlambat'=>0,'izin'=>0,'sakit'=>0,'alpa'=>0,'dispensasi'=>0]; @endphp
+                            <td class="c" style="font-size:0.72rem;line-height:1.35">
+                                <div style="color:#4ade80;font-weight:700">H:{{ $m['hadir'] + $m['terlambat'] + $m['dispensasi'] }}</div>
+                                <div style="color:rgba(255,255,255,0.55)">
+                                    I:{{ $m['izin'] }} S:{{ $m['sakit'] }}
+                                    <span style="{{ $m['alpa'] > 0 ? 'color:#f87171;font-weight:700;' : '' }}">A:{{ $m['alpa'] }}</span>
+                                </div>
+                            </td>
+                        @endforeach
+                        <td class="c"><span class="ar-badge hadir {{ $r['hadir'] === 0 ? 'zero' : '' }}">{{ $r['hadir'] }}</span></td>
+                        <td class="c"><span class="ar-badge terlambat {{ $r['terlambat'] === 0 ? 'zero' : '' }}">{{ $r['terlambat'] }}</span></td>
+                        <td class="c"><span class="ar-badge izin {{ $r['izin'] === 0 ? 'zero' : '' }}">{{ $r['izin'] }}</span></td>
+                        <td class="c"><span class="ar-badge sakit {{ $r['sakit'] === 0 ? 'zero' : '' }}">{{ $r['sakit'] }}</span></td>
+                        <td class="c"><span class="ar-badge alpa {{ $r['alpa'] === 0 ? 'zero' : '' }}">{{ $r['alpa'] }}</span></td>
+                        <td class="c"><span class="ar-badge dispensasi {{ $r['dispensasi'] === 0 ? 'zero' : '' }}">{{ $r['dispensasi'] }}</span></td>
+                        <td class="c">
+                            <span class="ar-pct {{ $r['pct'] >= 90 ? 'high' : ($r['pct'] >= 75 ? 'mid' : 'low') }}">
+                                {{ $r['pct'] }}%
+                            </span>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
 </div>
 @endif
 

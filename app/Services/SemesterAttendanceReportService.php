@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Attendance;
+use App\Models\Holiday;
+use App\Models\SchoolClass;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+
+class SemesterAttendanceReportService
+{
+    public const MONTH_SHORT = [
+        1  => 'Jan', 2  => 'Feb', 3  => 'Mar', 4  => 'Apr',
+        5  => 'Mei', 6  => 'Jun', 7  => 'Jul', 8  => 'Agt',
+        9  => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+    ];
+
+    public static function getSemesterMonths(string $semester): array
+    {
+        $nums = $semester === 'genap' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+        $result = [];
+        foreach ($nums as $m) {
+            $result[$m] = self::MONTH_SHORT[$m];
+        }
+        return $result;
+    }
+
+    public static function getSemesterReport(?int $classId, string $semester, int $year): array
+    {
+        $semester = $semester === 'genap' ? 'genap' : 'ganjil';
+        $months   = self::getSemesterMonths($semester);
+
+        $firstMonth = array_key_first($months);
+        $lastMonth  = array_key_last($months);
+
+        $start = Carbon::createFromDate($year, $firstMonth, 1)->startOfDay();
+        $end   = Carbon::createFromDate($year, $lastMonth, 1)->endOfMonth()->endOfDay();
+
+        $targetClass = $classId
+            ? SchoolClass::with('homeroomTeacher')->find($classId)
+            : SchoolClass::with('homeroomTeacher')
+                ->orderByRaw("CASE grade WHEN 'X' THEN 1 WHEN 'XI' THEN 2 WHEN 'XII' THEN 3 ELSE 4 END")
+                ->orderBy('name')
+                ->first();
+
+        $effectiveClassId = $targetClass?->id;
+        $className        = $targetClass?->name ?? '—';
+        $homeroomName     = $targetClass?->homeroomTeacher?->name ?? '—';
+        $homeroomNip      = $targetClass?->homeroomTeacher?->nip ?? null;
+
+        $holidays    = Holiday::getHolidayDates($start, $end, $effectiveClassId);
+        $specialDays = Holiday::getSpecialSchoolDates($start, $end, $effectiveClassId);
+
+        $workingDays = 0;
+        $workingDaysPerMonth = array_fill_keys(array_keys($months), 0);
+
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            if (Holiday::isSchoolDay($d, $holidays, $specialDays)) {
+                $workingDays++;
+                $mNum = (int) $d->month;
+                if (isset($workingDaysPerMonth[$mNum])) {
+                    $workingDaysPerMonth[$mNum]++;
+                }
+            }
+        }
+
+        $students = $effectiveClassId
+            ? User::where('role', 'siswa')
+                ->where('class_id', $effectiveClassId)
+                ->orderBy('name')
+                ->get(['id', 'name', 'nis', 'nisn', 'class_id'])
+            : collect();
+
+        $studentIds = $students->pluck('id');
+
+        $attendances = $studentIds->isNotEmpty()
+            ? Attendance::whereIn('user_id', $studentIds)
+                ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+                ->get(['user_id', 'status', 'date'])
+                ->reject(function (Attendance $att) use ($holidays, $specialDays) {
+                    $isSchool = Holiday::isSchoolDay($att->date, $holidays, $specialDays);
+                    return ! $isSchool && $att->status === 'alpa';
+                })
+                ->groupBy('user_id')
+            : collect();
+
+        $rows = [];
+        foreach ($students as $student) {
+            $studentAtts = $attendances->get($student->id, collect());
+
+            $monthBreakdown = [];
+            foreach ($months as $mNum => $mLabel) {
+                $mAtts = $studentAtts->filter(fn (Attendance $a) => (int) Carbon::parse($a->date)->month === $mNum);
+                $monthBreakdown[$mNum] = [
+                    'hadir'      => $mAtts->where('status', 'hadir')->count(),
+                    'terlambat'  => $mAtts->where('status', 'terlambat')->count(),
+                    'izin'       => $mAtts->where('status', 'izin')->count(),
+                    'sakit'      => $mAtts->where('status', 'sakit')->count(),
+                    'alpa'       => $mAtts->where('status', 'alpa')->count(),
+                    'dispensasi' => $mAtts->where('status', 'dispensasi')->count(),
+                ];
+            }
+
+            $hadir      = $studentAtts->where('status', 'hadir')->count();
+            $terlambat  = $studentAtts->where('status', 'terlambat')->count();
+            $izin       = $studentAtts->where('status', 'izin')->count();
+            $sakit      = $studentAtts->where('status', 'sakit')->count();
+            $alpa       = $studentAtts->where('status', 'alpa')->count();
+            $dispensasi = $studentAtts->where('status', 'dispensasi')->count();
+
+            $present = $hadir + $terlambat + $dispensasi;
+            $pct     = $workingDays > 0 ? round($present / $workingDays * 100, 1) : 0;
+
+            $rows[] = [
+                'id'         => $student->id,
+                'name'       => $student->name,
+                'nis'        => $student->nis ?? '—',
+                'months'     => $monthBreakdown,
+                'hadir'      => $hadir,
+                'terlambat'  => $terlambat,
+                'izin'       => $izin,
+                'sakit'      => $sakit,
+                'alpa'       => $alpa,
+                'dispensasi' => $dispensasi,
+                'present'    => $present,
+                'pct'        => $pct,
+            ];
+        }
+
+        $semesterLabel = $semester === 'genap'
+            ? "Semester Genap (Januari – Juni {$year})"
+            : "Semester Ganjil (Juli – Desember {$year})";
+
+        return [
+            'class_id'               => $effectiveClassId,
+            'class_name'             => $className,
+            'homeroom_name'          => $homeroomName,
+            'homeroom_nip'           => $homeroomNip,
+            'semester'               => $semester,
+            'semester_label'         => $semesterLabel,
+            'year'                   => $year,
+            'months'                 => $months,
+            'working_days'           => $workingDays,
+            'working_days_per_month' => $workingDaysPerMonth,
+            'rows'                   => $rows,
+            'total_students'         => count($rows),
+            'avg_pct'                => count($rows) > 0 ? round(collect($rows)->avg('pct'), 1) : 0,
+        ];
+    }
+}
