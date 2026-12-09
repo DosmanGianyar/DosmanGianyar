@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\SiswaSarprasApiController;
 use App\Http\Controllers\Api\SiswaLibraryApiController;
 use App\Http\Controllers\Api\ChatApiController;
 use App\Http\Controllers\Api\GalleryApiController;
+use App\Http\Controllers\Api\WebDosmanIntegrationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -324,5 +325,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/galleries/{gallery}/photos',           [GalleryApiController::class, 'storePhotos'])->middleware('throttle:20,1');
             Route::delete('/galleries/{gallery}/photos/{photo}', [GalleryApiController::class, 'destroyPhoto']);
         });
+    });
+
+    Route::prefix('integration/web-dosman')->middleware(['integration.key', 'throttle:60,1'])->group(function () {
+        Route::post('/auth/verify', [WebDosmanIntegrationController::class, 'verifyLogin']);
+        Route::get('/extracurricular-managers', [WebDosmanIntegrationController::class, 'extracurricularManagers']);
     });
 });

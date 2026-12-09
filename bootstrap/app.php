@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'piket.teacher'         => \App\Http\Middleware\EnsurePiketTeacherSelected::class,
             'guest'                 => \App\Http\Middleware\RedirectIfAuthenticated::class,
             'device.lock'           => \App\Http\Middleware\DeviceLock::class,
-            'force.password.change' => \App\Http\Middleware\ForcePasswordChange::class,
+            'integration.key'       => \App\Http\Middleware\IntegrationApiKey::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
