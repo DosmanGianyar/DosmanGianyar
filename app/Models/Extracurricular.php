@@ -12,6 +12,7 @@ class Extracurricular extends Model
 {
     protected $fillable = [
         'name',
+        'unit_type',
         'contact_person',
         'description',
         'pembina_id',
@@ -19,6 +20,15 @@ class Extracurricular extends Model
         'max_members',
         'is_active',
     ];
+
+    public function integrationUnitType(): string
+    {
+        if (($this->unit_type ?? null) === 'organisasi' || strcasecmp(trim((string) $this->name), 'OSIS') === 0) {
+            return 'osis';
+        }
+
+        return 'ekstrakurikuler';
+    }
 
     protected $casts = [
         'is_active'   => 'boolean',

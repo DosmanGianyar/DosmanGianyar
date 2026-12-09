@@ -3,9 +3,12 @@
 namespace App\Filament\Resources\ExtracurricularResource\RelationManagers;
 
 use App\Models\ExtracurricularMember;
+use App\Models\User;
 use Filament\Actions\Action as TableAction;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -74,7 +77,86 @@ class MembersRelationManager extends RelationManager
                         'pending_leave' => 'Mengajukan Keluar',
                     ]),
             ])
-            ->headerActions([])
+            ->headerActions([
+                TableAction::make('add_member')
+                    ->label('Tambah Anggota / Pengurus')
+                    ->icon('heroicon-o-user-plus')
+                    ->color('primary')
+                    ->form([
+                        Select::make('user_id')
+                            ->label('Pilih Siswa')
+                            ->searchable()
+                            ->getSearchResultsUsing(fn (string $search): array => User::query()
+                                ->whereIn('role', ['siswa', 'pengelola'])
+                                ->where(function ($q) use ($search) {
+                                    $q->where('name', 'like', "%{$search}%")
+                                        ->orWhere('nisn', 'like', "%{$search}%")
+                                        ->orWhere('nis', 'like', "%{$search}%");
+                                })
+                                ->orderBy('name')
+                                ->limit(30)
+                                ->get()
+                                ->mapWithKeys(fn (User $u) => [$u->id => "{$u->name} (" . ($u->nisn ?: $u->nis ?: $u->id) . ")"])
+                                ->all())
+                            ->getOptionLabelUsing(fn ($value): ?string => ($u = User::find($value)) ? "{$u->name} (" . ($u->nisn ?: $u->nis ?: $u->id) . ")" : null)
+                            ->required(),
+
+                        Select::make('role')
+                            ->label('Peran di Unit')
+                            ->options([
+                                'member' => 'Anggota / Pengelola Konten',
+                                'ketua'  => 'Ketua (Otomatis Pengelola Konten)',
+                            ])
+                            ->default('member')
+                            ->required(),
+
+                        Toggle::make('can_manage_content')
+                            ->label('Beri Akses Pengelola Konten Web DOSMAN')
+                            ->default(true),
+                    ])
+                    ->action(function (array $data): void {
+                        $extraId = $this->getOwnerRecord()->id;
+                        $studentId = (int) $data['user_id'];
+                        $role = $data['role'] === 'ketua' ? 'ketua' : 'member';
+                        $canManage = $role === 'ketua' || (bool) ($data['can_manage_content'] ?? false);
+
+                        if ($role === 'ketua') {
+                            ExtracurricularMember::where('extracurricular_id', $extraId)
+                                ->where('role', 'ketua')
+                                ->update(['role' => 'member']);
+                            \Illuminate\Support\Facades\DB::table('extracurricular_students')
+                                ->where('extracurricular_id', $extraId)
+                                ->update(['role' => 'anggota', 'updated_at' => now()]);
+                        }
+
+                        ExtracurricularMember::updateOrCreate(
+                            ['extracurricular_id' => $extraId, 'user_id' => $studentId],
+                            [
+                                'role'               => $role,
+                                'status'             => 'active',
+                                'approved_by'        => Auth::id(),
+                                'approved_at'        => now(),
+                                'can_manage_content' => $canManage,
+                                'content_managed_at' => now(),
+                                'content_managed_by' => Auth::id(),
+                            ]
+                        );
+
+                        \Illuminate\Support\Facades\DB::table('extracurricular_students')->updateOrInsert(
+                            ['extracurricular_id' => $extraId, 'student_id' => $studentId],
+                            [
+                                'role'               => $role === 'ketua' ? 'ketua' : 'anggota',
+                                'can_manage_content' => $canManage,
+                                'content_managed_at' => now(),
+                                'content_managed_by' => Auth::id(),
+                                'updated_at'         => now(),
+                                'created_at'         => now(),
+                            ]
+                        );
+
+                        Notification::make()->title('Anggota / pengurus berhasil ditambahkan.')->success()->send();
+                    }),
+            ])
             ->recordActions([
                 // Approve pending_join
                 TableAction::make('approve_join')
@@ -161,7 +243,14 @@ class MembersRelationManager extends RelationManager
                     ->color('danger')
                     ->visible(fn (ExtracurricularMember $r) => $r->status === 'active')
                     ->requiresConfirmation()
-                    ->action(fn (ExtracurricularMember $r) => $r->delete()),
+                    ->action(function (ExtracurricularMember $r) {
+                        \Illuminate\Support\Facades\DB::table('extracurricular_students')
+                            ->where('extracurricular_id', $r->extracurricular_id)
+                            ->where('student_id', $r->user_id)
+                            ->delete();
+                        $r->delete();
+                        Notification::make()->title('Anggota dikeluarkan.')->success()->send();
+                    }),
 
                 // Toggle Pengelola Konten
                 TableAction::make('toggle_content_manager')

@@ -21,10 +21,18 @@ class WebDosmanIntegrationController extends Controller
             'password' => 'required|string|max:255',
         ]);
 
-        $login = trim($validated['login']);
-        $user = str_contains($login, '@')
-            ? User::where('email', $login)->first()
-            : User::where('nisn', $login)->orWhere('nip', $login)->first();
+        $rawLogin = trim($validated['login']);
+        $normalizedCode = preg_replace('/\s+/', '', $rawLogin) ?: $rawLogin;
+
+        $user = str_contains($rawLogin, '@')
+            ? User::whereRaw('LOWER(email) = ?', [strtolower($rawLogin)])->first()
+            : User::where(function ($q) use ($normalizedCode, $rawLogin) {
+                $q->where('nisn', $normalizedCode)
+                    ->orWhere('nip', $normalizedCode);
+                if ($normalizedCode !== $rawLogin) {
+                    $q->orWhere('nisn', $rawLogin)->orWhere('nip', $rawLogin);
+                }
+            })->first();
 
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
             return response()->json([
@@ -33,7 +41,8 @@ class WebDosmanIntegrationController extends Controller
             ], 401);
         }
 
-        if (! in_array($user->role, ['siswa', 'pengelola', 'guru', 'pegawai'], true)) {
+        $allowedRoles = ['siswa', 'pengelola', 'guru', 'pegawai', 'admin_kesiswaan', 'admin_humas'];
+        if (! in_array($user->role, $allowedRoles, true)) {
             return response()->json([
                 'valid' => false,
                 'message' => 'Role akun tidak diizinkan mengelola konten Web DOSMAN.',
@@ -41,6 +50,12 @@ class WebDosmanIntegrationController extends Controller
         }
 
         $managedExtras = $this->managedExtracurriculars($user);
+        if (empty($managedExtras)) {
+            return response()->json([
+                'valid' => false,
+                'message' => 'Akun belum ditunjuk sebagai Ketua, Pengelola Konten, atau Pembina unit aktif di SIMAK.',
+            ], 403);
+        }
 
         return response()->json([
             'valid' => true,
@@ -56,45 +71,59 @@ class WebDosmanIntegrationController extends Controller
     public function extracurricularManagers(): JsonResponse
     {
         $extras = Extracurricular::query()
-            ->with(['pembina:id,name,nip,email', 'teachers:id,name,nip,email'])
+            ->with(['pembina:id,name,nip,email,role', 'teachers:id,name,nip,email,role'])
             ->orderBy('name')
             ->get();
 
-        $payload = $extras->map(function (Extracurricular $extra): array {
-            $studentManagers = collect();
+        $hasMembersTable = Schema::hasTable('extracurricular_members');
+        $hasMembersContentCol = $hasMembersTable && Schema::hasColumn('extracurricular_members', 'can_manage_content');
+        $hasStudentsTable = Schema::hasTable('extracurricular_students');
+        $hasStudentsContentCol = $hasStudentsTable && Schema::hasColumn('extracurricular_students', 'can_manage_content');
 
-            if (Schema::hasTable('extracurricular_members')) {
-                $query = ExtracurricularMember::with('user:id,name,nis,nisn,role')
+        $payload = $extras->map(function (Extracurricular $extra) use (
+            $hasMembersTable,
+            $hasMembersContentCol,
+            $hasStudentsTable,
+            $hasStudentsContentCol
+        ): array {
+            $managersByUser = [];
+            $inactiveMemberIds = [];
+
+            if ($hasMembersTable) {
+                $memberRows = ExtracurricularMember::with('user:id,name,nis,nisn,role')
                     ->where('extracurricular_id', $extra->id)
-                    ->where('status', 'active');
+                    ->get();
 
-                if (Schema::hasColumn('extracurricular_members', 'can_manage_content')) {
-                    $query->where(function ($q) {
-                        $q->where('can_manage_content', true)
-                            ->orWhere('role', 'ketua');
-                    });
-                } else {
-                    $query->where('role', 'ketua');
-                }
+                foreach ($memberRows as $member) {
+                    if ($member->status !== 'active') {
+                        $inactiveMemberIds[(int) $member->user_id] = true;
+                        continue;
+                    }
 
-                $studentManagers = $query->get()->map(function (ExtracurricularMember $member): array {
+                    $isManager = $member->role === 'ketua'
+                        || ($hasMembersContentCol && (bool) $member->can_manage_content);
+
+                    if (! $isManager || ! $member->user) {
+                        continue;
+                    }
+
                     $user = $member->user;
-                    return [
+                    $role = $member->role === 'ketua' ? 'ketua' : 'pengelola_konten';
+                    $managersByUser[(string) $user->id] = [
                         'external_id' => (string) $user->id,
                         'name' => $user->name,
                         'nisn' => $user->nisn,
                         'nis' => $user->nis,
-                        'role' => 'ketua',
+                        'role' => $role,
                         'can_manage_content' => true,
-                        'is_active' => $member->status === 'active',
+                        'is_active' => true,
                     ];
-                });
+                }
             }
 
-            if (Schema::hasTable('extracurricular_students')) {
-                $pivotColumns = ['extracurricular_id', 'student_id', 'role'];
-                $selectColumns = $pivotColumns;
-                if (Schema::hasColumn('extracurricular_students', 'can_manage_content')) {
+            if ($hasStudentsTable) {
+                $selectColumns = ['student_id', 'role'];
+                if ($hasStudentsContentCol) {
                     $selectColumns[] = 'can_manage_content';
                 }
 
@@ -102,59 +131,75 @@ class WebDosmanIntegrationController extends Controller
                     ->where('extracurricular_id', $extra->id)
                     ->get($selectColumns);
 
+                $candidateIds = [];
                 foreach ($pivotRows as $pivotRow) {
+                    $sid = (int) $pivotRow->student_id;
+                    if (isset($inactiveMemberIds[$sid])) {
+                        continue;
+                    }
                     $isManager = $pivotRow->role === 'ketua'
-                        || (Schema::hasColumn('extracurricular_students', 'can_manage_content')
-                            && (bool) ($pivotRow->can_manage_content ?? false));
+                        || ($hasStudentsContentCol && (bool) ($pivotRow->can_manage_content ?? false));
+                    if ($isManager) {
+                        $candidateIds[] = $sid;
+                    }
+                }
+
+                $usersById = empty($candidateIds)
+                    ? collect()
+                    : User::select('id', 'name', 'nis', 'nisn', 'role')
+                        ->whereIn('id', array_unique($candidateIds))
+                        ->get()
+                        ->keyBy('id');
+
+                foreach ($pivotRows as $pivotRow) {
+                    $sid = (int) $pivotRow->student_id;
+                    if (isset($inactiveMemberIds[$sid])) {
+                        continue;
+                    }
+
+                    $isManager = $pivotRow->role === 'ketua'
+                        || ($hasStudentsContentCol && (bool) ($pivotRow->can_manage_content ?? false));
 
                     if (! $isManager) {
                         continue;
                     }
 
-                    $user = User::select('id', 'name', 'nis', 'nisn', 'role')
-                        ->where('id', $pivotRow->student_id)
-                        ->first();
-
+                    $user = $usersById->get($sid);
                     if (! $user) {
                         continue;
                     }
 
-                    $existing = $studentManagers->firstWhere('external_id', (string) $user->id);
-                    if ($existing) {
+                    $extId = (string) $user->id;
+                    $pivotRole = $pivotRow->role === 'ketua' ? 'ketua' : 'pengelola_konten';
+
+                    if (isset($managersByUser[$extId])) {
+                        if ($pivotRole === 'ketua') {
+                            $managersByUser[$extId]['role'] = 'ketua';
+                        }
                         continue;
                     }
 
-                    $studentManagers->push([
-                        'external_id' => (string) $user->id,
+                    $managersByUser[$extId] = [
+                        'external_id' => $extId,
                         'name' => $user->name,
                         'nisn' => $user->nisn,
                         'nis' => $user->nis,
-                        'role' => $pivotRow->role === 'ketua' ? 'ketua' : 'pengelola_konten',
+                        'role' => $pivotRole,
                         'can_manage_content' => true,
                         'is_active' => true,
-                    ]);
+                    ];
                 }
             }
 
-            $pembinaIds = collect();
-            if ($extra->pembina_id) {
-                $pembinaIds->push((int) $extra->pembina_id);
+            $teachersById = collect();
+            if ($extra->pembina) {
+                $teachersById->put((int) $extra->pembina->id, $extra->pembina);
             }
-            $pembinaIds = $pembinaIds
-                ->merge($extra->teachers->pluck('id'))
-                ->filter()
-                ->unique()
-                ->values();
+            foreach ($extra->teachers as $teacher) {
+                $teachersById->put((int) $teacher->id, $teacher);
+            }
 
-            $pembinas = $pembinaIds->map(function (int $id): ?array {
-                $teacher = User::select('id', 'name', 'nip', 'email', 'role')
-                    ->where('id', $id)
-                    ->first();
-
-                if (! $teacher) {
-                    return null;
-                }
-
+            $pembinas = $teachersById->values()->map(function (User $teacher): array {
                 return [
                     'external_id' => (string) $teacher->id,
                     'name' => $teacher->name,
@@ -164,15 +209,16 @@ class WebDosmanIntegrationController extends Controller
                     'can_manage_content' => true,
                     'is_active' => true,
                 ];
-            })->filter()->values();
+            })->values();
 
             return [
                 'external_id' => (string) $extra->id,
                 'name' => $extra->name,
+                'unit_type' => $extra->integrationUnitType(),
                 'description' => $extra->description,
                 'is_active' => (bool) $extra->is_active,
                 'pembinas' => $pembinas,
-                'student_managers' => $studentManagers->values(),
+                'student_managers' => array_values($managersByUser),
             ];
         });
 
@@ -193,44 +239,105 @@ class WebDosmanIntegrationController extends Controller
 
     private function managedExtracurriculars(User $user): array
     {
-        $items = collect();
+        $itemsByExtraId = [];
+        $priority = ['pengelola_konten' => 1, 'ketua' => 2, 'pembina' => 3];
 
-        $teacherExtraIds = Extracurricular::query()
-            ->where('pembina_id', $user->id)
-            ->orWhereHas('teachers', fn ($q) => $q->where('users.id', $user->id))
-            ->pluck('id');
-
-        foreach ($teacherExtraIds as $id) {
-            $extra = Extracurricular::find($id);
-            if ($extra) {
-                $items->push(['external_id' => (string) $extra->id, 'name' => $extra->name, 'role' => 'pembina']);
+        $register = function (Extracurricular $extra, string $role) use (&$itemsByExtraId, $priority): void {
+            if (! $extra->is_active) {
+                return;
             }
+            $key = (string) $extra->id;
+            $existingPriority = isset($itemsByExtraId[$key]) ? ($priority[$itemsByExtraId[$key]['role']] ?? 0) : 0;
+            if (($priority[$role] ?? 0) >= $existingPriority) {
+                $itemsByExtraId[$key] = [
+                    'external_id' => $key,
+                    'name' => $extra->name,
+                    'unit_type' => $extra->integrationUnitType(),
+                    'role' => $role,
+                ];
+            }
+        };
+
+        $teacherExtras = Extracurricular::query()
+            ->where('is_active', true)
+            ->where(function ($q) use ($user) {
+                $q->where('pembina_id', $user->id)
+                    ->orWhereHas('teachers', fn ($t) => $t->where('users.id', $user->id));
+            })
+            ->get();
+
+        foreach ($teacherExtras as $extra) {
+            $register($extra, 'pembina');
         }
 
+        $inactiveExtraIds = [];
         if (Schema::hasTable('extracurricular_members')) {
-            $query = ExtracurricularMember::with('extracurricular:id,name')
+            $memberRows = ExtracurricularMember::with('extracurricular')
                 ->where('user_id', $user->id)
-                ->where('status', 'active');
+                ->get();
 
-            if (Schema::hasColumn('extracurricular_members', 'can_manage_content')) {
-                $query->where(function ($q) {
-                    $q->where('can_manage_content', true)->orWhere('role', 'ketua');
-                });
-            } else {
-                $query->where('role', 'ketua');
-            }
-
-            foreach ($query->get() as $member) {
-                if ($member->extracurricular) {
-                    $items->push([
-                        'external_id' => (string) $member->extracurricular_id,
-                        'name' => $member->extracurricular->name,
-                        'role' => $member->role === 'ketua' ? 'ketua' : 'pengelola_konten',
-                    ]);
+            $hasContentCol = Schema::hasColumn('extracurricular_members', 'can_manage_content');
+            foreach ($memberRows as $member) {
+                if ($member->status !== 'active') {
+                    $inactiveExtraIds[(int) $member->extracurricular_id] = true;
+                    continue;
+                }
+                $isManager = $member->role === 'ketua'
+                    || ($hasContentCol && (bool) $member->can_manage_content);
+                if ($isManager && $member->extracurricular) {
+                    $register($member->extracurricular, $member->role === 'ketua' ? 'ketua' : 'pengelola_konten');
                 }
             }
         }
 
-        return $items->unique('external_id')->values()->all();
+        if (Schema::hasTable('extracurricular_students')) {
+            $hasStudentContentCol = Schema::hasColumn('extracurricular_students', 'can_manage_content');
+            $cols = ['extracurricular_id', 'role'];
+            if ($hasStudentContentCol) {
+                $cols[] = 'can_manage_content';
+            }
+
+            $studentRows = DB::table('extracurricular_students')
+                ->where('student_id', $user->id)
+                ->get($cols);
+
+            $extraIds = [];
+            foreach ($studentRows as $row) {
+                $eid = (int) $row->extracurricular_id;
+                if (isset($inactiveExtraIds[$eid])) {
+                    continue;
+                }
+                $isManager = $row->role === 'ketua'
+                    || ($hasStudentContentCol && (bool) ($row->can_manage_content ?? false));
+                if ($isManager) {
+                    $extraIds[] = $eid;
+                }
+            }
+
+            if (! empty($extraIds)) {
+                $extrasById = Extracurricular::whereIn('id', array_unique($extraIds))
+                    ->where('is_active', true)
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($studentRows as $row) {
+                    $eid = (int) $row->extracurricular_id;
+                    if (isset($inactiveExtraIds[$eid])) {
+                        continue;
+                    }
+                    $isManager = $row->role === 'ketua'
+                        || ($hasStudentContentCol && (bool) ($row->can_manage_content ?? false));
+                    if (! $isManager) {
+                        continue;
+                    }
+                    $extra = $extrasById->get($eid);
+                    if ($extra) {
+                        $register($extra, $row->role === 'ketua' ? 'ketua' : 'pengelola_konten');
+                    }
+                }
+            }
+        }
+
+        return array_values($itemsByExtraId);
     }
 }

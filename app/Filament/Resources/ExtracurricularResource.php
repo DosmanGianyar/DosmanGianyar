@@ -50,10 +50,18 @@ class ExtracurricularResource extends Resource
     {
         return $schema->components([
             TextInput::make('name')
-                ->label('Nama Ekstrakurikuler')
+                ->label('Nama Ekstrakurikuler / Organisasi')
                 ->required()
-                ->maxLength(100)
-                ->columnSpanFull(),
+                ->maxLength(100),
+
+            Select::make('unit_type')
+                ->label('Jenis Unit')
+                ->options([
+                    'ekstrakurikuler' => 'Ekstrakurikuler',
+                    'organisasi'      => 'Organisasi (OSIS)',
+                ])
+                ->default('ekstrakurikuler')
+                ->required(),
 
             Textarea::make('description')
                 ->label('Deskripsi')
