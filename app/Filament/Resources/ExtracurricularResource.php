@@ -78,6 +78,106 @@ class ExtracurricularResource extends Resource
                 ->placeholder('— Pilih satu atau beberapa guru pembina —')
                 ->columnSpanFull(),
 
+            Select::make('ketua_user_id')
+                ->label('Ketua Ekstrakurikuler / Unit')
+                ->searchable()
+                ->nullable()
+                ->dehydrated(false)
+                ->placeholder('— Cari nama / NIS / NISN siswa untuk dijadikan Ketua —')
+                ->helperText('Ketua yang dipilih otomatis aktif sebagai anggota dan mendapat akses Pengelola Konten.')
+                ->options(function (?Extracurricular $record): array {
+                    if (! $record) {
+                        return [];
+                    }
+                    return $record->activeMembers()
+                        ->with('user.schoolClass')
+                        ->get()
+                        ->filter(fn ($m) => $m->user)
+                        ->mapWithKeys(fn ($m) => [
+                            $m->user->id => $m->user->name . ' (' . ($m->user->schoolClass?->name ?? $m->user->nis ?? $m->user->id) . ')',
+                        ])
+                        ->all();
+                })
+                ->getSearchResultsUsing(fn (string $search): array => User::query()
+                    ->with('schoolClass:id,name')
+                    ->whereIn('role', ['siswa', 'pengelola'])
+                    ->where(function ($q) use ($search) {
+                        $q->where('name', 'like', "%{$search}%")
+                          ->orWhere('nis', 'like', "%{$search}%")
+                          ->orWhere('nisn', 'like', "%{$search}%");
+                    })
+                    ->orderBy('name')
+                    ->limit(30)
+                    ->get()
+                    ->mapWithKeys(fn (User $u) => [
+                        $u->id => $u->name . ' (' . ($u->schoolClass?->name ?? $u->nisn ?? $u->nis ?? $u->id) . ')',
+                    ])
+                    ->all())
+                ->getOptionLabelUsing(function ($value): ?string {
+                    $u = $value ? User::with('schoolClass:id,name')->find($value) : null;
+                    return $u ? $u->name . ' (' . ($u->schoolClass?->name ?? $u->nisn ?? $u->nis ?? $u->id) . ')' : null;
+                })
+                ->afterStateHydrated(function (Select $component, ?Extracurricular $record): void {
+                    if ($record) {
+                        $component->state($record->ketua_user_id);
+                    }
+                })
+                ->columnSpanFull(),
+
+            Select::make('content_manager_ids')
+                ->label('Pengelola Konten Ekstra (Bisa lebih dari 1)')
+                ->multiple()
+                ->searchable()
+                ->dehydrated(false)
+                ->placeholder('— Cari nama / NIS / NISN siswa pengelola konten —')
+                ->helperText('Ketua otomatis termasuk pengelola konten. Anda dapat menambahkan siswa lain di sini.')
+                ->options(function (?Extracurricular $record): array {
+                    if (! $record) {
+                        return [];
+                    }
+                    return $record->activeMembers()
+                        ->with('user.schoolClass')
+                        ->get()
+                        ->filter(fn ($m) => $m->user)
+                        ->mapWithKeys(fn ($m) => [
+                            $m->user->id => $m->user->name . ' (' . ($m->user->schoolClass?->name ?? $m->user->nis ?? $m->user->id) . ')',
+                        ])
+                        ->all();
+                })
+                ->getSearchResultsUsing(fn (string $search): array => User::query()
+                    ->with('schoolClass:id,name')
+                    ->whereIn('role', ['siswa', 'pengelola'])
+                    ->where(function ($q) use ($search) {
+                        $q->where('name', 'like', "%{$search}%")
+                          ->orWhere('nis', 'like', "%{$search}%")
+                          ->orWhere('nisn', 'like', "%{$search}%");
+                    })
+                    ->orderBy('name')
+                    ->limit(30)
+                    ->get()
+                    ->mapWithKeys(fn (User $u) => [
+                        $u->id => $u->name . ' (' . ($u->schoolClass?->name ?? $u->nisn ?? $u->nis ?? $u->id) . ')',
+                    ])
+                    ->all())
+                ->getOptionLabelsUsing(function (array $values): array {
+                    if (empty($values)) {
+                        return [];
+                    }
+                    return User::with('schoolClass:id,name')
+                        ->whereIn('id', $values)
+                        ->get()
+                        ->mapWithKeys(fn (User $u) => [
+                            $u->id => $u->name . ' (' . ($u->schoolClass?->name ?? $u->nisn ?? $u->nis ?? $u->id) . ')',
+                        ])
+                        ->all();
+                })
+                ->afterStateHydrated(function (Select $component, ?Extracurricular $record): void {
+                    if ($record) {
+                        $component->state($record->content_manager_ids);
+                    }
+                })
+                ->columnSpanFull(),
+
             TextInput::make('max_members')
                 ->label('Kuota Anggota')
                 ->numeric()
@@ -131,6 +231,31 @@ class ExtracurricularResource extends Resource
                     ->searchable(query: function ($query, string $search) {
                         $query->whereHas('teachers', fn ($q) => $q->where('name', 'like', "%{$search}%"))
                               ->orWhereHas('pembina', fn ($q) => $q->where('name', 'like', "%{$search}%"));
+                    }),
+
+                TextColumn::make('ketua_name')
+                    ->label('Ketua Ekstra')
+                    ->placeholder('—')
+                    ->wrap()
+                    ->weight('semibold')
+                    ->color('warning')
+                    ->searchable(query: function ($query, string $search) {
+                        $query->whereHas('activeMembers', fn ($q) => $q
+                            ->where('role', 'ketua')
+                            ->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%"))
+                        );
+                    }),
+
+                TextColumn::make('content_manager_names')
+                    ->label('Pengelola Konten')
+                    ->placeholder('—')
+                    ->wrap()
+                    ->color('info')
+                    ->searchable(query: function ($query, string $search) {
+                        $query->whereHas('activeMembers', fn ($q) => $q
+                            ->where(fn ($mq) => $mq->where('can_manage_content', true)->orWhere('role', 'ketua'))
+                            ->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%"))
+                        );
                     }),
 
                 TextColumn::make('active_members_count')
@@ -210,7 +335,8 @@ class ExtracurricularResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        $query = parent::getEloquentQuery()
+            ->with(['pembina:id,name', 'teachers:id,name', 'activeMembers.user:id,name', 'students:id,name']);
         $user  = Auth::user();
 
         if ($user?->isGuru() && ! AdminAccess::can('Prestasi & Ekskul')) {

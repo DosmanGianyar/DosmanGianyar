@@ -3,8 +3,9 @@
 namespace App\Filament\Resources\ExtracurricularResource\Pages;
 
 use App\Filament\Resources\ExtracurricularResource;
-use App\Services\WebDosmanSyncNotifier;
 use Filament\Resources\Pages\CreateRecord;
+
+use Illuminate\Support\Facades\Auth;
 
 class CreateExtracurricular extends CreateRecord
 {
@@ -16,7 +17,12 @@ class CreateExtracurricular extends CreateRecord
         if ($firstTeacherId) {
             $this->record->update(['pembina_id' => $firstTeacherId]);
         }
-        WebDosmanSyncNotifier::trigger();
+
+        $state = $this->form->getRawState();
+        $ketuaUserId = filled($state['ketua_user_id'] ?? null) ? (int) $state['ketua_user_id'] : null;
+        $contentManagerIds = is_array($state['content_manager_ids'] ?? null) ? $state['content_manager_ids'] : [];
+
+        $this->record->syncLeadershipAndContentManagers($ketuaUserId, $contentManagerIds, Auth::id());
     }
 
     protected function getRedirectUrl(): string
