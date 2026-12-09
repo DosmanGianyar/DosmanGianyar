@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ExtracurricularMember extends Model
 {
     protected $fillable = [
-        'extracurricular_id', 'user_id', 'role', 'status', 'approved_by', 'approved_at',
+        'extracurricular_id', 'user_id', 'role', 'position', 'status', 'approved_by', 'approved_at',
         'can_manage_content', 'content_managed_at', 'content_managed_by',
     ];
 
@@ -90,6 +90,13 @@ class ExtracurricularMember extends Model
             'member' => 'Anggota',
             default  => $this->role,
         };
+    }
+
+    public function positionLabel(): string
+    {
+        return filled($this->position)
+            ? trim((string) $this->position)
+            : $this->roleLabel();
     }
 
     public function canManageContent(): bool
