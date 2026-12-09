@@ -105,7 +105,7 @@ class Extracurricular extends Model
     public function students(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'extracurricular_students', 'extracurricular_id', 'student_id')
-            ->withPivot('role')
+            ->withPivot(['role', 'can_manage_content', 'content_managed_at', 'content_managed_by'])
             ->withTimestamps();
     }
 

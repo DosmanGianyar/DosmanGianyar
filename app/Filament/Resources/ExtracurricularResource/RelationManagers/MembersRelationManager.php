@@ -58,6 +58,12 @@ class MembersRelationManager extends RelationManager
                         'pending_leave' => 'danger',
                         default         => 'gray',
                     }),
+
+                TextColumn::make('can_manage_content')
+                    ->label('Pengelola Konten')
+                    ->badge()
+                    ->formatStateUsing(fn (ExtracurricularMember $r) => $r->canManageContent() ? 'Aktif' : '—')
+                    ->color(fn (ExtracurricularMember $r) => $r->canManageContent() ? 'success' : 'gray'),
             ])
             ->filters([
                 SelectFilter::make('status')
@@ -125,15 +131,26 @@ class MembersRelationManager extends RelationManager
                     ->visible(fn (ExtracurricularMember $r) => $r->status === 'active')
                     ->action(function (ExtracurricularMember $r) {
                         if ($r->role === 'ketua') {
-                            $r->update(['role' => 'member']);
-                            Notification::make()->title('Jabatan ketua dicabut.')->success()->send();
+                            $r->update(['role' => 'member', 'can_manage_content' => false, 'content_managed_at' => now(), 'content_managed_by' => Auth::id()]);
+                            \Illuminate\Support\Facades\DB::table('extracurricular_students')
+                                ->where('extracurricular_id', $r->extracurricular_id)
+                                ->where('student_id', $r->user_id)
+                                ->update(['role' => 'anggota', 'can_manage_content' => false, 'content_managed_at' => now(), 'content_managed_by' => Auth::id(), 'updated_at' => now()]);
+                            Notification::make()->title('Jabatan ketua dan hak pengelola konten dicabut.')->success()->send();
                         } else {
-                            // Pastikan hanya 1 ketua per ekstra
                             ExtracurricularMember::where('extracurricular_id', $r->extracurricular_id)
                                 ->where('role', 'ketua')
                                 ->update(['role' => 'member']);
-                            $r->update(['role' => 'ketua']);
-                            Notification::make()->title("{$r->user->name} ditunjuk sebagai Ketua.")->success()->send();
+                            \Illuminate\Support\Facades\DB::table('extracurricular_students')
+                                ->where('extracurricular_id', $r->extracurricular_id)
+                                ->update(['role' => 'anggota', 'updated_at' => now()]);
+
+                            $r->update(['role' => 'ketua', 'can_manage_content' => true, 'content_managed_at' => now(), 'content_managed_by' => Auth::id()]);
+                            \Illuminate\Support\Facades\DB::table('extracurricular_students')->updateOrInsert(
+                                ['extracurricular_id' => $r->extracurricular_id, 'student_id' => $r->user_id],
+                                ['role' => 'ketua', 'can_manage_content' => true, 'content_managed_at' => now(), 'content_managed_by' => Auth::id(), 'updated_at' => now(), 'created_at' => now()]
+                            );
+                            Notification::make()->title("{$r->user->name} ditunjuk sebagai Ketua sekaligus Pengelola Konten.")->success()->send();
                         }
                     }),
 
@@ -145,6 +162,42 @@ class MembersRelationManager extends RelationManager
                     ->visible(fn (ExtracurricularMember $r) => $r->status === 'active')
                     ->requiresConfirmation()
                     ->action(fn (ExtracurricularMember $r) => $r->delete()),
+
+                // Toggle Pengelola Konten
+                TableAction::make('toggle_content_manager')
+                    ->label(fn (ExtracurricularMember $r) => $r->canManageContent() ? 'Cabut Pengelola Konten' : 'Jadikan Pengelola Konten')
+                    ->icon('heroicon-o-pencil-square')
+                    ->color(fn (ExtracurricularMember $r) => $r->canManageContent() ? 'gray' : 'primary')
+                    ->visible(fn (ExtracurricularMember $r) => $r->status === 'active')
+                    ->requiresConfirmation()
+                    ->action(function (ExtracurricularMember $r) {
+                        $newStatus = ! $r->canManageContent();
+                        $r->update([
+                            'can_manage_content' => $newStatus,
+                            'content_managed_at' => now(),
+                            'content_managed_by' => Auth::id(),
+                        ]);
+
+                        \Illuminate\Support\Facades\DB::table('extracurricular_students')->updateOrInsert(
+                            [
+                                'extracurricular_id' => $r->extracurricular_id,
+                                'student_id' => $r->user_id,
+                            ],
+                            [
+                                'role' => $r->role === 'ketua' ? 'ketua' : 'anggota',
+                                'can_manage_content' => $newStatus,
+                                'content_managed_at' => now(),
+                                'content_managed_by' => Auth::id(),
+                                'updated_at' => now(),
+                                'created_at' => now(),
+                            ]
+                        );
+
+                        Notification::make()
+                            ->title($newStatus ? 'Pengelola konten ditetapkan.' : 'Hak pengelola konten dicabut.')
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
@@ -180,7 +233,7 @@ class MembersRelationManager extends RelationManager
                                     $count++;
                                 }
                             }
-                            Notification::make()->title("{$count} pengajuan berhasil disetujui.").success()->send();
+                            Notification::make()->title("{$count} pengajuan berhasil disetujui.")->success()->send();
                         }),
 
                     BulkAction::make('bulk_reject')
@@ -203,7 +256,7 @@ class MembersRelationManager extends RelationManager
                                     $count++;
                                 }
                             }
-                            Notification::make()->title("{$count} pengajuan berhasil ditolak.").warning()->send();
+                            Notification::make()->title("{$count} pengajuan berhasil ditolak.")->warning()->send();
                         }),
                 ]),
             ])

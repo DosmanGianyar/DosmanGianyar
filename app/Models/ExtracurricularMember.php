@@ -10,12 +10,15 @@ class ExtracurricularMember extends Model
 {
     protected $fillable = [
         'extracurricular_id', 'user_id', 'role', 'status', 'approved_by', 'approved_at',
+        'can_manage_content', 'content_managed_at', 'content_managed_by',
     ];
 
     protected function casts(): array
     {
         return [
-            'approved_at' => 'datetime',
+            'approved_at'          => 'datetime',
+            'can_manage_content'   => 'boolean',
+            'content_managed_at'   => 'datetime',
         ];
     }
 
@@ -41,6 +44,11 @@ class ExtracurricularMember extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
+    public function contentManagedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'content_managed_by');
+    }
+
     // ─── Scopes ───────────────────────────────────────────────────────────────
 
     public function scopeActive(Builder $query): Builder
@@ -56,6 +64,11 @@ class ExtracurricularMember extends Model
     public function scopeKetua(Builder $query): Builder
     {
         return $query->where('role', 'ketua')->where('status', 'active');
+    }
+
+    public function scopeContentManagers(Builder $query): Builder
+    {
+        return $query->where('can_manage_content', true)->where('status', 'active');
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -77,5 +90,10 @@ class ExtracurricularMember extends Model
             'member' => 'Anggota',
             default  => $this->role,
         };
+    }
+
+    public function canManageContent(): bool
+    {
+        return $this->status === 'active' && $this->can_manage_content === true;
     }
 }

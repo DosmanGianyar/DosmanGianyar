@@ -508,7 +508,7 @@ class User extends Authenticatable implements FilamentUser
     public function extracurricularsAsStudent(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
         return $this->belongsToMany(Extracurricular::class, 'extracurricular_students', 'student_id', 'extracurricular_id')
-            ->withPivot('role')
+            ->withPivot(['role', 'can_manage_content', 'content_managed_at', 'content_managed_by'])
             ->withTimestamps();
     }
 
