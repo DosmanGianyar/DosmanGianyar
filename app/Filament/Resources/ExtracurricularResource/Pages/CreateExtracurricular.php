@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ExtracurricularResource\Pages;
 
 use App\Filament\Resources\ExtracurricularResource;
+use App\Services\WebDosmanSyncNotifier;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateExtracurricular extends CreateRecord
@@ -15,6 +16,7 @@ class CreateExtracurricular extends CreateRecord
         if ($firstTeacherId) {
             $this->record->update(['pembina_id' => $firstTeacherId]);
         }
+        WebDosmanSyncNotifier::trigger();
     }
 
     protected function getRedirectUrl(): string

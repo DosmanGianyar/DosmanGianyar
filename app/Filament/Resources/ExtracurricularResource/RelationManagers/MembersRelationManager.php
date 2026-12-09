@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ExtracurricularResource\RelationManagers;
 
 use App\Models\ExtracurricularMember;
 use App\Models\User;
+use App\Services\WebDosmanSyncNotifier;
 use Filament\Actions\Action as TableAction;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -154,6 +155,7 @@ class MembersRelationManager extends RelationManager
                             ]
                         );
 
+                        WebDosmanSyncNotifier::trigger();
                         Notification::make()->title('Anggota / pengurus berhasil ditambahkan.')->success()->send();
                     }),
             ])
@@ -191,6 +193,7 @@ class MembersRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->action(function (ExtracurricularMember $r) {
                         $r->delete();
+                        WebDosmanSyncNotifier::trigger();
                         Notification::make()->title('Anggota dikeluarkan.')->success()->send();
                     }),
 
@@ -234,6 +237,7 @@ class MembersRelationManager extends RelationManager
                             );
                             Notification::make()->title("{$r->user->name} ditunjuk sebagai Ketua sekaligus Pengelola Konten.")->success()->send();
                         }
+                        WebDosmanSyncNotifier::trigger();
                     }),
 
                 // Keluarkan langsung (aktif)
@@ -249,6 +253,7 @@ class MembersRelationManager extends RelationManager
                             ->where('student_id', $r->user_id)
                             ->delete();
                         $r->delete();
+                        WebDosmanSyncNotifier::trigger();
                         Notification::make()->title('Anggota dikeluarkan.')->success()->send();
                     }),
 
@@ -282,6 +287,7 @@ class MembersRelationManager extends RelationManager
                             ]
                         );
 
+                        WebDosmanSyncNotifier::trigger();
                         Notification::make()
                             ->title($newStatus ? 'Pengelola konten ditetapkan.' : 'Hak pengelola konten dicabut.')
                             ->success()
@@ -321,6 +327,9 @@ class MembersRelationManager extends RelationManager
                                         ->delete();
                                     $count++;
                                 }
+                            }
+                            if ($count > 0) {
+                                WebDosmanSyncNotifier::trigger();
                             }
                             Notification::make()->title("{$count} pengajuan berhasil disetujui.")->success()->send();
                         }),

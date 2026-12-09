@@ -7,10 +7,12 @@ use App\Http\Middleware\ForcePasswordChange;
 use App\Models\Extracurricular;
 use App\Models\ExtracurricularMember;
 use App\Models\User;
+use App\Services\WebDosmanSyncNotifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class WebDosmanIntegrationSecurityTest extends TestCase
@@ -179,5 +181,27 @@ class WebDosmanIntegrationSecurityTest extends TestCase
             'password' => 'secret123',
         ], ['X-Integration-Key' => 'test-integration-key'])
             ->assertForbidden();
+    }
+
+    public function test_realtime_sync_webhook_notifier_sends_secret_and_handles_failures_safely(): void
+    {
+        config([
+            'integrations.web_dosman.sync_webhook_url' => 'http://192.168.50.249/api/sync/simak',
+            'integrations.web_dosman.sync_webhook_secret' => 'webhook-secret-123',
+        ]);
+
+        Http::fake([
+            '192.168.50.249/*' => Http::sequence()
+                ->push(['created' => 1], 200)
+                ->push(['error' => 'down'], 503),
+        ]);
+
+        $this->assertTrue(WebDosmanSyncNotifier::trigger());
+        Http::assertSent(fn ($request) =>
+            $request->url() === 'http://192.168.50.249/api/sync/simak'
+            && $request->hasHeader('X-Sync-Secret', 'webhook-secret-123')
+        );
+
+        $this->assertFalse(WebDosmanSyncNotifier::trigger());
     }
 }
