@@ -228,6 +228,57 @@ class WebDosmanIntegrationController extends Controller
         ]);
     }
 
+    public function extracurriculars(): JsonResponse
+    {
+        $extras = Extracurricular::query()
+            ->where('is_active', true)
+            ->with([
+                'pembina:id,name',
+                'teachers:id,name',
+                'activeMembers.user:id,name',
+                'students:id,name',
+            ])
+            ->orderBy('name')
+            ->get()
+            ->filter(function (Extracurricular $extra): bool {
+                if ($extra->integrationUnitType() !== 'ekstrakurikuler') {
+                    return false;
+                }
+                $upper = strtoupper(trim((string) $extra->name));
+                return ! in_array($upper, ['OSIS', 'MPK'], true);
+            })
+            ->values();
+
+        $payload = $extras->map(function (Extracurricular $extra): array {
+            $logoPath = trim((string) ($extra->logo ?? ''));
+            $logoUrl = null;
+            if ($logoPath !== '') {
+                $logoUrl = (str_starts_with($logoPath, 'http://') || str_starts_with($logoPath, 'https://'))
+                    ? $logoPath
+                    : asset('storage/' . ltrim($logoPath, '/'));
+            }
+
+            $ketuaRaw = trim((string) $extra->ketua_name);
+            $ketuaName = ($ketuaRaw === '' || $ketuaRaw === '—' || $ketuaRaw === '-') ? '' : $ketuaRaw;
+
+            return [
+                'external_id' => (string) $extra->id,
+                'name' => trim((string) $extra->name),
+                'description' => trim((string) ($extra->description ?? '')),
+                'pembina_names' => implode(', ', $extra->pembina_list),
+                'ketua_name' => $ketuaName,
+                'logo_key' => $logoPath !== '' ? $logoPath : null,
+                'logo_url' => $logoUrl,
+                'is_active' => (bool) $extra->is_active,
+            ];
+        })->values();
+
+        return response()->json([
+            'synced_at' => now()->toIso8601String(),
+            'extracurriculars' => $payload,
+        ]);
+    }
+
     public function staffDirectory(): JsonResponse
     {
         $query = User::query()
