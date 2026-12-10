@@ -232,7 +232,7 @@ class WebDosmanIntegrationController extends Controller
     {
         $query = User::query()
             ->whereIn('role', ['guru', 'pegawai'])
-            ->select(['id', 'name', 'role', 'photo', 'subject', 'position', 'work_unit'])
+            ->select(['id', 'name', 'role', 'nip', 'photo', 'subject', 'position', 'work_unit'])
             ->orderBy('name');
 
         $hasSubjectsRelation = Schema::hasTable('teacher_subjects') && Schema::hasTable('subjects');
@@ -275,6 +275,11 @@ class WebDosmanIntegrationController extends Controller
             }
 
             $photoKey = trim((string) ($user->photo ?? ''));
+            $nipDigits = preg_replace('/\D+/', '', (string) ($user->nip ?? '')) ?: '';
+            $nipBirthYear = null;
+            if (preg_match('/^(19[4-9]\d|20[0-2]\d)/', $nipDigits, $matches)) {
+                $nipBirthYear = (int) $matches[1];
+            }
 
             return [
                 'external_id' => (string) $user->id,
@@ -282,6 +287,7 @@ class WebDosmanIntegrationController extends Controller
                 'category' => $category,
                 'subject' => $subjectText,
                 'position' => trim((string) ($user->position ?? '')),
+                'nip_birth_year' => $nipBirthYear,
                 'photo_key' => $photoKey !== '' ? $photoKey : null,
                 'photo_url' => $photoKey !== '' ? $user->photo_url : null,
             ];
