@@ -53,11 +53,22 @@
             opacity: 0.08;
             z-index: 2;
         }
-        .piagam-content {
+        table.piagam-center-table {
             position: relative;
             z-index: 5;
+            width: 100%;
+            height: 748px;
+            margin-top: 22px;
+            border-collapse: collapse;
+            border: none;
+        }
+        table.piagam-center-table > tbody > tr > td.piagam-content,
+        td.piagam-content {
+            vertical-align: middle;
             text-align: center;
-            padding: 22px 60px 0 60px;
+            padding: 0 60px;
+            border: none;
+            background: transparent;
         }
         .piagam-kop-wrap {
             width: 780px;
@@ -222,8 +233,8 @@
         }
         .piagam-ttd-overlay {
             position: absolute;
-            top: 4px;
-            left: 34px;
+            top: 10px;
+            left: 40px;
             width: 260px;
             height: auto;
             z-index: 20;

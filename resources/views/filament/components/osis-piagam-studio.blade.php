@@ -174,8 +174,11 @@
         .piagam-preview-stage .piagam-watermark {
             position: absolute; top: 255px; left: 406px; width: 310px; height: auto; opacity: 0.08; z-index: 2; pointer-events: none;
         }
-        .piagam-preview-stage .piagam-content {
-            position: relative; z-index: 5; text-align: center; padding: 22px 60px 0 60px;
+        .piagam-preview-stage table.piagam-center-table {
+            position: relative; z-index: 5; width: 100%; height: 748px; margin-top: 22px; border-collapse: collapse; border: none;
+        }
+        .piagam-preview-stage td.piagam-content {
+            vertical-align: middle; text-align: center; padding: 0 60px; border: none; background: transparent;
         }
         .piagam-preview-stage .piagam-kop-wrap { width: 780px; margin: 0 auto; text-align: center; }
         .piagam-preview-stage table.piagam-kop-table { width: 100%; border-collapse: collapse; margin: 0 auto; border: none; }
@@ -234,7 +237,7 @@
         }
         .piagam-preview-stage .piagam-ttd-spacer { height: 48px; }
         .piagam-preview-stage .piagam-ttd-overlay {
-            position: absolute; top: 4px; left: 34px; width: 260px; height: auto; z-index: 20; pointer-events: none;
+            position: absolute; top: 10px; left: 40px; width: 260px; height: auto; z-index: 20; pointer-events: none;
         }
         .piagam-preview-stage .piagam-kepsek-name { font-weight: bold; color: #111827; text-align: center; }
         .piagam-preview-stage .piagam-kepsek-nip { font-weight: bold; color: #111827; text-align: center; }

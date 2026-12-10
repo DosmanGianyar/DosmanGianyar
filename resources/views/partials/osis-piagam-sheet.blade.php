@@ -16,8 +16,10 @@
         <img src="{{ $assets['watermarkImage'] }}" class="piagam-watermark" alt="">
     @endif
 
-    {{-- Konten Utama Piagam (Full Align Center) --}}
-    <div class="piagam-content" style="text-align: center;">
+    {{-- Konten Utama Piagam (Rata Tengah Horizontal & Vertikal Atas-Bawah) --}}
+    <table class="piagam-center-table">
+        <tr>
+            <td class="piagam-content" style="text-align: center; vertical-align: middle;">
         {{-- KOP Surat Resmi Terbaru (Tajam & Proporsional) --}}
         <div class="piagam-kop-wrap">
             <table class="piagam-kop-table">
@@ -87,5 +89,7 @@
                 </div>
             </div>
         </div>
-    </div>
+            </td>
+        </tr>
+    </table>
 </div>
