@@ -8,6 +8,8 @@ use App\Models\Extracurricular;
 use App\Models\ExtracurricularMember;
 use App\Models\User;
 use App\Services\WebDosmanSyncNotifier;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -351,6 +353,16 @@ class OsisMpkResource extends Resource
                     ]),
             ])
             ->actions([
+                Action::make('cetak_piagam_osis')
+                    ->label('Cetak Piagam')
+                    ->tooltip('Cetak Piagam OSIS (PDF)')
+                    ->icon('heroicon-o-printer')
+                    ->color('danger')
+                    ->iconButton()
+                    ->visible(fn (ExtracurricularMember $record): bool => strtoupper(trim((string) $record->extracurricular?->name)) === 'OSIS' && $record->status === 'active')
+                    ->url(fn (ExtracurricularMember $record): string => route('admin.osis-mpk.piagam-osis.single-pdf', $record))
+                    ->openUrlInNewTab(),
+
                 EditAction::make()
                     ->label('Edit')
                     ->tooltip('Edit Data Pengurus')
@@ -367,6 +379,28 @@ class OsisMpkResource extends Resource
             ])
             ->bulkActions([
                 BulkActionGroup::make([
+                    BulkAction::make('cetak_piagam_terpilih')
+                        ->label('Cetak Piagam OSIS Terpilih (PDF)')
+                        ->icon('heroicon-o-printer')
+                        ->color('danger')
+                        ->action(function (Collection $records) {
+                            $osisIds = $records
+                                ->filter(fn (ExtracurricularMember $r) => strtoupper(trim((string) $r->extracurricular?->name)) === 'OSIS' && $r->status === 'active')
+                                ->pluck('id')
+                                ->values()
+                                ->all();
+
+                            if (empty($osisIds)) {
+                                \Filament\Notifications\Notification::make()
+                                    ->title('Pilih minimal satu pengurus OSIS aktif.')
+                                    ->warning()
+                                    ->send();
+                                return null;
+                            }
+
+                            return redirect()->away(route('admin.osis-mpk.piagam-osis.all-pdf', ['ids' => implode(',', $osisIds)]));
+                        }),
+
                     DeleteBulkAction::make()
                         ->after(function (Collection $records): void {
                             foreach ($records as $record) {

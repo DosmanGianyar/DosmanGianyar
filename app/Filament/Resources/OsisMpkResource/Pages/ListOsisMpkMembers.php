@@ -3,12 +3,20 @@
 namespace App\Filament\Resources\OsisMpkResource\Pages;
 
 use App\Filament\Resources\OsisMpkResource;
-use App\Models\Extracurricular;
+use App\Http\Controllers\Admin\OsisCertificateController;
+use App\Models\AppSetting;
+use App\Models\ExtracurricularMember;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -16,9 +24,115 @@ class ListOsisMpkMembers extends ListRecords
 {
     protected static string $resource = OsisMpkResource::class;
 
+    public string $certNumber = OsisCertificateController::DEFAULTS['number'];
+    public string $certPeriod = OsisCertificateController::DEFAULTS['period'];
+    public string $certCity = OsisCertificateController::DEFAULTS['city'];
+    public string $certDate = OsisCertificateController::DEFAULTS['date'];
+    public string $headmasterName = OsisCertificateController::DEFAULTS['headmaster_name'];
+    public string $headmasterNip = OsisCertificateController::DEFAULTS['headmaster_nip'];
+    public bool $certShowTtd = false;
+    public ?int $previewMemberId = null;
+
+    public function mount(): void
+    {
+        parent::mount();
+
+        $saved = OsisCertificateController::getSettings();
+        $this->certNumber     = $saved['number'];
+        $this->certPeriod     = $saved['period'];
+        $this->certCity       = $saved['city'];
+        $this->certDate       = $saved['date'];
+        $this->headmasterName = $saved['headmaster_name'];
+        $this->headmasterNip  = $saved['headmaster_nip'];
+        $this->certShowTtd    = $saved['show_ttd'];
+
+        if (! $this->previewMemberId) {
+            $this->previewMemberId = ExtracurricularMember::query()
+                ->where('status', 'active')
+                ->whereHas('extracurricular', fn (Builder $q) => $q->whereRaw("LOWER(TRIM(name)) = 'osis'"))
+                ->orderByRaw("CASE WHEN role = 'ketua' THEN 0 ELSE 1 END")
+                ->orderBy('id')
+                ->value('id');
+        }
+    }
+
     public function getMaxContentWidth(): Width|string|null
     {
         return Width::Full;
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                $this->getTabsContentComponent(),
+                View::make('filament.components.osis-piagam-studio')
+                    ->visible(fn (): bool => $this->activeTab === 'piagam_osis'),
+                RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
+                EmbeddedTable::make(),
+                RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
+            ]);
+    }
+
+    public function saveCertificateSettings(): void
+    {
+        AppSetting::set('osis_cert_number', trim($this->certNumber) ?: OsisCertificateController::DEFAULTS['number']);
+        AppSetting::set('osis_cert_period', trim($this->certPeriod) ?: OsisCertificateController::DEFAULTS['period']);
+        AppSetting::set('osis_cert_city', trim($this->certCity) ?: OsisCertificateController::DEFAULTS['city']);
+        AppSetting::set('osis_cert_date', trim($this->certDate) ?: OsisCertificateController::DEFAULTS['date']);
+        AppSetting::set('osis_cert_headmaster_name', trim($this->headmasterName) ?: OsisCertificateController::DEFAULTS['headmaster_name']);
+        AppSetting::set('osis_cert_headmaster_nip', trim($this->headmasterNip) ?: OsisCertificateController::DEFAULTS['headmaster_nip']);
+        AppSetting::set('osis_cert_show_ttd', $this->certShowTtd ? '1' : '0');
+
+        Notification::make()
+            ->title('Pengaturan Piagam OSIS berhasil disimpan.')
+            ->success()
+            ->send();
+    }
+
+    public function getOsisPreviewData(): array
+    {
+        $osisMembers = ExtracurricularMember::query()
+            ->where('status', 'active')
+            ->whereHas('extracurricular', fn (Builder $q) => $q->whereRaw("LOWER(TRIM(name)) = 'osis'"))
+            ->with(['user:id,name,nis,class_id', 'user.schoolClass:id,name', 'extracurricular:id,name'])
+            ->orderByRaw("CASE WHEN role = 'ketua' THEN 0 ELSE 1 END")
+            ->orderBy('id')
+            ->get();
+
+        $previewMember = $osisMembers->firstWhere('id', (int) $this->previewMemberId)
+            ?? $osisMembers->first();
+
+        $settings = [
+            'number'          => trim($this->certNumber) ?: OsisCertificateController::DEFAULTS['number'],
+            'period'          => trim($this->certPeriod) ?: OsisCertificateController::DEFAULTS['period'],
+            'city'            => trim($this->certCity) ?: OsisCertificateController::DEFAULTS['city'],
+            'date'            => trim($this->certDate) ?: OsisCertificateController::DEFAULTS['date'],
+            'headmaster_name' => trim($this->headmasterName) ?: OsisCertificateController::DEFAULTS['headmaster_name'],
+            'headmaster_nip'  => trim($this->headmasterNip) ?: OsisCertificateController::DEFAULTS['headmaster_nip'],
+            'show_ttd'        => $this->certShowTtd,
+        ];
+
+        $query = http_build_query([
+            'number'          => $settings['number'],
+            'period'          => $settings['period'],
+            'city'            => $settings['city'],
+            'date'            => $settings['date'],
+            'headmaster_name' => $settings['headmaster_name'],
+            'headmaster_nip'  => $settings['headmaster_nip'],
+            'show_ttd'        => $settings['show_ttd'] ? '1' : '0',
+        ]);
+
+        return [
+            'osisMembers'   => $osisMembers,
+            'previewMember' => $previewMember,
+            'settings'      => $settings,
+            'assets'        => OsisCertificateController::getStaticAssets(),
+            'singlePdfUrl'  => $previewMember
+                ? route('admin.osis-mpk.piagam-osis.single-pdf', $previewMember) . '?' . $query
+                : '#',
+            'batchPdfUrl'   => route('admin.osis-mpk.piagam-osis.all-pdf') . '?' . $query,
+        ];
     }
 
     protected function getHeaderActions(): array
@@ -104,6 +218,17 @@ class ListOsisMpkMembers extends ListRecords
                     'extracurricular',
                     fn (Builder $q) => $q->whereRaw("LOWER(TRIM(name)) = 'mpk'")
                 )),
+
+            'piagam_osis' => Tab::make('Piagam OSIS')
+                ->icon('heroicon-o-document-check')
+                ->badge($osisCount > 0 ? (string) $osisCount : null)
+                ->badgeColor('danger')
+                ->modifyQueryUsing(fn (Builder $query) => $query
+                    ->where('status', 'active')
+                    ->whereHas(
+                        'extracurricular',
+                        fn (Builder $q) => $q->whereRaw("LOWER(TRIM(name)) = 'osis'")
+                    )),
         ];
     }
 }

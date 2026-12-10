@@ -121,6 +121,14 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         ->name('extracurricular.no-ekstra.pdf');
 });
 
+// Piagam / Sertifikat OSIS & MPK (admin, admin_kesiswaan, admin_prestasi, pembina — cek izin di controller)
+Route::middleware(['auth'])->prefix('admin/osis-mpk')->name('admin.osis-mpk.')->group(function () {
+    Route::get('/piagam-osis/pdf', [\App\Http\Controllers\Admin\OsisCertificateController::class, 'batchPdf'])
+        ->name('piagam-osis.all-pdf');
+    Route::get('/piagam-osis/{member}/pdf', [\App\Http\Controllers\Admin\OsisCertificateController::class, 'singlePdf'])
+        ->name('piagam-osis.single-pdf');
+});
+
 // Penugasan Guru Wali (admin + admin_kurikulum)
 Route::middleware(['auth', 'role:admin,admin_kurikulum'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/guru-wali',                                   [AdminGuruWali::class, 'index'])->name('guru-wali.index');
