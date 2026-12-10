@@ -175,7 +175,7 @@
             position: absolute; top: 255px; left: 406px; width: 310px; height: auto; opacity: 0.08; z-index: 2; pointer-events: none;
         }
         .piagam-preview-stage .piagam-content {
-            position: relative; z-index: 5; text-align: center; padding: 26px 70px 0 70px;
+            position: relative; z-index: 5; text-align: center; padding: 22px 60px 0 60px;
         }
         .piagam-preview-stage .piagam-kop-wrap { width: 780px; margin: 0 auto; text-align: center; }
         .piagam-preview-stage table.piagam-kop-table { width: 100%; border-collapse: collapse; margin: 0 auto; border: none; }
@@ -212,19 +212,19 @@
             width: 300px; height: auto; display: block; margin: 0 auto;
         }
         .piagam-preview-stage .piagam-label-italic {
-            font-size: 18.5px; font-style: italic; color: #1F2937; text-align: center;
+            font-size: 18px; font-style: italic; color: #1F2937; text-align: center;
         }
         .piagam-preview-stage .piagam-recipient {
-            margin-top: 6px; font-size: 34px; font-weight: bold; color: #781828; line-height: 1.18; text-align: center;
+            margin-top: 5px; font-size: 33.5px; font-weight: bold; color: #781828; line-height: 1.15; text-align: center;
         }
         .piagam-preview-stage .piagam-role {
-            margin: 6px auto 0 auto; max-width: 840px; font-size: 20.5px; font-weight: bold; color: #781828; line-height: 1.28; text-align: center;
+            margin: 5px auto 0 auto; max-width: 920px; font-size: 19.5px; font-weight: bold; color: #781828; line-height: 1.25; text-align: center;
         }
         .piagam-preview-stage .piagam-desc {
-            margin: 12px auto 0 auto; max-width: 820px; font-size: 15.5px; font-style: italic; color: #374151; line-height: 1.48; text-align: center;
+            margin: 10px auto 0 auto; max-width: 880px; font-size: 15px; font-style: italic; color: #374151; line-height: 1.44; text-align: center;
         }
         .piagam-preview-stage .piagam-sign {
-            margin-top: 18px; font-size: 15px; color: #1F2937; line-height: 1.38; text-align: center;
+            margin-top: 14px; font-size: 14.5px; color: #1F2937; line-height: 1.35; text-align: center;
         }
         .piagam-preview-stage .piagam-sign-inner {
             position: relative; display: block; width: 380px; margin: 0 auto; text-align: center;
@@ -232,9 +232,9 @@
         .piagam-preview-stage .piagam-sign-text {
             position: relative; z-index: 6;
         }
-        .piagam-preview-stage .piagam-ttd-spacer { height: 54px; }
+        .piagam-preview-stage .piagam-ttd-spacer { height: 48px; }
         .piagam-preview-stage .piagam-ttd-overlay {
-            position: absolute; top: 8px; left: 34px; width: 260px; height: auto; z-index: 20; pointer-events: none;
+            position: absolute; top: 4px; left: 34px; width: 260px; height: auto; z-index: 20; pointer-events: none;
         }
         .piagam-preview-stage .piagam-kepsek-name { font-weight: bold; color: #111827; text-align: center; }
         .piagam-preview-stage .piagam-kepsek-nip { font-weight: bold; color: #111827; text-align: center; }
