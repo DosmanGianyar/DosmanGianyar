@@ -31,117 +31,84 @@
             position: relative;
             width: 1122px;
             height: 793px;
-            background-color: #FFFDFB;
+            background-color: #FFFFFF;
             overflow: hidden;
             font-family: 'DejaVu Serif', Georgia, 'Times New Roman', serif;
         }
-        .piagam-edge-left {
+        .piagam-frame-bg {
             position: absolute;
             top: 0;
-            bottom: 0;
             left: 0;
-            width: 16px;
-            background-color: #EBDACA;
+            width: 1122px;
+            height: 793px;
             z-index: 1;
-        }
-        .piagam-edge-right {
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            right: 0;
-            width: 16px;
-            background-color: #EBDACA;
-            z-index: 1;
-        }
-        .piagam-wave-tr {
-            position: absolute;
-            top: 0;
-            right: 0;
-            width: 470px;
-            height: 244px;
-            z-index: 2;
-        }
-        .piagam-wave-bl {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 470px;
-            height: 244px;
-            z-index: 2;
-        }
-        .piagam-corner-tl {
-            position: absolute;
-            top: 14px;
-            left: 22px;
-            width: 215px;
-            height: 180px;
-            z-index: 3;
-        }
-        .piagam-corner-br {
-            position: absolute;
-            bottom: 14px;
-            right: 22px;
-            width: 215px;
-            height: 180px;
-            z-index: 3;
         }
         .piagam-watermark {
             position: absolute;
-            top: 280px;
-            left: 416px;
-            width: 290px;
+            top: 255px;
+            left: 406px;
+            width: 310px;
             height: auto;
             opacity: 0.08;
-            z-index: 1;
+            z-index: 2;
         }
         .piagam-content {
             position: relative;
             z-index: 5;
             text-align: center;
-            padding: 24px 96px 0 96px;
+            padding: 36px 96px 0 96px;
         }
         .piagam-kop-wrap {
             text-align: center;
             margin: 0 auto;
         }
         .piagam-kop-img {
-            width: 650px;
+            width: 635px;
             height: auto;
             display: inline-block;
         }
         .piagam-title {
-            margin-top: 10px;
-            font-size: 29px;
+            margin-top: 12px;
+            font-size: 30px;
             font-weight: bold;
-            letter-spacing: 0.8px;
+            letter-spacing: 1px;
             color: #111827;
             line-height: 1.15;
         }
         .piagam-number {
-            margin-top: 4px;
+            margin-top: 5px;
             font-size: 13.5px;
             font-weight: bold;
             color: #111827;
             letter-spacing: 0.3px;
         }
+        .piagam-divider-wrap {
+            margin-top: 8px;
+            text-align: center;
+        }
+        .piagam-divider-img {
+            width: 280px;
+            height: auto;
+            display: inline-block;
+        }
         .piagam-label-italic {
-            font-size: 16px;
+            font-size: 16.5px;
             font-style: italic;
             color: #1F2937;
         }
         .piagam-recipient {
-            margin-top: 6px;
-            font-size: 30px;
+            margin-top: 8px;
+            font-size: 31px;
             font-weight: bold;
-            color: #781928;
+            color: #781828;
             line-height: 1.2;
         }
         .piagam-role {
             margin: 6px auto 0 auto;
             max-width: 780px;
-            font-size: 18px;
+            font-size: 18.5px;
             font-weight: bold;
-            color: #781928;
+            color: #781828;
             line-height: 1.3;
         }
         .piagam-desc {
@@ -150,10 +117,10 @@
             font-size: 13.5px;
             font-style: italic;
             color: #374151;
-            line-height: 1.5;
+            line-height: 1.55;
         }
         .piagam-sign {
-            margin-top: 22px;
+            margin-top: 24px;
             font-size: 13.5px;
             color: #1F2937;
             line-height: 1.4;

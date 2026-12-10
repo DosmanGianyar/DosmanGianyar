@@ -121,55 +121,83 @@ class OsisCertificateController extends Controller
 
         $ttdImage = $toBase64Png('img/ttd_kepsek.png');
 
-        // SVG Wave Kanan Atas
-        $topRightWaveSvg = base64_encode(<<<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 290" width="560" height="290">
-  <path d="M 110 0 C 210 55, 390 12, 560 225 L 560 0 Z" fill="#EFE2D3"/>
-  <path d="M 155 0 C 245 45, 420 5, 560 155 L 560 0 Z" fill="#C95866"/>
-  <path d="M 205 0 C 295 45, 445 0, 560 112 L 560 0 Z" fill="#781928"/>
-  <path d="M 544 105 C 552 155, 550 220, 560 290 L 560 95 Z" fill="#EBDACA"/>
-</svg>
-SVG);
+        // Full-canvas 1122x793 SVG border & wave frame (mengelilingi seluruh piagam + gelombang besar kanan atas & kiri bawah)
+        $fullFrameSvg = base64_encode(<<<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1122 793" width="1122" height="793">
+  <!-- Inner crisp white paper base -->
+  <rect x="0" y="0" width="1122" height="793" fill="#FFFFFF"/>
 
-        // SVG Wave Kiri Bawah
-        $bottomLeftWaveSvg = base64_encode(<<<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 290" width="560" height="290">
-  <path d="M 0 65 C 170 278, 350 235, 450 290 L 0 290 Z" fill="#EFE2D3"/>
-  <path d="M 0 135 C 140 285, 315 245, 405 290 L 0 290 Z" fill="#C95866"/>
-  <path d="M 0 178 C 115 290, 265 245, 355 290 L 0 290 Z" fill="#781928"/>
-  <path d="M 0 0 C 10 70, 8 135, 16 185 L 0 195 Z" fill="#EBDACA"/>
-</svg>
-SVG);
+  <!-- Continuous Soft Dusty-Rose Outer Frame Wrapping All 4 Sides -->
+  <path d="M 0 0 L 1122 0 L 1122 793 L 0 793 Z
+           M 22 22 L 22 771 L 1100 771 L 1100 22 Z"
+        fill="#E3BEB4" fill-rule="evenodd"/>
 
-        // SVG Ornamen Pojok Kiri Atas (Garis ganda & sulur klasik)
-        $topLeftCornerSvg = base64_encode(<<<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200">
-  <g fill="none" stroke="#6E1B24" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M 16 180 L 16 18 L 220 18" stroke-width="2.4"/>
-    <path d="M 23 180 L 23 25 L 220 25" stroke-width="1.4"/>
-    <path d="M 23 25 C 28 52, 52 72, 72 60 C 86 52, 82 34, 68 35 C 58 36, 56 48, 65 51" stroke-width="2.2"/>
-    <path d="M 23 25 C 52 28, 72 52, 60 72 C 52 86, 34 82, 35 68 C 36 58, 48 56, 51 65" stroke-width="2.2"/>
-    <path d="M 72 34 C 90 22, 112 26, 114 40 C 115 50, 102 55, 96 47 C 92 42, 98 36, 104 39" stroke-width="1.8"/>
-    <path d="M 34 72 C 22 90, 26 112, 40 114 C 50 115, 55 102, 47 96 C 42 92, 36 98, 39 104" stroke-width="1.8"/>
-    <path d="M 55 55 C 76 76, 95 72, 100 60" stroke-width="1.6"/>
-    <path d="M 55 55 C 76 76, 72 95, 60 100" stroke-width="1.6"/>
+  <!-- Subtle Inner Hairline Frame in Champagne Gold -->
+  <rect x="22" y="22" width="1078" height="749" fill="none" stroke="#D4AF37" stroke-width="1.2" opacity="0.65"/>
+
+  <!-- TOP-RIGHT GRAND WAVE GROUP -->
+  <g>
+    <!-- Soft outer blush wave flowing from top-center to bottom-right -->
+    <path d="M 300 0 C 440 48, 690 8, 910 38 C 1035 55, 1085 170, 1122 365 L 1122 0 Z" fill="#E3BEB4"/>
+    <!-- Warm cream curve -->
+    <path d="M 365 0 C 490 54, 710 6, 935 34 C 1045 48, 1095 145, 1122 300 L 1122 0 Z" fill="#EFE0D2"/>
+    <!-- Rose crimson ribbon -->
+    <path d="M 430 0 C 545 50, 745 4, 960 28 C 1055 38, 1100 115, 1122 225 L 1122 0 Z" fill="#C44E62"/>
+    <!-- Deep burgundy dominant corner wave -->
+    <path d="M 500 0 C 615 44, 795 -4, 990 18 C 1068 27, 1105 88, 1122 175 L 1122 0 Z" fill="#781828"/>
+    <!-- Delicate Champagne Gold Accent Curve -->
+    <path d="M 380 4 C 505 56, 725 10, 945 36 C 1046 48, 1096 142, 1120 285"
+          fill="none" stroke="#D4AF37" stroke-width="1.6" opacity="0.8"/>
+  </g>
+
+  <!-- BOTTOM-LEFT GRAND WAVE GROUP (Exact 180° Symmetrical Mirror) -->
+  <g transform="rotate(180 561 396.5)">
+    <path d="M 300 0 C 440 48, 690 8, 910 38 C 1035 55, 1085 170, 1122 365 L 1122 0 Z" fill="#E3BEB4"/>
+    <path d="M 365 0 C 490 54, 710 6, 935 34 C 1045 48, 1095 145, 1122 300 L 1122 0 Z" fill="#EFE0D2"/>
+    <path d="M 430 0 C 545 50, 745 4, 960 28 C 1055 38, 1100 115, 1122 225 L 1122 0 Z" fill="#C44E62"/>
+    <path d="M 500 0 C 615 44, 795 -4, 990 18 C 1068 27, 1105 88, 1122 175 L 1122 0 Z" fill="#781828"/>
+    <path d="M 380 4 C 505 56, 725 10, 945 36 C 1046 48, 1096 142, 1120 285"
+          fill="none" stroke="#D4AF37" stroke-width="1.6" opacity="0.8"/>
+  </g>
+
+  <!-- TOP-LEFT CLASSIC SCROLLWORK CORNER ORNAMENT -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(34, 34)">
+    <path d="M 0 215 L 0 0 L 235 0" stroke="#6E1B24" stroke-width="2.6"/>
+    <path d="M 8 215 L 8 8 L 235 8" stroke="#6E1B24" stroke-width="1.4"/>
+    <path d="M 13 180 L 13 13 L 195 13" stroke="#D4AF37" stroke-width="0.9" opacity="0.85"/>
+    <!-- Spiral flourishes -->
+    <path d="M 8 8 C 16 48, 46 70, 70 54 C 84 44, 78 24, 62 26 C 50 28, 48 42, 59 46" stroke="#6E1B24" stroke-width="2.2"/>
+    <path d="M 8 8 C 48 16, 70 46, 54 70 C 44 84, 24 78, 26 62 C 28 50, 42 48, 46 59" stroke="#6E1B24" stroke-width="2.2"/>
+    <path d="M 70 22 C 92 10, 118 16, 120 32 C 122 44, 108 50, 100 41 C 95 35, 102 28, 109 32" stroke="#6E1B24" stroke-width="1.8"/>
+    <path d="M 22 70 C 10 92, 16 118, 32 120 C 44 122, 50 108, 41 100 C 35 95, 28 102, 32 109" stroke="#6E1B24" stroke-width="1.8"/>
+    <path d="M 46 46 C 68 68, 92 64, 96 50" stroke="#6E1B24" stroke-width="1.6"/>
+    <path d="M 46 46 C 68 68, 64 92, 50 96" stroke="#6E1B24" stroke-width="1.6"/>
+    <circle cx="0" cy="0" r="3.5" fill="#D4AF37" stroke="none"/>
+  </g>
+
+  <!-- BOTTOM-RIGHT CLASSIC SCROLLWORK CORNER ORNAMENT (Mirrored 180°) -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 561 396.5) translate(34, 34)">
+    <path d="M 0 215 L 0 0 L 235 0" stroke="#6E1B24" stroke-width="2.6"/>
+    <path d="M 8 215 L 8 8 L 235 8" stroke="#6E1B24" stroke-width="1.4"/>
+    <path d="M 13 180 L 13 13 L 195 13" stroke="#D4AF37" stroke-width="0.9" opacity="0.85"/>
+    <path d="M 8 8 C 16 48, 46 70, 70 54 C 84 44, 78 24, 62 26 C 50 28, 48 42, 59 46" stroke="#6E1B24" stroke-width="2.2"/>
+    <path d="M 8 8 C 48 16, 70 46, 54 70 C 44 84, 24 78, 26 62 C 28 50, 42 48, 46 59" stroke="#6E1B24" stroke-width="2.2"/>
+    <path d="M 70 22 C 92 10, 118 16, 120 32 C 122 44, 108 50, 100 41 C 95 35, 102 28, 109 32" stroke="#6E1B24" stroke-width="1.8"/>
+    <path d="M 22 70 C 10 92, 16 118, 32 120 C 44 122, 50 108, 41 100 C 35 95, 28 102, 32 109" stroke="#6E1B24" stroke-width="1.8"/>
+    <path d="M 46 46 C 68 68, 92 64, 96 50" stroke="#6E1B24" stroke-width="1.6"/>
+    <path d="M 46 46 C 68 68, 64 92, 50 96" stroke="#6E1B24" stroke-width="1.6"/>
+    <circle cx="0" cy="0" r="3.5" fill="#D4AF37" stroke="none"/>
   </g>
 </svg>
 SVG);
 
-        // SVG Ornamen Pojok Kanan Bawah (Garis ganda & sulur klasik)
-        $bottomRightCornerSvg = base64_encode(<<<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200">
-  <g fill="none" stroke="#6E1B24" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 120 100)">
-    <path d="M 16 180 L 16 18 L 220 18" stroke-width="2.4"/>
-    <path d="M 23 180 L 23 25 L 220 25" stroke-width="1.4"/>
-    <path d="M 23 25 C 28 52, 52 72, 72 60 C 86 52, 82 34, 68 35 C 58 36, 56 48, 65 51" stroke-width="2.2"/>
-    <path d="M 23 25 C 52 28, 72 52, 60 72 C 52 86, 34 82, 35 68 C 36 58, 48 56, 51 65" stroke-width="2.2"/>
-    <path d="M 72 34 C 90 22, 112 26, 114 40 C 115 50, 102 55, 96 47 C 92 42, 98 36, 104 39" stroke-width="1.8"/>
-    <path d="M 34 72 C 22 90, 26 112, 40 114 C 50 115, 55 102, 47 96 C 42 92, 36 98, 39 104" stroke-width="1.8"/>
-    <path d="M 55 55 C 76 76, 95 72, 100 60" stroke-width="1.6"/>
-    <path d="M 55 55 C 76 76, 72 95, 60 100" stroke-width="1.6"/>
-  </g>
+        $dividerOrnamentSvg = base64_encode(<<<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 16" width="340" height="16">
+  <line x1="10" y1="8" x2="148" y2="8" stroke="#D4AF37" stroke-width="1.4"/>
+  <line x1="192" y1="8" x2="330" y2="8" stroke="#D4AF37" stroke-width="1.4"/>
+  <polygon points="170,2 178,8 170,14 162,8" fill="#781828" stroke="#D4AF37" stroke-width="1.2"/>
+  <circle cx="154" cy="8" r="2.2" fill="#D4AF37"/>
+  <circle cx="186" cy="8" r="2.2" fill="#D4AF37"/>
 </svg>
 SVG);
 
@@ -177,10 +205,8 @@ SVG);
             'kopImage'           => $kopImage,
             'watermarkImage'     => $watermarkImage,
             'ttdImage'           => $ttdImage,
-            'topRightWaveUri'    => 'data:image/svg+xml;base64,' . $topRightWaveSvg,
-            'bottomLeftWaveUri'  => 'data:image/svg+xml;base64,' . $bottomLeftWaveSvg,
-            'topLeftCornerUri'   => 'data:image/svg+xml;base64,' . $topLeftCornerSvg,
-            'bottomRightCornerUri' => 'data:image/svg+xml;base64,' . $bottomRightCornerSvg,
+            'fullFrameUri'       => 'data:image/svg+xml;base64,' . $fullFrameSvg,
+            'dividerOrnamentUri' => 'data:image/svg+xml;base64,' . $dividerOrnamentSvg,
         ];
     }
 

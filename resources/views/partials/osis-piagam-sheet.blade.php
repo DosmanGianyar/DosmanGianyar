@@ -8,17 +8,8 @@
     $periodText = $settings['period'] ?: ($member->period ?: '2026/2027');
 @endphp
 <div class="piagam-sheet">
-    {{-- Strip Pinggir Kiri & Kanan --}}
-    <div class="piagam-edge-left"></div>
-    <div class="piagam-edge-right"></div>
-
-    {{-- Wave Lengkung Kanan Atas & Kiri Bawah --}}
-    <img src="{{ $assets['topRightWaveUri'] }}" class="piagam-wave-tr" alt="">
-    <img src="{{ $assets['bottomLeftWaveUri'] }}" class="piagam-wave-bl" alt="">
-
-    {{-- Ornamen Garis & Sulur Pojok Kiri Atas & Kanan Bawah --}}
-    <img src="{{ $assets['topLeftCornerUri'] }}" class="piagam-corner-tl" alt="">
-    <img src="{{ $assets['bottomRightCornerUri'] }}" class="piagam-corner-br" alt="">
+    {{-- Frame Full Canvas (Border Mengelilingi Desain + Wave Besar Kanan Atas & Kiri Bawah + Ornamen Sulur + Aksen Emas) --}}
+    <img src="{{ $assets['fullFrameUri'] }}" class="piagam-frame-bg" alt="">
 
     {{-- Watermark Logo Sekolah di Tengah --}}
     @if(!empty($assets['watermarkImage']))
@@ -37,7 +28,11 @@
         <div class="piagam-title" style="text-align: center;">PIAGAM PENGHARGAAN</div>
         <div class="piagam-number" style="text-align: center;">NOMOR : {{ $settings['number'] }}</div>
 
-        <div class="piagam-label-italic" style="margin-top: 18px; text-align: center;">Diberikan kepada:</div>
+        <div class="piagam-divider-wrap" style="text-align: center;">
+            <img src="{{ $assets['dividerOrnamentUri'] }}" class="piagam-divider-img" style="display: block; margin: 0 auto;" alt="">
+        </div>
+
+        <div class="piagam-label-italic" style="margin-top: 10px; text-align: center;">Diberikan kepada:</div>
 
         <div class="piagam-recipient" style="text-align: center;">{{ $recipientName }}</div>
 
