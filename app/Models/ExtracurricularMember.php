@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ExtracurricularMember extends Model
 {
     protected $fillable = [
-        'extracurricular_id', 'user_id', 'role', 'position', 'status', 'approved_by', 'approved_at',
+        'extracurricular_id', 'user_id', 'role', 'position', 'division', 'period', 'sk_number',
+        'status', 'approved_by', 'approved_at',
         'can_manage_content', 'content_managed_at', 'content_managed_by',
     ];
 

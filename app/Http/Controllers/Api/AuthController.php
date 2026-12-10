@@ -386,6 +386,8 @@ class AuthController extends Controller
                         'full_name'          => $resolveFullName($unitName),
                         'role'               => $member->role,
                         'position'           => $member->positionLabel(),
+                        'division'           => $member->division ?: null,
+                        'period'             => $member->period ?: null,
                         'can_manage_content' => (bool) ($member->can_manage_content || $member->role === 'ketua'),
                         'pembina_names'      => $extra?->pembina_names !== '—' ? $extra?->pembina_names : null,
                         'members_count'      => null,
@@ -400,19 +402,37 @@ class AuthController extends Controller
                         $q->where('pembina_id', $user->id)
                             ->orWhereHas('teachers', fn ($t) => $t->where('users.id', $user->id));
                     })
+                    ->with(['teachers' => fn ($t) => $t->where('users.id', $user->id)])
                     ->withCount(['activeMembers as members_count'])
                     ->orderBy('name')
                     ->get();
 
                 return $units->map(function (Extracurricular $unit) use ($resolveFullName) {
                     $unitName = strtoupper(trim((string) $unit->name));
+                    $teacherPivot = $unit->teachers->first()?->pivot;
+                    $rawPosition = trim((string) ($teacherPivot?->position ?? ''));
+
+                    if ($rawPosition === '') {
+                        $position = 'Pembina ' . $unitName;
+                    } elseif (stripos($rawPosition, $unitName) !== false) {
+                        $position = $rawPosition;
+                    } elseif (in_array(strtolower($rawPosition), ['pembina', 'sekretaris', 'bendahara', 'pengarah'], true)) {
+                        $position = $rawPosition . ' Pembina ' . $unitName;
+                        if (strtolower($rawPosition) === 'pembina') {
+                            $position = 'Pembina ' . $unitName;
+                        }
+                    } else {
+                        $position = $rawPosition . ' ' . $unitName;
+                    }
 
                     return [
                         'extracurricular_id' => (int) $unit->id,
                         'name'               => $unitName,
                         'full_name'          => $resolveFullName($unitName),
                         'role'               => 'pembina',
-                        'position'           => 'Pembina ' . $unitName,
+                        'position'           => $position,
+                        'division'           => $teacherPivot?->division ?: null,
+                        'period'             => $teacherPivot?->period ?: null,
                         'can_manage_content' => true,
                         'pembina_names'      => null,
                         'members_count'      => (int) ($unit->members_count ?? 0),

@@ -170,6 +170,43 @@ class OsisMpkResource extends Resource
                         ])
                         ->helperText('Pilih dari saran atau ketik manual nama jabatan di OSIS/MPK.'),
 
+                    TextInput::make('division')
+                        ->label('Bidang / Sekbid / Komisi')
+                        ->maxLength(180)
+                        ->placeholder('Contoh: Pengurus Inti OSIS, Sekbid 1 — Keimanan..., Komisi I')
+                        ->datalist([
+                            'Pengurus Inti OSIS',
+                            'Sekbid 1 — Keimanan dan Ketaqwaan Terhadap Tuhan Yang Maha Esa',
+                            'Sekbid 2 — Budi Pekerti Luhur dan Akhlak Mulia',
+                            'Sekbid 3 — Kepribadian Unggul, Wawasan Kebangsaan, dan Bela Negara',
+                            'Sekbid 4 (Sub Akademik) — Prestasi Akademik Sesuai Minat dan Bakat',
+                            'Sekbid 4 (Sub Seni) — Prestasi Seni Sesuai Minat dan Bakat',
+                            'Sekbid 4 (Sub Olahraga) — Prestasi Olahraga Sesuai Minat dan Bakat',
+                            'Sekbid 5 — Demokrasi, HAM, Pendidikan Politik, Lingkungan Hidup, Kepekaan, dan Toleransi Sosial',
+                            'Sekbid 6 — Kreativitas, Keterampilan, dan Kewirausahaan',
+                            'Sekbid 7 — Kualitas Jasmani, Kesehatan Gizi Berbasis Sumber Gizi yang Terdiversifikasi',
+                            'Sekbid 8 — Sastra dan Budaya',
+                            'Sekbid 9 — Teknologi Informasi dan Komunikasi',
+                            'Sekbid 10 — Komunikasi dalam Bahasa Inggris',
+                            'Pengurus Inti MPK',
+                            'Komisi I',
+                            'Komisi II',
+                            'Komisi III',
+                            'Komisi IV',
+                            'Komisi V',
+                        ]),
+
+                    TextInput::make('period')
+                        ->label('Masa Bakti')
+                        ->maxLength(30)
+                        ->default('2026/2027')
+                        ->placeholder('2026/2027'),
+
+                    TextInput::make('sk_number')
+                        ->label('Nomor SK')
+                        ->maxLength(100)
+                        ->default('B.10.000/5456-5458/SMAN 1 GIANYAR/DIKPORA'),
+
                     Select::make('role')
                         ->label('Level Peran Sistem')
                         ->options([
@@ -253,6 +290,20 @@ class OsisMpkResource extends Resource
                     ->searchable(query: fn (Builder $query, string $search) => $query->where('position', 'like', "%{$search}%"))
                     ->sortable(query: fn (Builder $query, string $direction) => $query->orderByRaw('COALESCE(position, role) ' . $direction)),
 
+                TextColumn::make('division')
+                    ->label('Bidang / Sekbid / Komisi')
+                    ->wrap()
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('—'),
+
+                TextColumn::make('period')
+                    ->label('Masa Bakti')
+                    ->badge()
+                    ->color('info')
+                    ->placeholder('2026/2027')
+                    ->toggleable(),
+
                 IconColumn::make('can_manage_content')
                     ->label('Kelola Konten')
                     ->boolean()
@@ -281,6 +332,16 @@ class OsisMpkResource extends Resource
                 SelectFilter::make('extracurricular_id')
                     ->label('Organisasi')
                     ->options(fn () => static::organizationOptions()),
+
+                SelectFilter::make('division')
+                    ->label('Bidang / Sekbid / Komisi')
+                    ->options(fn () => ExtracurricularMember::query()
+                        ->whereHas('extracurricular', fn (Builder $q) => $q->where('unit_type', 'organisasi')->orWhereRaw("LOWER(TRIM(name)) IN ('osis', 'mpk')"))
+                        ->whereNotNull('division')
+                        ->distinct()
+                        ->orderBy('division')
+                        ->pluck('division', 'division')
+                        ->all()),
 
                 SelectFilter::make('status')
                     ->label('Status')
@@ -391,6 +452,15 @@ class OsisMpkResource extends Resource
 
         if (DbSchema::hasColumn('extracurricular_students', 'position')) {
             $payload['position'] = $member->position;
+        }
+        if (DbSchema::hasColumn('extracurricular_students', 'division')) {
+            $payload['division'] = $member->division;
+        }
+        if (DbSchema::hasColumn('extracurricular_students', 'period')) {
+            $payload['period'] = $member->period;
+        }
+        if (DbSchema::hasColumn('extracurricular_students', 'sk_number')) {
+            $payload['sk_number'] = $member->sk_number;
         }
         if (DbSchema::hasColumn('extracurricular_students', 'can_manage_content')) {
             $payload['can_manage_content'] = (bool) $member->can_manage_content;

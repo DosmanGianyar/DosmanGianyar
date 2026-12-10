@@ -179,9 +179,11 @@ class OrganizationHonorBanner extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    const Text(
-                      'SMA Negeri 1 Gianyar',
-                      style: TextStyle(
+                    Text(
+                      (orgs.first.period != null && orgs.first.period!.isNotEmpty)
+                          ? 'Masa Bakti ${orgs.first.period}'
+                          : 'SMA Negeri 1 Gianyar',
+                      style: const TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFFBFDBFE),
@@ -348,6 +350,20 @@ class _OrganizationHonorItem extends StatelessWidget {
                               height: 1.2,
                             ),
                           ),
+                          if (org.division != null && org.division!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              org.division!.trim(),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFFDBEAFE),
+                                height: 1.25,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ],
                       ),
                     ),

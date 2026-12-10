@@ -4,6 +4,8 @@ class OrganizationMembership {
   final String fullName;
   final String role;
   final String position;
+  final String? division;
+  final String? period;
   final bool canManageContent;
   final String? pembinaNames;
   final int? membersCount;
@@ -14,6 +16,8 @@ class OrganizationMembership {
     required this.fullName,
     required this.role,
     required this.position,
+    this.division,
+    this.period,
     this.canManageContent = false,
     this.pembinaNames,
     this.membersCount,
@@ -30,6 +34,8 @@ class OrganizationMembership {
         fullName: (json['full_name'] as String? ?? json['name'] as String? ?? 'OSIS').trim(),
         role: (json['role'] as String? ?? 'member').trim(),
         position: (json['position'] as String? ?? 'Pengurus').trim(),
+        division: json['division'] as String?,
+        period: json['period'] as String?,
         canManageContent: json['can_manage_content'] == true,
         pembinaNames: json['pembina_names'] as String?,
         membersCount: (json['members_count'] as num?)?.toInt(),
@@ -41,6 +47,8 @@ class OrganizationMembership {
         'full_name': fullName,
         'role': role,
         'position': position,
+        'division': division,
+        'period': period,
         'can_manage_content': canManageContent,
         'pembina_names': pembinaNames,
         'members_count': membersCount,
