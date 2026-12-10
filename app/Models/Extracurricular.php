@@ -154,14 +154,23 @@ class Extracurricular extends Model
             : $this->activeMembers()->with('user:id,name')->where('role', 'ketua')->first();
 
         if ($member?->user?->name) {
-            return $member->user->name;
+            return filled($member->position)
+                ? "{$member->user->name} ({$member->position})"
+                : $member->user->name;
         }
 
         $pivotLeader = $this->relationLoaded('students')
             ? $this->students->first(fn ($u) => ($u->pivot->role ?? null) === 'ketua')
             : $this->students()->wherePivot('role', 'ketua')->first();
 
-        return $pivotLeader?->name ?: '—';
+        if (! $pivotLeader?->name) {
+            return '—';
+        }
+
+        $pivotPos = $pivotLeader->pivot->position ?? null;
+        return filled($pivotPos)
+            ? "{$pivotLeader->name} ({$pivotPos})"
+            : $pivotLeader->name;
     }
 
     public function getContentManagerIdsAttribute(): array

@@ -22,9 +22,8 @@ class OrganizationInlineChips extends StatelessWidget {
         runSpacing: 6,
         children: organizations.map((org) {
           final isMpk = org.isMpk;
-          final label = isTeacher
-              ? org.position
-              : '${org.name} · ${org.position}';
+          final hasUnitName = org.position.toUpperCase().contains(org.name.toUpperCase());
+          final label = hasUnitName ? org.position : '${org.position} ${org.name}';
 
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -97,9 +96,24 @@ class OrganizationHonorBanner extends StatelessWidget {
     if (orgs.isEmpty) return const SizedBox.shrink();
 
     final isTeacher = !user.isSiswa;
-    final headerTag = isTeacher
-        ? 'PEMBINA RESMI ORGANISASI'
-        : 'PENGURUS RESMI ORGANISASI';
+    final String headerTag;
+    if (orgs.length == 1) {
+      final only = orgs.first;
+      if (isTeacher) {
+        headerTag = only.position.toUpperCase();
+      } else if (only.role == 'ketua' ||
+          only.position.toLowerCase().contains('ketua umum')) {
+        headerTag = only.position.toUpperCase().contains(only.name.toUpperCase())
+            ? only.position.toUpperCase()
+            : 'KETUA UMUM ${only.name.toUpperCase()}';
+      } else {
+        headerTag = 'PENGURUS RESMI ${only.name.toUpperCase()}';
+      }
+    } else {
+      headerTag = isTeacher
+          ? 'PEMBINA RESMI OSIS & MPK'
+          : 'PENGURUS RESMI OSIS & MPK';
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -332,7 +346,9 @@ class _OrganizationHonorItem extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isTeacher ? 'AMANAH JABATAN' : 'JABATAN AKTIF',
+                            isTeacher
+                                ? 'AMANAH JABATAN ${org.name}'
+                                : 'JABATAN RESMI ${org.name}',
                             style: const TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.w700,

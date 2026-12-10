@@ -158,7 +158,7 @@ class OsisMpkResource extends Resource
                             'Ketua Sekbid 9',
                             'Ketua Sekbid 10',
                             'Anggota OSIS',
-                            'Ketua MPK',
+                            'Ketua Umum MPK',
                             'Wakil Ketua MPK',
                             'Sekretaris MPK',
                             'Bendahara MPK',

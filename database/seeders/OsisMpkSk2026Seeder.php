@@ -87,7 +87,7 @@ class OsisMpkSk2026Seeder extends Seeder
         // ─── II. SUSUNAN PENGURUS OSIS (37 Siswa) ────────────────────────────
         $osisMembers = [
             // Pengurus Inti
-            ['Ni Kadek Elisya Ananda Wedari',          'Ketua OSIS',            'Pengurus Inti OSIS', true],
+            ['Ni Kadek Elisya Ananda Wedari',          'Ketua Umum OSIS',       'Pengurus Inti OSIS', true],
             ['I Gede Satria Wiguna',                   'Wakil Ketua OSIS',      'Pengurus Inti OSIS', false],
             ['Ida Ayu Athalia Widyantari',             'Sekretaris OSIS',       'Pengurus Inti OSIS', false],
             ['Ida Ayu Komang Putri Anjani',            'Wakil Sekretaris OSIS', 'Pengurus Inti OSIS', false],
@@ -155,7 +155,7 @@ class OsisMpkSk2026Seeder extends Seeder
         // ─── III. SUSUNAN PENGURUS MPK (21 Siswa) ────────────────────────────
         $mpkMembers = [
             // Pengurus Inti
-            ['Gusti Ayu Made Aida Julianti',           'Ketua MPK',        'Pengurus Inti MPK', true],
+            ['Gusti Ayu Made Aida Julianti',           'Ketua Umum MPK',   'Pengurus Inti MPK', true],
             ['Made Anggita Cahyani',                   'Wakil Ketua MPK',  'Pengurus Inti MPK', false],
             ['Ni Wayan Wahyu Suartami',                'Sekretaris 1 MPK', 'Pengurus Inti MPK', false],
             ['Komang Therta Orysa Vini A.',            'Sekretaris 2 MPK', 'Pengurus Inti MPK', false],
