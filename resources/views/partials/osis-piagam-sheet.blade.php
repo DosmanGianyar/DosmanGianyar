@@ -46,17 +46,18 @@
         </div>
 
         <div class="piagam-sign" style="text-align: center;">
-            <div style="text-align: center;">{{ $settings['city'] }}, {{ $settings['date'] }}</div>
-            <div style="text-align: center;">Kepala Sekolah</div>
-            @if(!empty($settings['show_ttd']) && !empty($assets['ttdImage']))
-                <div class="piagam-ttd-img-wrap" style="text-align: center;">
-                    <img src="{{ $assets['ttdImage'] }}" class="piagam-ttd-img" style="display: block; margin: 0 auto;" alt="TTD Kepala Sekolah">
+            <div class="piagam-sign-inner">
+                @if(!empty($settings['show_ttd']) && !empty($assets['ttdImage']))
+                    <img src="{{ $assets['ttdImage'] }}" class="piagam-ttd-overlay" alt="TTD & Stempel Kepala Sekolah">
+                @endif
+                <div class="piagam-sign-text" style="text-align: center;">
+                    <div style="text-align: center;">{{ $settings['city'] }}, {{ $settings['date'] }}</div>
+                    <div style="text-align: center;">Kepala Sekolah</div>
+                    <div class="piagam-ttd-spacer"></div>
+                    <div class="piagam-kepsek-name" style="text-align: center;">{{ $settings['headmaster_name'] }}</div>
+                    <div class="piagam-kepsek-nip" style="text-align: center;">NIP. {{ $settings['headmaster_nip'] }}</div>
                 </div>
-            @else
-                <div class="piagam-ttd-spacer"></div>
-            @endif
-            <div class="piagam-kepsek-name" style="text-align: center;">{{ $settings['headmaster_name'] }}</div>
-            <div class="piagam-kepsek-nip" style="text-align: center;">NIP. {{ $settings['headmaster_nip'] }}</div>
+            </div>
         </div>
     </div>
 </div>

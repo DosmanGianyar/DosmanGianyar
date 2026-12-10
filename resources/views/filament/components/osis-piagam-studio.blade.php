@@ -204,11 +204,18 @@
             margin: 14px auto 0 auto; max-width: 750px; font-size: 13.5px; font-style: italic; color: #374151; line-height: 1.55; text-align: center;
         }
         .piagam-preview-stage .piagam-sign {
-            margin-top: 24px; font-size: 13.5px; color: #1F2937; line-height: 1.4; text-align: center;
+            margin-top: 22px; font-size: 13.5px; color: #1F2937; line-height: 1.4; text-align: center;
         }
-        .piagam-preview-stage .piagam-ttd-spacer { height: 60px; }
-        .piagam-preview-stage .piagam-ttd-img-wrap { height: 60px; text-align: center; }
-        .piagam-preview-stage .piagam-ttd-img { height: 58px; width: auto; display: block; margin: 0 auto; }
+        .piagam-preview-stage .piagam-sign-inner {
+            position: relative; display: block; width: 320px; margin: 0 auto; text-align: center;
+        }
+        .piagam-preview-stage .piagam-sign-text {
+            position: relative; z-index: 6;
+        }
+        .piagam-preview-stage .piagam-ttd-spacer { height: 52px; }
+        .piagam-preview-stage .piagam-ttd-overlay {
+            position: absolute; top: 8px; left: 18px; width: 245px; height: auto; z-index: 20; pointer-events: none;
+        }
         .piagam-preview-stage .piagam-kepsek-name { font-weight: bold; color: #111827; text-align: center; }
         .piagam-preview-stage .piagam-kepsek-nip { font-weight: bold; color: #111827; text-align: center; }
     </style>

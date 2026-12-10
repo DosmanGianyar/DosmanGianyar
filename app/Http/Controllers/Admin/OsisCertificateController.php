@@ -22,7 +22,7 @@ class OsisCertificateController extends Controller
         'date'            => '28 Oktober 2026',
         'headmaster_name' => 'I Wayan Sudra Astra, S.Pd., M.Pd.',
         'headmaster_nip'  => '19710415 199703 1 007',
-        'show_ttd'        => false,
+        'show_ttd'        => true,
     ];
 
     public static function getSettings(?Request $request = null): array
@@ -34,7 +34,7 @@ class OsisCertificateController extends Controller
             'date'            => AppSetting::get('osis_cert_date', self::DEFAULTS['date']) ?: self::DEFAULTS['date'],
             'headmaster_name' => AppSetting::get('osis_cert_headmaster_name', self::DEFAULTS['headmaster_name']) ?: self::DEFAULTS['headmaster_name'],
             'headmaster_nip'  => AppSetting::get('osis_cert_headmaster_nip', self::DEFAULTS['headmaster_nip']) ?: self::DEFAULTS['headmaster_nip'],
-            'show_ttd'        => filter_var(AppSetting::get('osis_cert_show_ttd', '0'), FILTER_VALIDATE_BOOLEAN),
+            'show_ttd'        => filter_var(AppSetting::get('osis_cert_show_ttd', '1'), FILTER_VALIDATE_BOOLEAN),
         ];
 
         if ($request) {
@@ -104,6 +104,110 @@ class OsisCertificateController extends Controller
         return $formattedPos;
     }
 
+    public static function buildTransparentTtdDataUri(): ?string
+    {
+        $srcPath = public_path('img/ttd_kepsek.png');
+        if (! file_exists($srcPath)) {
+            return null;
+        }
+
+        $cacheDir  = storage_path('framework/cache');
+        $cachePath = $cacheDir . '/ttd_kepsek_transparent_v1.png';
+
+        if (file_exists($cachePath) && filemtime($cachePath) >= filemtime($srcPath)) {
+            return 'data:image/png;base64,' . base64_encode((string) file_get_contents($cachePath));
+        }
+
+        if (! function_exists('imagecreatefrompng')) {
+            return null;
+        }
+
+        $src = @imagecreatefrompng($srcPath);
+        if (! $src) {
+            return null;
+        }
+
+        $origW = imagesx($src);
+        $origH = imagesy($src);
+        $margin = 8;
+        $workW = max(1, $origW - ($margin * 2));
+        $workH = max(1, $origH - ($margin * 2));
+
+        $dst = imagecreatetruecolor($workW, $workH);
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
+        imagefill($dst, 0, 0, $transparent);
+
+        $minX = $workW;
+        $minY = $workH;
+        $maxX = 0;
+        $maxY = 0;
+        $hasInk = false;
+
+        for ($x = 0; $x < $workW; $x++) {
+            for ($y = 0; $y < $workH; $y++) {
+                $rgba = imagecolorat($src, $x + $margin, $y + $margin);
+                $r = ($rgba >> 16) & 0xFF;
+                $g = ($rgba >> 8) & 0xFF;
+                $b = $rgba & 0xFF;
+                $a = ($rgba >> 24) & 0x7F;
+
+                $minChannel = min($r, $g, $b);
+                $maxChannel = max($r, $g, $b);
+                $sat = $maxChannel - $minChannel;
+                $avg = ($r + $g + $b) / 3;
+
+                // Buang latar putih & garis abu-abu tepi secara halus
+                if ($a >= 115 || ($minChannel > 205 && $sat < 22)) {
+                    continue;
+                }
+
+                $newAlpha = $a;
+                if ($sat < 18 && $avg > 165) {
+                    $ratio = min(1.0, ($avg - 165) / 45.0);
+                    $newAlpha = (int) min(127, max($a, round($ratio * 127)));
+                }
+
+                if ($newAlpha < 120) {
+                    $color = imagecolorallocatealpha($dst, $r, $g, $b, $newAlpha);
+                    imagesetpixel($dst, $x, $y, $color);
+                    $hasInk = true;
+                    if ($x < $minX) $minX = $x;
+                    if ($x > $maxX) $maxX = $x;
+                    if ($y < $minY) $minY = $y;
+                    if ($y > $maxY) $maxY = $y;
+                }
+            }
+        }
+
+        imagedestroy($src);
+
+        if ($hasInk && $maxX > $minX && $maxY > $minY) {
+            $cropW = ($maxX - $minX) + 1;
+            $cropH = ($maxY - $minY) + 1;
+            $cropped = imagecreatetruecolor($cropW, $cropH);
+            imagealphablending($cropped, false);
+            imagesavealpha($cropped, true);
+            $transCrop = imagecolorallocatealpha($cropped, 0, 0, 0, 127);
+            imagefill($cropped, 0, 0, $transCrop);
+            imagecopy($cropped, $dst, 0, 0, $minX, $minY, $cropW, $cropH);
+            imagedestroy($dst);
+            $dst = $cropped;
+        }
+
+        if (is_dir($cacheDir) && is_writable($cacheDir)) {
+            imagepng($dst, $cachePath);
+        }
+
+        ob_start();
+        imagepng($dst);
+        $pngBytes = ob_get_clean();
+        imagedestroy($dst);
+
+        return $pngBytes ? 'data:image/png;base64,' . base64_encode($pngBytes) : null;
+    }
+
     public static function getStaticAssets(): array
     {
         $toBase64Png = static function (string $relPath): ?string {
@@ -119,7 +223,7 @@ class OsisCertificateController extends Controller
         $watermarkImage = $toBase64Png('img/logo-dosman.png')
             ?? $toBase64Png('img/logo_sekolah.png');
 
-        $ttdImage = $toBase64Png('img/ttd_kepsek.png');
+        $ttdImage = self::buildTransparentTtdDataUri() ?? $toBase64Png('img/ttd_kepsek.png');
 
         // Full-canvas 1122x793 SVG border & wave frame (mengelilingi seluruh piagam + gelombang besar kanan atas & kiri bawah)
         $fullFrameSvg = base64_encode(<<<'SVG'

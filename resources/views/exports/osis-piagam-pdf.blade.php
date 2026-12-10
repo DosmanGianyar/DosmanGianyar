@@ -120,22 +120,33 @@
             line-height: 1.55;
         }
         .piagam-sign {
-            margin-top: 24px;
+            margin-top: 22px;
             font-size: 13.5px;
             color: #1F2937;
             line-height: 1.4;
-        }
-        .piagam-ttd-spacer {
-            height: 60px;
-        }
-        .piagam-ttd-img-wrap {
-            height: 60px;
             text-align: center;
         }
-        .piagam-ttd-img {
-            height: 58px;
-            width: auto;
-            display: inline-block;
+        .piagam-sign-inner {
+            position: relative;
+            display: block;
+            width: 320px;
+            margin: 0 auto;
+            text-align: center;
+        }
+        .piagam-sign-text {
+            position: relative;
+            z-index: 6;
+        }
+        .piagam-ttd-spacer {
+            height: 52px;
+        }
+        .piagam-ttd-overlay {
+            position: absolute;
+            top: 8px;
+            left: 18px;
+            width: 245px;
+            height: auto;
+            z-index: 20;
         }
         .piagam-kepsek-name {
             font-weight: bold;

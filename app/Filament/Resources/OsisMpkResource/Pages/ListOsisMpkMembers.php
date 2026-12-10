@@ -30,7 +30,7 @@ class ListOsisMpkMembers extends ListRecords
     public string $certDate = OsisCertificateController::DEFAULTS['date'];
     public string $headmasterName = OsisCertificateController::DEFAULTS['headmaster_name'];
     public string $headmasterNip = OsisCertificateController::DEFAULTS['headmaster_nip'];
-    public bool $certShowTtd = false;
+    public bool $certShowTtd = true;
     public ?int $previewMemberId = null;
     public string $previewName = '';
     public string $previewPosition = '';
