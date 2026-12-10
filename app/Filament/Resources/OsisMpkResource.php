@@ -90,8 +90,7 @@ class OsisMpkResource extends Resource
                         ->required()
                         ->getSearchResultsUsing(function (string $search): array {
                             return User::query()
-                                ->where('role', 'siswa')
-                                ->where('is_active', true)
+                                ->whereIn('role', ['siswa', 'pengelola'])
                                 ->with('schoolClass:id,name')
                                 ->where(function (Builder $q) use ($search) {
                                     $q->where('name', 'like', "%{$search}%")
@@ -115,8 +114,7 @@ class OsisMpkResource extends Resource
                         })
                         ->options(function () {
                             return User::query()
-                                ->where('role', 'siswa')
-                                ->where('is_active', true)
+                                ->whereIn('role', ['siswa', 'pengelola'])
                                 ->with('schoolClass:id,name')
                                 ->orderBy('name')
                                 ->limit(100)
