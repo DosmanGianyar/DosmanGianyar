@@ -196,13 +196,18 @@ SVG);
         $settings = self::getSettings($request);
         $assets   = self::getStaticAssets();
 
+        $customName     = $request->filled('custom_name') ? trim((string) $request->input('custom_name')) : null;
+        $customPosition = $request->filled('custom_position') ? trim((string) $request->input('custom_position')) : null;
+
         $pdf = Pdf::loadView('exports.osis-piagam-pdf', [
-            'members'  => collect([$member]),
-            'settings' => $settings,
-            'assets'   => $assets,
+            'members'        => collect([$member]),
+            'settings'       => $settings,
+            'assets'         => $assets,
+            'customName'     => $customName,
+            'customPosition' => $customPosition,
         ])->setPaper('a4', 'landscape');
 
-        $slug = Str::slug($member->user?->name ?: 'pengurus-osis');
+        $slug = Str::slug($customName ?: $member->user?->name ?: 'pengurus-osis');
         return $pdf->stream("Piagam-OSIS-{$slug}.pdf");
     }
 

@@ -32,6 +32,8 @@ class ListOsisMpkMembers extends ListRecords
     public string $headmasterNip = OsisCertificateController::DEFAULTS['headmaster_nip'];
     public bool $certShowTtd = false;
     public ?int $previewMemberId = null;
+    public string $previewName = '';
+    public string $previewPosition = '';
 
     public function mount(): void
     {
@@ -47,13 +49,35 @@ class ListOsisMpkMembers extends ListRecords
         $this->certShowTtd    = $saved['show_ttd'];
 
         if (! $this->previewMemberId) {
-            $this->previewMemberId = ExtracurricularMember::query()
+            $firstMember = ExtracurricularMember::query()
                 ->where('status', 'active')
                 ->whereHas('extracurricular', fn (Builder $q) => $q->whereRaw("LOWER(TRIM(name)) = 'osis'"))
+                ->with(['user:id,name', 'extracurricular:id,name'])
                 ->orderByRaw("CASE WHEN role = 'ketua' THEN 0 ELSE 1 END")
                 ->orderBy('id')
-                ->value('id');
+                ->first();
+
+            if ($firstMember) {
+                $this->previewMemberId = $firstMember->id;
+                $this->syncPreviewMemberFields($firstMember);
+            }
         }
+    }
+
+    public function updatedPreviewMemberId($value): void
+    {
+        $member = ExtracurricularMember::with(['user:id,name', 'extracurricular:id,name'])
+            ->find((int) $value);
+
+        if ($member) {
+            $this->syncPreviewMemberFields($member);
+        }
+    }
+
+    protected function syncPreviewMemberFields(ExtracurricularMember $member): void
+    {
+        $this->previewName     = OsisCertificateController::formatRecipientName($member->user?->name);
+        $this->previewPosition = OsisCertificateController::formatCertificatePosition($member);
     }
 
     public function getMaxContentWidth(): Width|string|null
@@ -69,7 +93,8 @@ class ListOsisMpkMembers extends ListRecords
                 View::make('filament.components.osis-piagam-studio')
                     ->visible(fn (): bool => $this->activeTab === 'piagam_osis'),
                 RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
-                EmbeddedTable::make(),
+                EmbeddedTable::make()
+                    ->visible(fn (): bool => $this->activeTab !== 'piagam_osis'),
                 RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
             ]);
     }
@@ -113,7 +138,29 @@ class ListOsisMpkMembers extends ListRecords
             'show_ttd'        => $this->certShowTtd,
         ];
 
-        $query = http_build_query([
+        $effectiveName = trim($this->previewName) !== ''
+            ? trim($this->previewName)
+            : ($previewMember ? OsisCertificateController::formatRecipientName($previewMember->user?->name) : 'Nama Siswa');
+
+        $effectivePosition = trim($this->previewPosition) !== ''
+            ? trim($this->previewPosition)
+            : ($previewMember ? OsisCertificateController::formatCertificatePosition($previewMember) : 'Ketua Umum OSIS');
+
+        $positionPresets = $osisMembers
+            ->map(fn (ExtracurricularMember $m) => OsisCertificateController::formatCertificatePosition($m))
+            ->merge([
+                'Ketua Umum OSIS',
+                'Wakil Ketua OSIS',
+                'Sekretaris OSIS',
+                'Wakil Sekretaris OSIS',
+                'Bendahara OSIS',
+                'Wakil Bendahara OSIS',
+            ])
+            ->unique()
+            ->values()
+            ->all();
+
+        $baseQuery = [
             'number'          => $settings['number'],
             'period'          => $settings['period'],
             'city'            => $settings['city'],
@@ -121,17 +168,27 @@ class ListOsisMpkMembers extends ListRecords
             'headmaster_name' => $settings['headmaster_name'],
             'headmaster_nip'  => $settings['headmaster_nip'],
             'show_ttd'        => $settings['show_ttd'] ? '1' : '0',
-        ]);
+        ];
+
+        $singleQuery = http_build_query(array_merge($baseQuery, [
+            'custom_name'     => $effectiveName,
+            'custom_position' => $effectivePosition,
+        ]));
+
+        $batchQuery = http_build_query($baseQuery);
 
         return [
-            'osisMembers'   => $osisMembers,
-            'previewMember' => $previewMember,
-            'settings'      => $settings,
-            'assets'        => OsisCertificateController::getStaticAssets(),
-            'singlePdfUrl'  => $previewMember
-                ? route('admin.osis-mpk.piagam-osis.single-pdf', $previewMember) . '?' . $query
+            'osisMembers'       => $osisMembers,
+            'previewMember'     => $previewMember,
+            'effectiveName'     => $effectiveName,
+            'effectivePosition' => $effectivePosition,
+            'positionPresets'   => $positionPresets,
+            'settings'          => $settings,
+            'assets'            => OsisCertificateController::getStaticAssets(),
+            'singlePdfUrl'      => $previewMember
+                ? route('admin.osis-mpk.piagam-osis.single-pdf', $previewMember) . '?' . $singleQuery
                 : '#',
-            'batchPdfUrl'   => route('admin.osis-mpk.piagam-osis.all-pdf') . '?' . $query,
+            'batchPdfUrl'       => route('admin.osis-mpk.piagam-osis.all-pdf') . '?' . $batchQuery,
         ];
     }
 

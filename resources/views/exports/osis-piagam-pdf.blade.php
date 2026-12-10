@@ -184,9 +184,11 @@
 @foreach($members as $member)
     <div class="piagam-page {{ !$loop->last ? 'piagam-page-break' : '' }}">
         @include('partials.osis-piagam-sheet', [
-            'member'   => $member,
-            'settings' => $settings,
-            'assets'   => $assets,
+            'member'         => $member,
+            'settings'       => $settings,
+            'assets'         => $assets,
+            'customName'     => $customName ?? null,
+            'customPosition' => $customPosition ?? null,
         ])
     </div>
 @endforeach
