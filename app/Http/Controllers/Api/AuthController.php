@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Extracurricular;
+use App\Models\ExtracurricularMember;
 use App\Models\User;
 use App\Services\ImageService;
 use App\Services\OrangtuaSyncService;
@@ -230,6 +232,7 @@ class AuthController extends Controller
 
         return [
             'id'           => $user->id,
+            'organizations' => $this->resolveUserOrganizations($user),
             'name'         => $user->name,
             'email'        => $user->email,
             'role'         => $user->role,
@@ -343,6 +346,84 @@ class AuthController extends Controller
             'admission_date'       => $user->admission_date?->toDateString(),
             'children'             => $children,
         ];
+    }
+
+    private function resolveUserOrganizations(User $user): array
+    {
+        try {
+            $orgFilter = function ($query) {
+                $query->where('is_active', true)
+                    ->where(function ($q) {
+                        $q->where('unit_type', 'organisasi')
+                            ->orWhereRaw("LOWER(TRIM(name)) IN ('osis', 'mpk')");
+                    });
+            };
+
+            $resolveFullName = static function (string $name): string {
+                return match (strtoupper(trim($name))) {
+                    'OSIS' => 'Organisasi Siswa Intra Sekolah (OSIS)',
+                    'MPK'  => 'Majelis Perwakilan Kelas (MPK)',
+                    default => trim($name),
+                };
+            };
+
+            if ($user->isSiswa()) {
+                $members = ExtracurricularMember::query()
+                    ->where('user_id', $user->id)
+                    ->where('status', 'active')
+                    ->whereHas('extracurricular', $orgFilter)
+                    ->with(['extracurricular.pembina:id,name', 'extracurricular.teachers:id,name'])
+                    ->orderBy('extracurricular_id')
+                    ->get();
+
+                return $members->map(function (ExtracurricularMember $member) use ($resolveFullName) {
+                    $extra = $member->extracurricular;
+                    $unitName = strtoupper(trim((string) ($extra?->name ?? 'OSIS')));
+
+                    return [
+                        'extracurricular_id' => (int) $member->extracurricular_id,
+                        'name'               => $unitName,
+                        'full_name'          => $resolveFullName($unitName),
+                        'role'               => $member->role,
+                        'position'           => $member->positionLabel(),
+                        'can_manage_content' => (bool) ($member->can_manage_content || $member->role === 'ketua'),
+                        'pembina_names'      => $extra?->pembina_names !== '—' ? $extra?->pembina_names : null,
+                        'members_count'      => null,
+                    ];
+                })->values()->all();
+            }
+
+            if (in_array($user->role, ['guru', 'admin'], true)) {
+                $units = Extracurricular::query()
+                    ->where($orgFilter)
+                    ->where(function ($q) use ($user) {
+                        $q->where('pembina_id', $user->id)
+                            ->orWhereHas('teachers', fn ($t) => $t->where('users.id', $user->id));
+                    })
+                    ->withCount(['activeMembers as members_count'])
+                    ->orderBy('name')
+                    ->get();
+
+                return $units->map(function (Extracurricular $unit) use ($resolveFullName) {
+                    $unitName = strtoupper(trim((string) $unit->name));
+
+                    return [
+                        'extracurricular_id' => (int) $unit->id,
+                        'name'               => $unitName,
+                        'full_name'          => $resolveFullName($unitName),
+                        'role'               => 'pembina',
+                        'position'           => 'Pembina ' . $unitName,
+                        'can_manage_content' => true,
+                        'pembina_names'      => null,
+                        'members_count'      => (int) ($unit->members_count ?? 0),
+                    ];
+                })->values()->all();
+            }
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        return [];
     }
 
     /** Update profil. */

@@ -286,6 +286,7 @@ class GuruController extends Controller
             ->map(fn ($e) => [
                 'id'             => $e->id,
                 'name'           => $e->name,
+                'unit_type'      => $e->unit_type ?: (in_array(strtoupper(trim((string) $e->name)), ['OSIS', 'MPK'], true) ? 'organisasi' : 'ekstrakurikuler'),
                 'members_count'  => $e->members_count,
                 'contact_person' => $e->contact_person,
                 'logo_url'       => $e->logo ? asset('storage/' . $e->logo) : null,

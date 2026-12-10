@@ -23,7 +23,9 @@ import 'profile_screen.dart';
 import 'announcement_list_screen.dart';
 import 'chat/student_chat_entry.dart';
 import '../widgets/announcement_popup_dialog.dart';
+import '../widgets/organization_honor_banner.dart';
 import '../services/push_notification_service.dart';
+import 'extracurricular/extracurricular_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -174,9 +176,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_selectedTab < 0) {
       return RefreshIndicator(
         onRefresh: () async {
+          final authProv  = context.read<AuthProvider>();
           final attProv   = context.read<AttendanceProvider>();
           final notifProv = context.read<NotificationProvider>();
           await Future.wait([
+            authProv.refreshMe(),
             attProv.fetchStatus(),
             attProv.fetchCurrentMonthDots(),
             notifProv.fetchUnreadCount(),
@@ -530,6 +534,18 @@ class _DashboardBody extends StatelessWidget {
           _GreetingCard(user: user, records: records),
           const SizedBox(height: 12),
 
+          // ── Kartu Eksklusif Pengurus OSIS / MPK ─────────────────────────────
+          if (user != null && user.organizations.isNotEmpty) ...[
+            OrganizationHonorBanner(
+              user: user,
+              onTapOrganization: (_) => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ExtracurricularScreen()),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
           // ── Kartu Pelajar Digital ───────────────────────────────────────────
           StudentIdCard(user: user),
           const SizedBox(height: 12),
@@ -684,6 +700,11 @@ class _GreetingCard extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (user != null && user!.organizations.isNotEmpty)
+                  OrganizationInlineChips(
+                    organizations: user!.organizations,
+                    isTeacher: false,
+                  ),
                 const SizedBox(height: 12),
                 Container(
                   decoration: BoxDecoration(

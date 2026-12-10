@@ -100,6 +100,15 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Segarkan profil user secara diam-diam (mis. saat pull-to-refresh dashboard).
+  Future<void> refreshMe() async {
+    try {
+      final fresh = await AuthService.fetchMe();
+      _user = fresh;
+      notifyListeners();
+    } catch (_) {}
+  }
+
   // ─── Logout ───────────────────────────────────────────────────────────────
 
   Future<void> logout() async {

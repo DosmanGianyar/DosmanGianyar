@@ -77,12 +77,14 @@ class ExtracurricularController extends Controller
                 return [
                     'id'             => $m->extracurricular->id,
                     'name'           => $m->extracurricular->name,
+                    'unit_type'      => $m->extracurricular->unit_type ?: (in_array(strtoupper(trim((string) $m->extracurricular->name)), ['OSIS', 'MPK'], true) ? 'organisasi' : 'ekstrakurikuler'),
                     'description'    => $m->extracurricular->description,
                     'logo_url'       => $m->extracurricular->logo ? Storage::disk('public')->url($m->extracurricular->logo) : null,
                     'pembina_name'   => $m->extracurricular?->pembina_names,
                     'my_role'        => $m->role,
+                    'position'       => $m->positionLabel(),
                     'my_status'      => $m->status,
-                    'role_label'     => $m->roleLabel(),
+                    'role_label'     => $m->positionLabel(),
                     'status_label'   => $m->statusLabel(),
                     'joined_at'      => $m->created_at->toIso8601String(),
                     'latest_grade'   => $grade ? [

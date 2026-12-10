@@ -1,3 +1,52 @@
+class OrganizationMembership {
+  final int extracurricularId;
+  final String name;
+  final String fullName;
+  final String role;
+  final String position;
+  final bool canManageContent;
+  final String? pembinaNames;
+  final int? membersCount;
+
+  const OrganizationMembership({
+    required this.extracurricularId,
+    required this.name,
+    required this.fullName,
+    required this.role,
+    required this.position,
+    this.canManageContent = false,
+    this.pembinaNames,
+    this.membersCount,
+  });
+
+  bool get isOsis => name.trim().toUpperCase() == 'OSIS';
+  bool get isMpk => name.trim().toUpperCase() == 'MPK';
+  bool get isPembina => role == 'pembina';
+
+  factory OrganizationMembership.fromJson(Map<String, dynamic> json) =>
+      OrganizationMembership(
+        extracurricularId: (json['extracurricular_id'] as num?)?.toInt() ?? 0,
+        name: (json['name'] as String? ?? 'OSIS').trim(),
+        fullName: (json['full_name'] as String? ?? json['name'] as String? ?? 'OSIS').trim(),
+        role: (json['role'] as String? ?? 'member').trim(),
+        position: (json['position'] as String? ?? 'Pengurus').trim(),
+        canManageContent: json['can_manage_content'] == true,
+        pembinaNames: json['pembina_names'] as String?,
+        membersCount: (json['members_count'] as num?)?.toInt(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'extracurricular_id': extracurricularId,
+        'name': name,
+        'full_name': fullName,
+        'role': role,
+        'position': position,
+        'can_manage_content': canManageContent,
+        'pembina_names': pembinaNames,
+        'members_count': membersCount,
+      };
+}
+
 class SubjectRef {
   final int    id;
   final String name;
@@ -163,6 +212,7 @@ class User {
   final String? medicalHistory;
   final int?    heightCm;
   final int?    weightKg;
+  final List<OrganizationMembership> organizations;
   final List<ChildSummary> children;
 
   const User({
@@ -217,6 +267,7 @@ class User {
     this.medicalHistory,
     this.heightCm,
     this.weightKg,
+    this.organizations = const [],
     this.children = const [],
   });
 
@@ -280,6 +331,9 @@ class User {
       medicalHistory:    json['medical_history'] as String?,
       heightCm:          json['height_cm'] as int?,
       weightKg:          json['weight_kg'] as int?,
+      organizations:     (json['organizations'] as List<dynamic>? ?? [])
+                             .map((e) => OrganizationMembership.fromJson(e as Map<String, dynamic>))
+                             .toList(),
       children:          (json['children'] as List<dynamic>? ?? [])
                              .map((e) => ChildSummary.fromJson(e as Map<String, dynamic>))
                              .toList(),
@@ -309,6 +363,7 @@ class User {
     'parent_name':        parentName,
     'parent_phone':       parentPhone,
     'angkatan':           angkatan,
+    'organizations':      organizations.map((o) => o.toJson()).toList(),
     'children':           children.map((c) => {
       'id': c.id, 'name': c.name, 'class_name': c.className, 'photo_url': c.photoUrl,
     }).toList(),

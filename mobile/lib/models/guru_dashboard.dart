@@ -86,19 +86,27 @@ class WeeklyJournalGroup {
 class GuruMyExtracurricular {
   final int id;
   final String name;
+  final String unitType;
   final int membersCount;
   final String? contactPerson;
 
   const GuruMyExtracurricular({
     required this.id,
     required this.name,
+    this.unitType = 'ekstrakurikuler',
     required this.membersCount,
     this.contactPerson,
   });
 
+  bool get isOrganisasi =>
+      unitType == 'organisasi' ||
+      name.trim().toUpperCase() == 'OSIS' ||
+      name.trim().toUpperCase() == 'MPK';
+
   factory GuruMyExtracurricular.fromJson(Map<String, dynamic> json) => GuruMyExtracurricular(
     id: json['id'] as int,
     name: json['name'] as String,
+    unitType: json['unit_type'] as String? ?? 'ekstrakurikuler',
     membersCount: json['members_count'] as int? ?? 0,
     contactPerson: json['contact_person'] as String?,
   );

@@ -22,6 +22,7 @@ import 'guru_gate_verification_screen.dart';
 import 'guru_achievement_screen.dart';
 import 'guru_extracurricular_screen.dart';
 import '../humas/gallery_list_screen.dart';
+import '../../widgets/organization_honor_banner.dart';
 
 class GuruHomeScreen extends StatefulWidget {
   const GuruHomeScreen({super.key});
@@ -44,7 +45,10 @@ class _GuruHomeScreenState extends State<GuruHomeScreen> {
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final data = await GuruService.getDashboard();
+      final dashFuture = GuruService.getDashboard();
+      final meFuture = context.read<AuthProvider>().refreshMe();
+      final data = await dashFuture;
+      await meFuture;
       if (mounted) setState(() { _dashboard = data; _loading = false; });
     } catch (e) {
       if (mounted) setState(() { _error = e.toString(); _loading = false; });
@@ -135,6 +139,11 @@ class _GuruHomeScreenState extends State<GuruHomeScreen> {
                           ],
                         ),
                         _buildSubjectBadges(user),
+                        if (user != null && user.organizations.isNotEmpty)
+                          OrganizationInlineChips(
+                            organizations: user.organizations,
+                            isTeacher: true,
+                          ),
                       ],
                     ),
                   ),
@@ -142,6 +151,70 @@ class _GuruHomeScreenState extends State<GuruHomeScreen> {
               ),
             ),
             const SizedBox(height: 14),
+
+            // ─── Kartu Eksklusif Pembina OSIS / MPK (Paling Depan) ────────
+            if (user != null && user.organizations.isNotEmpty) ...[
+              OrganizationHonorBanner(
+                user: user,
+                onTapOrganization: (org) => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => GuruExtracurricularScreen(
+                      initialExtracurricularId: org.extracurricularId,
+                    ),
+                  ),
+                ),
+                footerWidget: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => GuruExtracurricularScreen(
+                              initialExtracurricularId:
+                                  user.organizations.first.extracurricularId,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.fact_check_outlined, size: 15),
+                        label: const Text(
+                          'Kelola Organisasi',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFD97706),
+                          foregroundColor: const Color(0xFF071636),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _showPendingExtraMembersModal(context),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFFDE68A),
+                          side: const BorderSide(color: Color(0x80FDE68A)),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: const Text(
+                          'Persetujuan Anggota',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
 
             // ─── Stat Cards / Loading / Error ────────────────────────────
             if (_loading)
@@ -363,7 +436,8 @@ class _GuruHomeScreenState extends State<GuruHomeScreen> {
   }
 
   Widget _buildPembinaBanner(GuruDashboard data) {
-    if (data.myExtracurriculars.isEmpty) return const SizedBox.shrink();
+    final extraOnly = data.myExtracurriculars.where((e) => !e.isOrganisasi).toList();
+    if (extraOnly.isEmpty) return const SizedBox.shrink();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -382,7 +456,7 @@ class _GuruHomeScreenState extends State<GuruHomeScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Pembina Ekstrakurikuler (${data.myExtracurriculars.length})',
+                  'Pembina Ekstrakurikuler (${extraOnly.length})',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -396,7 +470,7 @@ class _GuruHomeScreenState extends State<GuruHomeScreen> {
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: data.myExtracurriculars.map((e) => GestureDetector(
+            children: extraOnly.map((e) => GestureDetector(
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
