@@ -29,15 +29,15 @@
                     </td>
                     <td class="piagam-kop-center">
                         @if(!empty($assets['aksara1Data']))
-                            <div class="piagam-kop-aksara"><img src="{{ $assets['aksara1Data'] }}" style="height: 22px; width: auto;" alt=""></div>
+                            <div class="piagam-kop-aksara"><img src="{{ $assets['aksara1Data'] }}" style="height: 29px; width: auto;" alt=""></div>
                         @endif
                         <div class="piagam-kop-pemprov">PEMERINTAH PROVINSI BALI</div>
                         @if(!empty($assets['aksara2Data']))
-                            <div class="piagam-kop-aksara"><img src="{{ $assets['aksara2Data'] }}" style="height: 22px; width: auto;" alt=""></div>
+                            <div class="piagam-kop-aksara"><img src="{{ $assets['aksara2Data'] }}" style="height: 29px; width: auto;" alt=""></div>
                         @endif
                         <div class="piagam-kop-sekolah">SMA NEGERI 1 GIANYAR</div>
                         @if(!empty($assets['aksara3Data']))
-                            <div class="piagam-kop-aksara"><img src="{{ $assets['aksara3Data'] }}" style="height: 17px; width: auto;" alt=""></div>
+                            <div class="piagam-kop-aksara"><img src="{{ $assets['aksara3Data'] }}" style="height: 22px; width: auto;" alt=""></div>
                         @endif
                         <div class="piagam-kop-alamat">Jalan Ratna, Tegal Tugu Gianyar (80511), Telepon : (0361) 943034</div>
                         <div class="piagam-kop-kontak">Laman : www.sman1-gianyar.sch.id, Pos-el : sman1.gianyar1963@gmail.com</div>

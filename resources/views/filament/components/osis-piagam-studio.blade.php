@@ -175,66 +175,66 @@
             position: absolute; top: 255px; left: 406px; width: 310px; height: auto; opacity: 0.08; z-index: 2; pointer-events: none;
         }
         .piagam-preview-stage .piagam-content {
-            position: relative; z-index: 5; text-align: center; padding: 36px 96px 0 96px;
+            position: relative; z-index: 5; text-align: center; padding: 26px 70px 0 70px;
         }
-        .piagam-preview-stage .piagam-kop-wrap { width: 710px; margin: 0 auto; text-align: center; }
+        .piagam-preview-stage .piagam-kop-wrap { width: 780px; margin: 0 auto; text-align: center; }
         .piagam-preview-stage table.piagam-kop-table { width: 100%; border-collapse: collapse; margin: 0 auto; border: none; }
         .piagam-preview-stage table.piagam-kop-table td { border: none; padding: 0; vertical-align: middle; background: transparent; }
-        .piagam-preview-stage td.piagam-kop-logo-left { width: 96px; text-align: right; padding-right: 12px; }
-        .piagam-preview-stage td.piagam-kop-logo-right { width: 96px; text-align: left; padding-left: 12px; }
+        .piagam-preview-stage td.piagam-kop-logo-left { width: 102px; text-align: right; padding-right: 12px; }
+        .piagam-preview-stage td.piagam-kop-logo-right { width: 102px; text-align: left; padding-left: 12px; }
         .piagam-preview-stage td.piagam-kop-logo-left img,
-        .piagam-preview-stage td.piagam-kop-logo-right img { width: auto; max-width: 84px; height: 88px; display: inline-block; }
+        .piagam-preview-stage td.piagam-kop-logo-right img { width: auto; max-width: 92px; height: 98px; display: inline-block; }
         .piagam-preview-stage td.piagam-kop-center {
             text-align: center; font-family: Arial, Helvetica, 'DejaVu Sans', sans-serif; color: #000000; line-height: 1.08;
         }
         .piagam-preview-stage .piagam-kop-aksara { margin: 1px 0 0 0; line-height: 1; text-align: center; }
         .piagam-preview-stage .piagam-kop-aksara img { display: inline-block; vertical-align: middle; }
         .piagam-preview-stage .piagam-kop-pemprov {
-            font-size: 16px; font-weight: normal; letter-spacing: 0.4px; color: #000000; margin: 1px 0 2px 0; text-transform: uppercase;
+            font-size: 19px; font-weight: normal; letter-spacing: 0.4px; color: #000000; margin: 1px 0 2px 0; text-transform: uppercase;
         }
         .piagam-preview-stage .piagam-kop-sekolah {
-            font-size: 23px; font-weight: bold; letter-spacing: 0.7px; color: #000000; margin: 1px 0 2px 0; text-transform: uppercase;
+            font-size: 27.5px; font-weight: bold; letter-spacing: 0.7px; color: #000000; margin: 1px 0 2px 0; text-transform: uppercase;
         }
-        .piagam-preview-stage .piagam-kop-alamat { font-size: 12px; color: #000000; margin-top: 1px; line-height: 1.22; }
-        .piagam-preview-stage .piagam-kop-kontak { font-size: 11.5px; color: #000000; line-height: 1.22; }
-        .piagam-preview-stage .piagam-kop-npsn { font-size: 12px; color: #000000; letter-spacing: 0.3px; margin-top: 1px; }
-        .piagam-preview-stage .piagam-kop-line { margin-top: 5px; border-top: 3px solid #000000; height: 0; width: 100%; }
+        .piagam-preview-stage .piagam-kop-alamat { font-size: 13.5px; color: #000000; margin-top: 1px; line-height: 1.22; }
+        .piagam-preview-stage .piagam-kop-kontak { font-size: 13px; color: #000000; line-height: 1.22; }
+        .piagam-preview-stage .piagam-kop-npsn { font-size: 13.5px; color: #000000; letter-spacing: 0.3px; margin-top: 1px; }
+        .piagam-preview-stage .piagam-kop-line { margin-top: 5px; border-top: 3.5px solid #000000; height: 0; width: 100%; }
         .piagam-preview-stage .piagam-title {
-            margin-top: 10px; font-size: 25.5px; font-weight: bold; letter-spacing: 0.9px; color: #111827; line-height: 1.15; text-align: center;
+            margin-top: 10px; font-size: 33px; font-weight: bold; letter-spacing: 1px; color: #111827; line-height: 1.15; text-align: center;
         }
         .piagam-preview-stage .piagam-number {
-            margin-top: 4px; font-size: 12.5px; font-weight: bold; color: #111827; letter-spacing: 0.3px; text-align: center;
+            margin-top: 4px; font-size: 15px; font-weight: bold; color: #111827; letter-spacing: 0.3px; text-align: center;
         }
         .piagam-preview-stage .piagam-divider-wrap {
             margin-top: 6px; text-align: center;
         }
         .piagam-preview-stage .piagam-divider-img {
-            width: 260px; height: auto; display: block; margin: 0 auto;
+            width: 300px; height: auto; display: block; margin: 0 auto;
         }
         .piagam-preview-stage .piagam-label-italic {
-            font-size: 15px; font-style: italic; color: #1F2937; text-align: center;
+            font-size: 18.5px; font-style: italic; color: #1F2937; text-align: center;
         }
         .piagam-preview-stage .piagam-recipient {
-            margin-top: 6px; font-size: 27px; font-weight: bold; color: #781828; line-height: 1.2; text-align: center;
+            margin-top: 6px; font-size: 34px; font-weight: bold; color: #781828; line-height: 1.18; text-align: center;
         }
         .piagam-preview-stage .piagam-role {
-            margin: 5px auto 0 auto; max-width: 740px; font-size: 15.5px; font-weight: bold; color: #781828; line-height: 1.3; text-align: center;
+            margin: 6px auto 0 auto; max-width: 840px; font-size: 20.5px; font-weight: bold; color: #781828; line-height: 1.28; text-align: center;
         }
         .piagam-preview-stage .piagam-desc {
-            margin: 12px auto 0 auto; max-width: 730px; font-size: 13px; font-style: italic; color: #374151; line-height: 1.5; text-align: center;
+            margin: 12px auto 0 auto; max-width: 820px; font-size: 15.5px; font-style: italic; color: #374151; line-height: 1.48; text-align: center;
         }
         .piagam-preview-stage .piagam-sign {
-            margin-top: 18px; font-size: 13px; color: #1F2937; line-height: 1.4; text-align: center;
+            margin-top: 18px; font-size: 15px; color: #1F2937; line-height: 1.38; text-align: center;
         }
         .piagam-preview-stage .piagam-sign-inner {
-            position: relative; display: block; width: 320px; margin: 0 auto; text-align: center;
+            position: relative; display: block; width: 380px; margin: 0 auto; text-align: center;
         }
         .piagam-preview-stage .piagam-sign-text {
             position: relative; z-index: 6;
         }
-        .piagam-preview-stage .piagam-ttd-spacer { height: 52px; }
+        .piagam-preview-stage .piagam-ttd-spacer { height: 54px; }
         .piagam-preview-stage .piagam-ttd-overlay {
-            position: absolute; top: 8px; left: 18px; width: 245px; height: auto; z-index: 20; pointer-events: none;
+            position: absolute; top: 8px; left: 34px; width: 260px; height: auto; z-index: 20; pointer-events: none;
         }
         .piagam-preview-stage .piagam-kepsek-name { font-weight: bold; color: #111827; text-align: center; }
         .piagam-preview-stage .piagam-kepsek-nip { font-weight: bold; color: #111827; text-align: center; }

@@ -56,10 +56,10 @@
             position: relative;
             z-index: 5;
             text-align: center;
-            padding: 36px 96px 0 96px;
+            padding: 26px 70px 0 70px;
         }
         .piagam-kop-wrap {
-            width: 710px;
+            width: 780px;
             margin: 0 auto;
             text-align: center;
         }
@@ -76,20 +76,20 @@
             background: transparent;
         }
         td.piagam-kop-logo-left {
-            width: 96px;
+            width: 102px;
             text-align: right;
             padding-right: 12px;
         }
         td.piagam-kop-logo-right {
-            width: 96px;
+            width: 102px;
             text-align: left;
             padding-left: 12px;
         }
         td.piagam-kop-logo-left img,
         td.piagam-kop-logo-right img {
             width: auto;
-            max-width: 84px;
-            height: 88px;
+            max-width: 92px;
+            height: 98px;
             display: inline-block;
         }
         td.piagam-kop-center {
@@ -108,7 +108,7 @@
             vertical-align: middle;
         }
         .piagam-kop-pemprov {
-            font-size: 16px;
+            font-size: 19px;
             font-weight: normal;
             letter-spacing: 0.4px;
             color: #000000;
@@ -116,7 +116,7 @@
             text-transform: uppercase;
         }
         .piagam-kop-sekolah {
-            font-size: 23px;
+            font-size: 27.5px;
             font-weight: bold;
             letter-spacing: 0.7px;
             color: #000000;
@@ -124,39 +124,39 @@
             text-transform: uppercase;
         }
         .piagam-kop-alamat {
-            font-size: 12px;
+            font-size: 13.5px;
             color: #000000;
             margin-top: 1px;
             line-height: 1.22;
         }
         .piagam-kop-kontak {
-            font-size: 11.5px;
+            font-size: 13px;
             color: #000000;
             line-height: 1.22;
         }
         .piagam-kop-npsn {
-            font-size: 12px;
+            font-size: 13.5px;
             color: #000000;
             letter-spacing: 0.3px;
             margin-top: 1px;
         }
         .piagam-kop-line {
             margin-top: 5px;
-            border-top: 3px solid #000000;
+            border-top: 3.5px solid #000000;
             height: 0;
             width: 100%;
         }
         .piagam-title {
             margin-top: 10px;
-            font-size: 25.5px;
+            font-size: 33px;
             font-weight: bold;
-            letter-spacing: 0.9px;
+            letter-spacing: 1px;
             color: #111827;
             line-height: 1.15;
         }
         .piagam-number {
             margin-top: 4px;
-            font-size: 12.5px;
+            font-size: 15px;
             font-weight: bold;
             color: #111827;
             letter-spacing: 0.3px;
@@ -166,49 +166,49 @@
             text-align: center;
         }
         .piagam-divider-img {
-            width: 260px;
+            width: 300px;
             height: auto;
             display: inline-block;
         }
         .piagam-label-italic {
-            font-size: 15px;
+            font-size: 18.5px;
             font-style: italic;
             color: #1F2937;
         }
         .piagam-recipient {
             margin-top: 6px;
-            font-size: 27px;
+            font-size: 34px;
             font-weight: bold;
             color: #781828;
-            line-height: 1.2;
+            line-height: 1.18;
         }
         .piagam-role {
-            margin: 5px auto 0 auto;
-            max-width: 740px;
-            font-size: 15.5px;
+            margin: 6px auto 0 auto;
+            max-width: 840px;
+            font-size: 20.5px;
             font-weight: bold;
             color: #781828;
-            line-height: 1.3;
+            line-height: 1.28;
         }
         .piagam-desc {
             margin: 12px auto 0 auto;
-            max-width: 730px;
-            font-size: 13px;
+            max-width: 820px;
+            font-size: 15.5px;
             font-style: italic;
             color: #374151;
-            line-height: 1.5;
+            line-height: 1.48;
         }
         .piagam-sign {
             margin-top: 18px;
-            font-size: 13px;
+            font-size: 15px;
             color: #1F2937;
-            line-height: 1.4;
+            line-height: 1.38;
             text-align: center;
         }
         .piagam-sign-inner {
             position: relative;
             display: block;
-            width: 320px;
+            width: 380px;
             margin: 0 auto;
             text-align: center;
         }
@@ -217,13 +217,13 @@
             z-index: 6;
         }
         .piagam-ttd-spacer {
-            height: 52px;
+            height: 54px;
         }
         .piagam-ttd-overlay {
             position: absolute;
             top: 8px;
-            left: 18px;
-            width: 245px;
+            left: 34px;
+            width: 260px;
             height: auto;
             z-index: 20;
         }
