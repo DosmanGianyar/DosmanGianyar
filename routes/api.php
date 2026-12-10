@@ -331,6 +331,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/verify', [WebDosmanIntegrationController::class, 'verifyLogin']);
         Route::get('/extracurricular-managers', [WebDosmanIntegrationController::class, 'extracurricularManagers']);
         Route::get('/extracurriculars', [WebDosmanIntegrationController::class, 'extracurriculars']);
+        Route::get('/student-org/{type}', [WebDosmanIntegrationController::class, 'studentOrganization'])
+            ->whereIn('type', ['osis', 'mpk']);
         Route::get('/staff', [WebDosmanIntegrationController::class, 'staffDirectory']);
     });
 });
