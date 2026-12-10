@@ -23,6 +23,103 @@ class DapodikSyncService
         'admin_humas', 'admin_perpustakaan', 'admin_prestasi', 'admin_reset_password',
     ];
 
+    private const GTK_FIELD_LABELS = [
+        'dapodik_id'        => 'PTK ID Dapodik',
+        'name'              => 'Nama Lengkap',
+        'nip'               => 'NIP',
+        'nuptk'             => 'NUPTK',
+        'nik'               => 'NIK',
+        'gender'            => 'Jenis Kelamin',
+        'birth_place'       => 'Tempat Lahir',
+        'birth_date'        => 'Tanggal Lahir',
+        'religion'          => 'Agama',
+        'employment_status' => 'Status Kepegawaian',
+        'rank_grade'        => 'Pangkat/Golongan',
+        'ptk_type'          => 'Jenis PTK',
+        'last_education'    => 'Pendidikan Terakhir',
+        'study_field'       => 'Bidang Studi',
+        'tmt_date'          => 'TMT Pengangkatan',
+        'address'           => 'Alamat',
+        'position'          => 'Jabatan',
+        'subject'           => 'Mata Pelajaran',
+        'email'             => 'Email',
+        'phone'             => 'No. HP',
+    ];
+
+    private const CLASS_FIELD_LABELS = [
+        'dapodik_id'          => 'ID Rombel Dapodik',
+        'grade'               => 'Tingkat',
+        'curriculum'          => 'Kurikulum',
+        'semester_id'         => 'Semester',
+        'room_name'           => 'Ruang Kelas',
+        'major'               => 'Jurusan',
+        'homeroom_teacher_id' => 'Wali Kelas',
+    ];
+
+    private const STUDENT_FIELD_LABELS = [
+        'dapodik_id'            => 'ID Dapodik',
+        'dapodik_registrasi_id' => 'ID Registrasi Dapodik',
+        'name'                  => 'Nama Lengkap',
+        'nis'                   => 'NIS',
+        'nisn'                  => 'NISN',
+        'gender'                => 'Jenis Kelamin',
+        'class_id'              => 'Kelas',
+        'email'                 => 'Email',
+        'phone'                 => 'No. HP',
+        'nik'                   => 'NIK',
+        'no_kk'                 => 'No. KK',
+        'birth_certificate_no'  => 'No. Akta Lahir',
+        'birth_place'           => 'Tempat Lahir',
+        'birth_date'            => 'Tanggal Lahir',
+        'religion'              => 'Agama',
+        'address'               => 'Alamat',
+        'rt_rw'                 => 'RT/RW',
+        'kelurahan'             => 'Desa/Kelurahan',
+        'kecamatan'             => 'Kecamatan',
+        'kabupaten'             => 'Kabupaten',
+        'postal_code'           => 'Kode Pos',
+        'home_latitude'         => 'Lintang Rumah',
+        'home_longitude'        => 'Bujur Rumah',
+        'residence_status'      => 'Jenis Tinggal',
+        'transportation'        => 'Alat Transportasi',
+        'distance_km'           => 'Jarak Rumah (km)',
+        'travel_time_minutes'   => 'Waktu Tempuh (menit)',
+        'child_order'           => 'Anak Ke-',
+        'siblings_count'        => 'Jumlah Saudara',
+        'height_cm'             => 'Tinggi Badan (cm)',
+        'weight_kg'             => 'Berat Badan (kg)',
+        'special_needs'         => 'Kebutuhan Khusus',
+        'registration_type'     => 'Jenis Pendaftaran',
+        'curriculum'            => 'Kurikulum',
+        'prev_school_name'      => 'Sekolah Asal',
+        'prev_sttb_no'          => 'No. Seri Ijazah',
+        'prev_exam_no'          => 'No. Peserta Ujian',
+        'admission_date'        => 'Tanggal Masuk Sekolah',
+        'is_kip_recipient'      => 'Penerima KIP',
+        'kip_number'            => 'Nomor KIP',
+        'kip_name'              => 'Nama pada KIP',
+        'is_kps_recipient'      => 'Penerima KPS',
+        'kps_number'            => 'Nomor KPS',
+        'is_pip_eligible'       => 'Layak PIP',
+        'pip_eligible_reason'   => 'Alasan Layak PIP',
+        'father_name'           => 'Nama Ayah',
+        'father_nik'            => 'NIK Ayah',
+        'father_job'            => 'Pekerjaan Ayah',
+        'father_education'      => 'Pendidikan Ayah',
+        'father_income'         => 'Penghasilan Ayah',
+        'mother_name'           => 'Nama Ibu',
+        'mother_nik'            => 'NIK Ibu',
+        'mother_job'            => 'Pekerjaan Ibu',
+        'mother_education'      => 'Pendidikan Ibu',
+        'mother_income'         => 'Penghasilan Ibu',
+        'guardian_name'         => 'Nama Wali',
+        'guardian_nik'          => 'NIK Wali',
+        'guardian_job'          => 'Pekerjaan Wali',
+        'guardian_education'    => 'Pendidikan Wali',
+        'guardian_income'       => 'Penghasilan Wali',
+        'parent_name'           => 'Nama Orang Tua',
+    ];
+
     public function filterRegularRombel(array $rombelRows): array
     {
         return array_values(array_filter($rombelRows, function ($row) {
@@ -156,6 +253,7 @@ class DapodikSyncService
         $ptkIdMap = [];
         $warnings = [];
         $errors = [];
+        $changeDetails = [];
 
         $staffList = User::whereIn('role', self::STAFF_ROLES)->get()->all();
 
@@ -170,7 +268,8 @@ class DapodikSyncService
             &$skipped,
             &$ptkIdMap,
             &$warnings,
-            &$errors
+            &$errors,
+            &$changeDetails
         ) {
             foreach ($gtkRows as $row) {
                 if (! is_array($row)) {
@@ -278,6 +377,15 @@ class DapodikSyncService
                     }
 
                     if (! empty($changes)) {
+                        $diffs = $this->buildFieldDiffs($existing, $changes, self::GTK_FIELD_LABELS);
+                        $changeDetails[] = [
+                            'entity_type' => 'GTK',
+                            'action'      => $this->resolveUpdateAction($diffs),
+                            'name'        => $existing->name,
+                            'identifier'  => $existing->nip ?: ($existing->nuptk ?: ($existing->nik ?: '-')),
+                            'diffs'       => $diffs,
+                        ];
+
                         if (! $dryRun) {
                             $existing->update($changes);
                         }
@@ -336,6 +444,40 @@ class DapodikSyncService
                             $ptkIdMap[$ptkId] = $newStaff->id;
                         }
                     }
+                    $newGtkDiffs = [
+                        [
+                            'field' => 'role',
+                            'label' => 'Peran Akun',
+                            'from'  => '(belum ada di SIMAK)',
+                            'to'    => strtoupper($targetRole),
+                            'kind'  => 'created',
+                        ],
+                    ];
+                    if ($positionCandidate) {
+                        $newGtkDiffs[] = [
+                            'field' => 'position',
+                            'label' => 'Jabatan',
+                            'from'  => '(kosong)',
+                            'to'    => $positionCandidate,
+                            'kind'  => 'created',
+                        ];
+                    }
+                    if ($studyField) {
+                        $newGtkDiffs[] = [
+                            'field' => 'study_field',
+                            'label' => 'Bidang Studi',
+                            'from'  => '(kosong)',
+                            'to'    => $studyField,
+                            'kind'  => 'created',
+                        ];
+                    }
+                    $changeDetails[] = [
+                        'entity_type' => 'GTK',
+                        'action'      => 'Baru',
+                        'name'        => $name,
+                        'identifier'  => $fields['nip'] ?? ($nuptk ?: ($nik ?: '-')),
+                        'diffs'       => $newGtkDiffs,
+                    ];
                     $created++;
                 }
             }
@@ -348,14 +490,15 @@ class DapodikSyncService
         }
 
         return [
-            'gtk_total'  => count($gtkRows),
-            'created'    => $created,
-            'updated'    => $updated,
-            'unchanged'  => $unchanged,
-            'skipped'    => $skipped,
-            'ptk_id_map' => $ptkIdMap,
-            'warnings'   => $warnings,
-            'errors'     => $errors,
+            'gtk_total'      => count($gtkRows),
+            'created'        => $created,
+            'updated'        => $updated,
+            'unchanged'      => $unchanged,
+            'skipped'        => $skipped,
+            'ptk_id_map'     => $ptkIdMap,
+            'warnings'       => $warnings,
+            'errors'         => $errors,
+            'change_details' => $changeDetails,
         ];
     }
 
@@ -368,6 +511,7 @@ class DapodikSyncService
     ): array {
         $regularRombels = $this->filterRegularRombel($rombelRows);
         $allClasses = SchoolClass::all()->all();
+        $teacherIdNameMap = User::whereIn('role', self::STAFF_ROLES)->pluck('name', 'id')->all();
         $existingRooms = Room::all()->pluck('name')->map(fn ($n) => strtolower(trim((string) $n)))->all();
         $seenRooms = array_flip($existingRooms);
 
@@ -381,6 +525,7 @@ class DapodikSyncService
         $newRombelIds = [];
         $newRombelNames = [];
         $warnings = [];
+        $changeDetails = [];
 
         foreach ($regularRombels as $row) {
             $name = trim((string) ($row['nama'] ?? ''));
@@ -454,6 +599,9 @@ class DapodikSyncService
                 if ($rombelId !== '' && $existingClass->dapodik_id !== $rombelId) {
                     $classUpdates['dapodik_id'] = $rombelId;
                 }
+                if ($grade !== null && trim((string) $existingClass->grade) === '') {
+                    $classUpdates['grade'] = $grade;
+                }
                 if ($curriculum !== null && $existingClass->curriculum !== $curriculum) {
                     $classUpdates['curriculum'] = $curriculum;
                 }
@@ -471,12 +619,48 @@ class DapodikSyncService
                     $homeroomUpdated++;
                 }
 
-                if (! empty($classUpdates) && ! $dryRun) {
-                    $existingClass->update($classUpdates);
+                if (! empty($classUpdates)) {
+                    $diffs = $this->buildFieldDiffs($existingClass, $classUpdates, self::CLASS_FIELD_LABELS, [], $teacherIdNameMap);
+                    $changeDetails[] = [
+                        'entity_type' => 'Kelas',
+                        'action'      => $this->resolveUpdateAction($diffs),
+                        'name'        => $existingClass->name,
+                        'identifier'  => 'Tingkat ' . ($grade ?: ($existingClass->grade ?: '-')),
+                        'diffs'       => $diffs,
+                    ];
+
+                    if (! $dryRun) {
+                        $existingClass->update($classUpdates);
+                    }
                 }
             } else {
                 $created++;
                 $newClassNames[] = $name;
+                $newClassDiffs = [
+                    [
+                        'field' => 'name',
+                        'label' => 'Nama Kelas',
+                        'from'  => '(belum ada di SIMAK)',
+                        'to'    => $name,
+                        'kind'  => 'created',
+                    ],
+                ];
+                if ($matchedTeacherId) {
+                    $newClassDiffs[] = [
+                        'field' => 'homeroom_teacher_id',
+                        'label' => 'Wali Kelas',
+                        'from'  => '(kosong)',
+                        'to'    => $teacherIdNameMap[$matchedTeacherId] ?? ('#' . $matchedTeacherId),
+                        'kind'  => 'created',
+                    ];
+                }
+                $changeDetails[] = [
+                    'entity_type' => 'Kelas',
+                    'action'      => 'Baru',
+                    'name'        => $name,
+                    'identifier'  => 'Tingkat ' . ($grade ?: '-'),
+                    'diffs'       => $newClassDiffs,
+                ];
 
                 if ($dryRun) {
                     $newRombelNames[strtolower($name)] = $name;
@@ -525,6 +709,7 @@ class DapodikSyncService
             'new_rombel_ids'   => $newRombelIds,
             'new_rombel_names' => $newRombelNames,
             'warnings'         => array_values(array_unique($warnings)),
+            'change_details'   => $changeDetails,
         ];
     }
 
@@ -837,7 +1022,7 @@ class DapodikSyncService
     ): array {
         $gtkSummary = $syncGtk
             ? $this->syncGtk($gtkRows, $overwriteContact, true)
-            : ['gtk_total' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'ptk_id_map' => [], 'warnings' => [], 'errors' => []];
+            : ['gtk_total' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'ptk_id_map' => [], 'warnings' => [], 'errors' => [], 'change_details' => []];
 
         $classSummary = $this->syncClasses($rombelRows, $syncHomeroom, true, $gtkSummary['ptk_id_map'], $syncRooms);
         $subjectSummary = $syncSubjects
@@ -851,6 +1036,7 @@ class DapodikSyncService
 
         $students = $this->deduplicateStudents($pdRows, $regularRombelIds);
         $allClasses = SchoolClass::all()->all();
+        $classIdNameMap = $this->buildClassIdNameMap($allClasses);
 
         $toCreate = 0;
         $toUpdate = 0;
@@ -858,6 +1044,7 @@ class DapodikSyncService
         $unchanged = 0;
         $skipped = 0;
         $sampleChanges = [];
+        $studentChangeDetails = [];
         $pulledNisns = [];
         $pulledNis = [];
 
@@ -885,12 +1072,31 @@ class DapodikSyncService
                 }
 
                 $toCreate++;
+                $targetClassName = $mapped['rombel_name']
+                    ?: ($mapped['class_id'] ? ($classIdNameMap[(int) $mapped['class_id']] ?? '-') : '-');
+
+                $studentChangeDetails[] = [
+                    'entity_type' => 'Siswa',
+                    'action'      => 'Baru',
+                    'name'        => $mapped['name'],
+                    'identifier'  => $mapped['nisn'] ? ('NISN ' . $mapped['nisn']) : ($mapped['nis'] ? ('NIS ' . $mapped['nis']) : '-'),
+                    'diffs'       => [
+                        [
+                            'field' => 'class_id',
+                            'label' => 'Kelas',
+                            'from'  => '(belum ada di SIMAK)',
+                            'to'    => $targetClassName,
+                            'kind'  => 'created',
+                        ],
+                    ],
+                ];
+
                 if (count($sampleChanges) < 20) {
                     $sampleChanges[] = [
                         'action' => 'Baru',
                         'nisn'   => $mapped['nisn'] ?: '-',
                         'name'   => $mapped['name'],
-                        'detail' => 'Kelas: ' . ($mapped['rombel_name'] ?: '-'),
+                        'detail' => 'Kelas: ' . $targetClassName,
                     ];
                 }
                 continue;
@@ -910,6 +1116,26 @@ class DapodikSyncService
 
             if (! empty($changes) || $newRombelName !== null) {
                 $toUpdate++;
+                $diffs = $this->buildFieldDiffs($existing, $changes, self::STUDENT_FIELD_LABELS, $classIdNameMap);
+                if ($newRombelName !== null && ! isset($changes['class_id'])) {
+                    $oldClassName = $existing->class_id ? ($classIdNameMap[(int) $existing->class_id] ?? '(kosong)') : '(kosong)';
+                    $diffs[] = [
+                        'field' => 'class_id',
+                        'label' => self::STUDENT_FIELD_LABELS['class_id'] ?? 'Kelas',
+                        'from'  => $oldClassName,
+                        'to'    => $newRombelName,
+                        'kind'  => $oldClassName === '(kosong)' ? 'filled' : 'changed',
+                    ];
+                }
+
+                $studentChangeDetails[] = [
+                    'entity_type' => 'Siswa',
+                    'action'      => $this->resolveUpdateAction($diffs),
+                    'name'        => $existing->name,
+                    'identifier'  => $existing->nisn ? ('NISN ' . $existing->nisn) : ($mapped['nisn'] ? ('NISN ' . $mapped['nisn']) : '-'),
+                    'diffs'       => $diffs,
+                ];
+
                 if (count($sampleChanges) < 20) {
                     $changedKeys = array_keys($changes);
                     if ($newRombelName !== null && ! in_array('class_id', $changedKeys, true)) {
@@ -928,6 +1154,11 @@ class DapodikSyncService
         }
 
         $missing = $this->findMissingSimakStudents($pulledNisns, $pulledNis);
+        $allChangeDetails = array_merge(
+            $gtkSummary['change_details'] ?? [],
+            $classSummary['change_details'] ?? [],
+            $studentChangeDetails
+        );
 
         return [
             'gtk_total'           => $gtkSummary['gtk_total'],
@@ -951,6 +1182,7 @@ class DapodikSyncService
             'unchanged'           => $unchanged,
             'skipped'             => $skipped,
             'sample_changes'      => $sampleChanges,
+            'change_details'      => $allChangeDetails,
             'warnings'            => array_values(array_unique(array_merge($gtkSummary['warnings'], $classSummary['warnings']))),
             'missing_in_dapodik'  => $missing,
         ];
@@ -965,8 +1197,10 @@ class DapodikSyncService
         $skipped = 0;
         $errors = [];
         $warnings = [];
+        $changeDetails = [];
 
         $allClasses = SchoolClass::all()->all();
+        $classIdNameMap = $this->buildClassIdNameMap($allClasses);
         $classChangesToSyncChat = [];
 
         User::withoutEvents(function () use (
@@ -975,6 +1209,7 @@ class DapodikSyncService
             $rombelNameMap,
             $overwriteContact,
             $allClasses,
+            $classIdNameMap,
             &$created,
             &$updated,
             &$movedClass,
@@ -982,6 +1217,7 @@ class DapodikSyncService
             &$skipped,
             &$errors,
             &$warnings,
+            &$changeDetails,
             &$classChangesToSyncChat
         ) {
             foreach ($pdChunk as $row) {
@@ -1037,6 +1273,15 @@ class DapodikSyncService
                     }
 
                     if (! empty($changes)) {
+                        $diffs = $this->buildFieldDiffs($existing, $changes, self::STUDENT_FIELD_LABELS, $classIdNameMap);
+                        $changeDetails[] = [
+                            'entity_type' => 'Siswa',
+                            'action'      => $this->resolveUpdateAction($diffs),
+                            'name'        => $existing->name,
+                            'identifier'  => $existing->nisn ? ('NISN ' . $existing->nisn) : ($mapped['nisn'] ? ('NISN ' . $mapped['nisn']) : '-'),
+                            'diffs'       => $diffs,
+                        ];
+
                         $oldClassId = $existing->class_id ? (int) $existing->class_id : null;
                         $existing->update($changes);
                         $updated++;
@@ -1104,6 +1349,24 @@ class DapodikSyncService
                     $createdUser = User::create($payload);
                     $created++;
 
+                    $targetClassName = $mapped['rombel_name']
+                        ?: ($mapped['class_id'] ? ($classIdNameMap[(int) $mapped['class_id']] ?? '-') : '-');
+                    $changeDetails[] = [
+                        'entity_type' => 'Siswa',
+                        'action'      => 'Baru',
+                        'name'        => $createdUser->name,
+                        'identifier'  => $createdUser->nisn ? ('NISN ' . $createdUser->nisn) : ($createdUser->nis ? ('NIS ' . $createdUser->nis) : '-'),
+                        'diffs'       => [
+                            [
+                                'field' => 'class_id',
+                                'label' => 'Kelas',
+                                'from'  => '(belum ada di SIMAK)',
+                                'to'    => $targetClassName,
+                                'kind'  => 'created',
+                            ],
+                        ],
+                    ];
+
                     if ($createdUser->class_id) {
                         $classChangesToSyncChat[] = [
                             'user'         => $createdUser,
@@ -1119,13 +1382,14 @@ class DapodikSyncService
         }
 
         return [
-            'created'     => $created,
-            'updated'     => $updated,
-            'moved_class' => $movedClass,
-            'unchanged'   => $unchanged,
-            'skipped'     => $skipped,
-            'errors'      => $errors,
-            'warnings'    => $warnings,
+            'created'        => $created,
+            'updated'        => $updated,
+            'moved_class'    => $movedClass,
+            'unchanged'      => $unchanged,
+            'skipped'        => $skipped,
+            'errors'         => $errors,
+            'warnings'       => $warnings,
+            'change_details' => $changeDetails,
         ];
     }
 
@@ -1529,7 +1793,7 @@ class DapodikSyncService
 
         $trimmed = trim((string) $value);
 
-        return $trimmed === '' ? null : $trimmed;
+        return ($trimmed === '' || $trimmed === '-') ? null : $trimmed;
     }
 
     private function cleanIdentifier(mixed $value): ?string
@@ -1608,5 +1872,105 @@ class DapodikSyncService
     private function isDifferent(mixed $oldVal, mixed $newVal): bool
     {
         return trim((string) $oldVal) !== trim((string) $newVal);
+    }
+
+    /**
+     * @param  SchoolClass[]  $classes
+     * @return array<int, string>
+     */
+    private function buildClassIdNameMap(array $classes): array
+    {
+        $map = [];
+        foreach ($classes as $c) {
+            $map[(int) $c->id] = (string) $c->name;
+        }
+
+        return $map;
+    }
+
+    private function buildFieldDiffs(
+        object $existing,
+        array $changes,
+        array $labelMap,
+        array $classIdNameMap = [],
+        array $teacherIdNameMap = []
+    ): array {
+        $diffs = [];
+
+        foreach ($changes as $field => $newVal) {
+            $oldRaw = $existing->{$field} ?? null;
+            $from = $this->formatDiffValue($field, $oldRaw, $classIdNameMap, $teacherIdNameMap);
+            $to = $this->formatDiffValue($field, $newVal, $classIdNameMap, $teacherIdNameMap);
+
+            if ($from === $to) {
+                continue;
+            }
+
+            $diffs[] = [
+                'field' => (string) $field,
+                'label' => $labelMap[$field] ?? (string) $field,
+                'from'  => $from,
+                'to'    => $to,
+                'kind'  => $from === '(kosong)' ? 'filled' : 'changed',
+            ];
+        }
+
+        return $diffs;
+    }
+
+    private function resolveUpdateAction(array $diffs): string
+    {
+        if (empty($diffs)) {
+            return 'Berubah';
+        }
+
+        foreach ($diffs as $diff) {
+            if (($diff['kind'] ?? 'changed') !== 'filled') {
+                return 'Berubah';
+            }
+        }
+
+        return 'Dilengkapi';
+    }
+
+    private function formatDiffValue(
+        string $field,
+        mixed $value,
+        array $classIdNameMap = [],
+        array $teacherIdNameMap = []
+    ): string {
+        if ($value === null) {
+            return '(kosong)';
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d');
+        }
+
+        if (in_array($field, ['is_kip_recipient', 'is_kps_recipient', 'is_pip_eligible'], true)) {
+            return (bool) $value ? 'Ya' : 'Tidak';
+        }
+
+        if ($field === 'class_id') {
+            $id = (int) $value;
+            if ($id <= 0) {
+                return '(kosong)';
+            }
+
+            return $classIdNameMap[$id] ?? ('Kelas #' . $id);
+        }
+
+        if ($field === 'homeroom_teacher_id') {
+            $id = (int) $value;
+            if ($id <= 0) {
+                return '(kosong)';
+            }
+
+            return $teacherIdNameMap[$id] ?? ('Guru #' . $id);
+        }
+
+        $str = trim((string) $value);
+
+        return $str === '' ? '(kosong)' : $str;
     }
 }

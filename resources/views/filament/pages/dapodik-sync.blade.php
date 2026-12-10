@@ -215,30 +215,10 @@
                 </div>
             @endif
 
-            @if (! empty($previewResults['sample_changes']))
-                <div style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; overflow-x: auto; margin-bottom: 14px;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
-                        <thead>
-                            <tr style="background: #f8fafc; text-align: left; border-bottom: 1px solid #e5e7eb;">
-                                <th style="padding: 8px 12px;">Aksi</th>
-                                <th style="padding: 8px 12px;">NISN</th>
-                                <th style="padding: 8px 12px;">Nama Siswa</th>
-                                <th style="padding: 8px 12px;">Perubahan Field</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($previewResults['sample_changes'] as $sample)
-                                <tr style="border-bottom: 1px solid #f1f5f9;">
-                                    <td style="padding: 8px 12px; font-weight: 600;">{{ $sample['action'] }}</td>
-                                    <td style="padding: 8px 12px;"><code>{{ $sample['nisn'] }}</code></td>
-                                    <td style="padding: 8px 12px;">{{ $sample['name'] }}</td>
-                                    <td style="padding: 8px 12px; color: #475569;">{{ $sample['detail'] }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
+            @include('filament.pages.partials.dapodik-changes-table', [
+                'changes'   => $previewResults['change_details'] ?? [],
+                'isPreview' => true,
+            ])
 
             @if (! empty($previewResults['warnings']))
                 <div style="background: #fff; border: 1px solid #fed7aa; border-radius: 10px; padding: 12px; font-size: 12px; color: #9a3412; margin-bottom: 12px;">
@@ -302,6 +282,11 @@
                     <strong>Mata pelajaran baru yang dibuat:</strong> {{ implode(', ', $results['new_subject_names']) }}
                 </div>
             @endif
+
+            @include('filament.pages.partials.dapodik-changes-table', [
+                'changes'   => $results['change_details'] ?? [],
+                'isPreview' => false,
+            ])
 
             @if (! empty($results['errors']))
                 <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 12px; font-size: 12px; color: #991b1b; margin-bottom: 12px;">

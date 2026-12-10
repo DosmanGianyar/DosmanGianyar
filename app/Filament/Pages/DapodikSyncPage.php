@@ -276,13 +276,24 @@ class DapodikSyncPage extends Page
             if (! is_dir($tempDir)) {
                 mkdir($tempDir, 0755, true);
             }
-            $tempPath = $tempDir . '/dapodik_ws_' . (auth()->id() ?? 'cli') . '.json';
+            $userKey = auth()->id() ?? 'cli';
+            $tempPath = $tempDir . '/dapodik_ws_' . $userKey . '.json';
+            $changesLogPath = $tempDir . '/dapodik_ws_changes_' . $userKey . '.jsonl';
+            @unlink($changesLogPath);
+
+            $initialChanges = array_merge(
+                $gtkSummary['change_details'] ?? [],
+                $classSummary['change_details'] ?? []
+            );
+            $this->appendChangeDetailsLog($changesLogPath, $initialChanges);
+
             file_put_contents($tempPath, json_encode([
                 'rombel_id_map'     => $classSummary['rombel_id_map'],
                 'rombel_name_map'   => $classSummary['rombel_name_map'],
                 'overwrite_contact' => $config['overwrite_contact'],
                 'pulled_nisns'      => array_values(array_unique($pulledNisns)),
                 'pulled_nis'        => array_values(array_unique($pulledNis)),
+                'changes_log_path'  => $changesLogPath,
                 'rows'              => $students,
             ]));
 
@@ -360,9 +371,89 @@ class DapodikSyncPage extends Page
         $this->errorsList = array_merge($this->errorsList, $chunkResult['errors']);
         $this->warningsList = array_values(array_unique(array_merge($this->warningsList, $chunkResult['warnings'])));
 
+        if (! empty($stored['changes_log_path']) && ! empty($chunkResult['change_details'])) {
+            $this->appendChangeDetailsLog((string) $stored['changes_log_path'], $chunkResult['change_details']);
+        }
+
         if ($this->processedRows >= $this->totalRows || empty($chunk)) {
             $this->finishSync($stored);
         }
+    }
+
+    public function downloadChangesCsv(): ?StreamedResponse
+    {
+        $changes = $this->results['change_details']
+            ?? $this->previewResults['change_details']
+            ?? [];
+
+        if (empty($changes)) {
+            Notification::make()
+                ->title('Tidak ada perbedaan data untuk diunduh')
+                ->warning()
+                ->send();
+            return null;
+        }
+
+        $filename = 'daftar-perubahan-dapodik-' . date('Ymd-His') . '.csv';
+
+        return response()->streamDownload(function () use ($changes) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, [
+                'No',
+                'Kategori',
+                'Status Perubahan',
+                'Atas Nama',
+                'Identitas',
+                'Data / Kolom Berbeda',
+                'Data di SIMAK (Lama)',
+                'Data dari Dapodik (Baru)',
+                'Keterangan',
+            ]);
+
+            $no = 1;
+            foreach ($changes as $entry) {
+                $diffs = $entry['diffs'] ?? [];
+                if (empty($diffs)) {
+                    fputcsv($handle, [
+                        $no++,
+                        $this->sanitizeCsvCell((string) ($entry['entity_type'] ?? '-')),
+                        $this->sanitizeCsvCell((string) ($entry['action'] ?? '-')),
+                        $this->sanitizeCsvCell((string) ($entry['name'] ?? '-')),
+                        $this->sanitizeCsvCell((string) ($entry['identifier'] ?? '-')),
+                        '-',
+                        '-',
+                        '-',
+                        '-',
+                    ]);
+                    continue;
+                }
+
+                foreach ($diffs as $diff) {
+                    $kindLabel = match ($diff['kind'] ?? 'changed') {
+                        'created' => 'Data baru ditambahkan ke SIMAK',
+                        'filled'  => 'SIMAK kosong, diisi otomatis dari Dapodik',
+                        default   => 'Data berbeda, diperbarui dari Dapodik',
+                    };
+
+                    fputcsv($handle, [
+                        $no++,
+                        $this->sanitizeCsvCell((string) ($entry['entity_type'] ?? '-')),
+                        $this->sanitizeCsvCell((string) ($entry['action'] ?? '-')),
+                        $this->sanitizeCsvCell((string) ($entry['name'] ?? '-')),
+                        $this->sanitizeCsvCell((string) ($entry['identifier'] ?? '-')),
+                        $this->sanitizeCsvCell((string) ($diff['label'] ?? $diff['field'] ?? '-')),
+                        $this->sanitizeCsvCell((string) ($diff['from'] ?? '-')),
+                        $this->sanitizeCsvCell((string) ($diff['to'] ?? '-')),
+                        $kindLabel,
+                    ]);
+                }
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     public function downloadMissingStudentsCsv(): ?StreamedResponse
@@ -415,6 +506,19 @@ class DapodikSyncPage extends Page
             $this->tempDataPath = '';
         }
 
+        $changeDetails = [];
+        $changesLogPath = (string) ($stored['changes_log_path'] ?? '');
+        if ($changesLogPath !== '' && file_exists($changesLogPath)) {
+            $lines = file($changesLogPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+            foreach ($lines as $line) {
+                $decoded = json_decode($line, true);
+                if (is_array($decoded)) {
+                    $changeDetails[] = $decoded;
+                }
+            }
+            @unlink($changesLogPath);
+        }
+
         $syncService = app(DapodikSyncService::class);
         $final = $syncService->finalizeSync(
             $stored['pulled_nisns'] ?? [],
@@ -458,6 +562,7 @@ class DapodikSyncPage extends Page
             'skipped'            => $this->skippedCount,
             'errors'             => $this->errorsList,
             'warnings'           => $this->warningsList,
+            'change_details'     => $changeDetails,
             'missing_in_dapodik' => $final['missing_in_dapodik'],
         ];
 
@@ -501,6 +606,25 @@ class DapodikSyncPage extends Page
             'sync_subjects'     => $state['dapodik_sync_subjects'] ?? true,
             'sync_rooms'        => $state['dapodik_sync_rooms'] ?? false,
         ];
+    }
+
+    private function appendChangeDetailsLog(string $path, array $entries): void
+    {
+        if (empty($entries)) {
+            return;
+        }
+
+        $payload = '';
+        foreach ($entries as $entry) {
+            $encoded = json_encode($entry, JSON_UNESCAPED_UNICODE);
+            if ($encoded !== false) {
+                $payload .= $encoded . "\n";
+            }
+        }
+
+        if ($payload !== '') {
+            file_put_contents($path, $payload, FILE_APPEND);
+        }
     }
 
     private function sanitizeCsvCell(string $value): string

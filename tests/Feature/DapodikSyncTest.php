@@ -712,6 +712,159 @@ class DapodikSyncTest extends TestCase
         $this->actingAs($admin)->get('/admin/gurus')->assertOk();
     }
 
+    public function test_merge_rules_fill_empty_simak_preserve_existing_when_dapodik_empty_and_expose_diff_list(): void
+    {
+        $class = SchoolClass::create(['name' => 'XI-B', 'grade' => '']);
+
+        $student = User::create([
+            'name'        => 'I Ketut Adhi',
+            'email'       => 'adhi.simak@gmail.com',
+            'password'    => bcrypt('pass'),
+            'role'        => 'siswa',
+            'nisn'        => '0089998881',
+            'nis'         => '2025001',
+            'class_id'    => $class->id,
+            'birth_place' => null,        // Kosong di SIMAK -> harus diisi dari Dapodik
+            'religion'    => '',          // Kosong di SIMAK -> harus diisi dari Dapodik
+            'phone'       => null,        // Kosong di SIMAK -> harus diisi dari Dapodik
+            'address'     => 'Jl. Patih Jelantik No. 10', // Ada di SIMAK -> biarkan jika Dapodik kosong
+            'father_name' => 'I Wayan Sujana',            // Ada di SIMAK -> biarkan jika Dapodik kosong/'-'
+        ]);
+
+        $rombelRows = [
+            [
+                'rombongan_belajar_id'  => 'r-xib',
+                'nama'                  => 'XI-B',
+                'tingkat_pendidikan_id' => '11',
+                'jenis_rombel'          => 1,
+                'kurikulum_id_str'      => 'Kurikulum Merdeka',
+            ],
+        ];
+
+        $pdRows = [
+            [
+                'peserta_didik_id'      => 'pd-adhi',
+                'nisn'                  => '0089998881',
+                'nipd'                  => '2025001',
+                'nama'                  => 'I Ketut Adhi',
+                'tempat_lahir'          => 'Gianyar',
+                'agama_id_str'          => 'Hindu',
+                'nomor_telepon_seluler' => '081236000999',
+                'email'                 => '',           // Kosong di Dapodik -> biarkan email SIMAK
+                'alamat_jalan'          => '',           // Kosong di Dapodik -> biarkan address SIMAK
+                'nama_ayah'             => '-',          // Placeholder Dapodik -> biarkan father_name SIMAK
+                'rombongan_belajar_id'  => 'r-xib',
+                'nama_rombel'           => 'XI-B',
+            ],
+        ];
+
+        $sync = app(DapodikSyncService::class);
+
+        // Preview memunculkan list perbedaan atas nama siapa + nilai lama vs baru
+        $preview = $sync->preview($rombelRows, $pdRows, false, false);
+        $this->assertNotEmpty($preview['change_details']);
+        $studentPreview = collect($preview['change_details'])->first(
+            fn ($item) => $item['entity_type'] === 'Siswa' && $item['name'] === 'I Ketut Adhi'
+        );
+        $this->assertNotNull($studentPreview);
+        $this->assertSame('Dilengkapi', $studentPreview['action']);
+        $changedFields = array_column($studentPreview['diffs'], 'field');
+        $this->assertContains('birth_place', $changedFields);
+        $this->assertContains('religion', $changedFields);
+        $this->assertContains('phone', $changedFields);
+        $this->assertNotContains('email', $changedFields);
+        $this->assertNotContains('address', $changedFields);
+        $this->assertNotContains('father_name', $changedFields);
+
+        // Jalankan sync nyata
+        $classSummary = $sync->syncClasses($rombelRows, false, false);
+        $class->refresh();
+        $this->assertSame('11', $class->grade);
+
+        $chunkRes = $sync->syncStudentChunk($pdRows, $classSummary['rombel_id_map'], $classSummary['rombel_name_map'], false);
+        $this->assertSame(1, $chunkRes['updated']);
+        $this->assertNotEmpty($chunkRes['change_details']);
+
+        $student->refresh();
+        $this->assertSame('Gianyar', $student->birth_place);
+        $this->assertSame('Hindu', $student->religion);
+        $this->assertSame('081236000999', $student->phone);
+        // Data SIMAK tetap terjaga saat Dapodik kosong / '-'
+        $this->assertSame('adhi.simak@gmail.com', $student->email);
+        $this->assertSame('Jl. Patih Jelantik No. 10', $student->address);
+        $this->assertSame('I Wayan Sujana', $student->father_name);
+    }
+
+    public function test_livewire_sync_displays_change_details_and_exports_csv(): void
+    {
+        $admin = User::create([
+            'name'     => 'Admin Diff UI',
+            'email'    => 'admin.diff@sims.sch.id',
+            'password' => bcrypt('password'),
+            'role'     => 'admin',
+        ]);
+
+        $class = SchoolClass::create(['name' => 'XII-C', 'grade' => '12']);
+        User::create([
+            'name'     => 'Ni Luh Lama',
+            'email'    => 'niluh@siswa.sims.sch.id',
+            'password' => bcrypt('pass'),
+            'role'     => 'siswa',
+            'nisn'     => '0081002003',
+            'class_id' => $class->id,
+        ]);
+
+        Http::fake([
+            'http://127.0.0.1:5774/WebService/getSekolah*' => Http::response([
+                'rows' => ['nama' => 'SMAN 1 GIANYAR', 'npsn' => '50102022', 'semester_id' => '20261'],
+            ], 200),
+            'http://127.0.0.1:5774/WebService/getGtk*' => Http::response(['rows' => []], 200),
+            'http://127.0.0.1:5774/WebService/getRombonganBelajar*' => Http::response([
+                'rows' => [[
+                    'rombongan_belajar_id'  => 'r-xiic',
+                    'nama'                  => 'XII-C',
+                    'tingkat_pendidikan_id' => '12',
+                    'jenis_rombel'          => 1,
+                ]],
+            ], 200),
+            'http://127.0.0.1:5774/WebService/getPesertaDidik*' => Http::response([
+                'rows' => [[
+                    'peserta_didik_id'     => 'pd-niluh',
+                    'nisn'                 => '0081002003',
+                    'nama'                 => 'Ni Luh Pembaharuan',
+                    'tempat_lahir'         => 'Ubud',
+                    'rombongan_belajar_id' => 'r-xiic',
+                    'nama_rombel'          => 'XII-C',
+                ]],
+            ], 200),
+        ]);
+
+        $component = Livewire::actingAs($admin)
+            ->test(DapodikSyncPage::class)
+            ->set('data.dapodik_url', 'http://127.0.0.1:5774')
+            ->set('data.dapodik_npsn', '50102022')
+            ->set('data.dapodik_token', 'tok-diff')
+            ->call('startSync')
+            ->call('processChunk');
+
+        $results = $component->get('results');
+        $this->assertIsArray($results);
+        $this->assertNotEmpty($results['change_details']);
+        $studentChange = collect($results['change_details'])->first(
+            fn ($item) => ($item['entity_type'] ?? '') === 'Siswa' && ($item['name'] ?? '') === 'Ni Luh Lama'
+        );
+        $this->assertNotNull($studentChange);
+        $classChange = collect($results['change_details'])->first(
+            fn ($item) => ($item['entity_type'] ?? '') === 'Kelas' && ($item['name'] ?? '') === 'XII-C'
+        );
+        $this->assertNotNull($classChange);
+
+        $component->assertSee('Daftar Perubahan Data yang Disinkronkan');
+        $component->assertSee('Ni Luh Pembaharuan');
+        $component->assertSee('Ubud');
+        $component->call('downloadChangesCsv')->assertFileDownloaded();
+    }
+
     private function assertForbiddenOrRedirect($response): void
     {
         $this->assertContains($response->getStatusCode(), [302, 403]);
