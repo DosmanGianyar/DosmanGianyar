@@ -228,6 +228,71 @@ class WebDosmanIntegrationController extends Controller
         ]);
     }
 
+    public function staffDirectory(): JsonResponse
+    {
+        $query = User::query()
+            ->whereIn('role', ['guru', 'pegawai'])
+            ->select(['id', 'name', 'role', 'photo', 'subject', 'position', 'work_unit'])
+            ->orderBy('name');
+
+        $hasSubjectsRelation = Schema::hasTable('teacher_subjects') && Schema::hasTable('subjects');
+        if ($hasSubjectsRelation) {
+            $query->with('subjects:id,name');
+        }
+
+        $staff = $query->get()->map(function (User $user) use ($hasSubjectsRelation): array {
+            $category = $user->role === 'pegawai' ? 'pegawai' : 'guru';
+
+            $subjectList = [];
+            $seen = [];
+            $addSubject = function (?string $raw) use (&$subjectList, &$seen): void {
+                if (! $raw) {
+                    return;
+                }
+                foreach (preg_split('/[,;]+/', $raw) ?: [] as $part) {
+                    $clean = trim($part);
+                    if ($clean === '' || $clean === '-') {
+                        continue;
+                    }
+                    $key = mb_strtolower($clean);
+                    if (! isset($seen[$key])) {
+                        $seen[$key] = true;
+                        $subjectList[] = $clean;
+                    }
+                }
+            };
+
+            if ($hasSubjectsRelation && $user->relationLoaded('subjects')) {
+                foreach ($user->subjects as $subj) {
+                    $addSubject($subj->name ?? null);
+                }
+            }
+            $addSubject($user->subject ?? null);
+
+            $subjectText = implode(', ', $subjectList);
+            if ($category === 'pegawai' && $subjectText === '') {
+                $subjectText = trim((string) ($user->position ?: $user->work_unit ?: ''));
+            }
+
+            $photoKey = trim((string) ($user->photo ?? ''));
+
+            return [
+                'external_id' => (string) $user->id,
+                'name' => trim((string) $user->name),
+                'category' => $category,
+                'subject' => $subjectText,
+                'position' => trim((string) ($user->position ?? '')),
+                'photo_key' => $photoKey !== '' ? $photoKey : null,
+                'photo_url' => $photoKey !== '' ? $user->photo_url : null,
+            ];
+        })->values();
+
+        return response()->json([
+            'synced_at' => now()->toIso8601String(),
+            'staff' => $staff,
+        ]);
+    }
+
     private function usernameFor(User $user): string
     {
         if (in_array($user->role, ['siswa', 'pengelola'], true)) {
