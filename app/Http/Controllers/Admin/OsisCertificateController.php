@@ -217,6 +217,18 @@ class OsisCertificateController extends Controller
                 : null;
         };
 
+        $logoBaliData = $toBase64Png('img/logo-provinsi.png')
+            ?? $toBase64Png('img/logo-provinsi-bali.png')
+            ?? $toBase64Png('img/logo-pemprov-bali.png');
+
+        $logoSekolahData = $toBase64Png('img/logo-dosman.png')
+            ?? $toBase64Png('img/logo-sman1-gianyar.png')
+            ?? $toBase64Png('img/logo_sekolah.png');
+
+        $aksara1Data = $toBase64Png('img/aksara-bali-1.png');
+        $aksara2Data = $toBase64Png('img/aksara-bali-2.png');
+        $aksara3Data = $toBase64Png('img/aksara-bali-3.png');
+
         $kopImage = $toBase64Png('img/kop-surat-landscape-transparan.png')
             ?? $toBase64Png('img/kop-surat-landscape.png');
 
@@ -242,25 +254,25 @@ class OsisCertificateController extends Controller
   <!-- TOP-RIGHT GRAND WAVE GROUP -->
   <g>
     <!-- Soft outer blush wave flowing from top-center to bottom-right -->
-    <path d="M 300 0 C 440 48, 690 8, 910 38 C 1035 55, 1085 170, 1122 365 L 1122 0 Z" fill="#E3BEB4"/>
+    <path d="M 320 0 C 480 42, 725 6, 935 32 C 1042 46, 1088 165, 1122 365 L 1122 0 Z" fill="#E3BEB4"/>
     <!-- Warm cream curve -->
-    <path d="M 365 0 C 490 54, 710 6, 935 34 C 1045 48, 1095 145, 1122 300 L 1122 0 Z" fill="#EFE0D2"/>
+    <path d="M 380 0 C 520 46, 740 4, 955 28 C 1052 40, 1096 142, 1122 300 L 1122 0 Z" fill="#EFE0D2"/>
     <!-- Rose crimson ribbon -->
-    <path d="M 430 0 C 545 50, 745 4, 960 28 C 1055 38, 1100 115, 1122 225 L 1122 0 Z" fill="#C44E62"/>
+    <path d="M 445 0 C 575 42, 770 2, 975 24 C 1062 34, 1102 112, 1122 225 L 1122 0 Z" fill="#C44E62"/>
     <!-- Deep burgundy dominant corner wave -->
-    <path d="M 500 0 C 615 44, 795 -4, 990 18 C 1068 27, 1105 88, 1122 175 L 1122 0 Z" fill="#781828"/>
+    <path d="M 515 0 C 640 38, 815 -4, 1000 16 C 1072 24, 1106 86, 1122 175 L 1122 0 Z" fill="#781828"/>
     <!-- Delicate Champagne Gold Accent Curve -->
-    <path d="M 380 4 C 505 56, 725 10, 945 36 C 1046 48, 1096 142, 1120 285"
+    <path d="M 395 3 C 530 48, 745 8, 960 30 C 1052 42, 1097 140, 1120 285"
           fill="none" stroke="#D4AF37" stroke-width="1.6" opacity="0.8"/>
   </g>
 
   <!-- BOTTOM-LEFT GRAND WAVE GROUP (Exact 180° Symmetrical Mirror) -->
   <g transform="rotate(180 561 396.5)">
-    <path d="M 300 0 C 440 48, 690 8, 910 38 C 1035 55, 1085 170, 1122 365 L 1122 0 Z" fill="#E3BEB4"/>
-    <path d="M 365 0 C 490 54, 710 6, 935 34 C 1045 48, 1095 145, 1122 300 L 1122 0 Z" fill="#EFE0D2"/>
-    <path d="M 430 0 C 545 50, 745 4, 960 28 C 1055 38, 1100 115, 1122 225 L 1122 0 Z" fill="#C44E62"/>
-    <path d="M 500 0 C 615 44, 795 -4, 990 18 C 1068 27, 1105 88, 1122 175 L 1122 0 Z" fill="#781828"/>
-    <path d="M 380 4 C 505 56, 725 10, 945 36 C 1046 48, 1096 142, 1120 285"
+    <path d="M 320 0 C 480 42, 725 6, 935 32 C 1042 46, 1088 165, 1122 365 L 1122 0 Z" fill="#E3BEB4"/>
+    <path d="M 380 0 C 520 46, 740 4, 955 28 C 1052 40, 1096 142, 1122 300 L 1122 0 Z" fill="#EFE0D2"/>
+    <path d="M 445 0 C 575 42, 770 2, 975 24 C 1062 34, 1102 112, 1122 225 L 1122 0 Z" fill="#C44E62"/>
+    <path d="M 515 0 C 640 38, 815 -4, 1000 16 C 1072 24, 1106 86, 1122 175 L 1122 0 Z" fill="#781828"/>
+    <path d="M 395 3 C 530 48, 745 8, 960 30 C 1052 42, 1097 140, 1120 285"
           fill="none" stroke="#D4AF37" stroke-width="1.6" opacity="0.8"/>
   </g>
 
@@ -307,6 +319,11 @@ SVG);
 
         return [
             'kopImage'           => $kopImage,
+            'logoBaliData'       => $logoBaliData,
+            'logoSekolahData'    => $logoSekolahData,
+            'aksara1Data'        => $aksara1Data,
+            'aksara2Data'        => $aksara2Data,
+            'aksara3Data'        => $aksara3Data,
             'watermarkImage'     => $watermarkImage,
             'ttdImage'           => $ttdImage,
             'fullFrameUri'       => 'data:image/svg+xml;base64,' . $fullFrameSvg,

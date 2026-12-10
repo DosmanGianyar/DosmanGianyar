@@ -18,12 +18,40 @@
 
     {{-- Konten Utama Piagam (Full Align Center) --}}
     <div class="piagam-content" style="text-align: center;">
-        {{-- KOP Surat Resmi Terbaru --}}
-        @if(!empty($assets['kopImage']))
-            <div class="piagam-kop-wrap" style="text-align: center;">
-                <img src="{{ $assets['kopImage'] }}" class="piagam-kop-img" style="display: block; margin: 0 auto;" alt="KOP SMA Negeri 1 Gianyar">
-            </div>
-        @endif
+        {{-- KOP Surat Resmi Terbaru (Tajam & Proporsional) --}}
+        <div class="piagam-kop-wrap">
+            <table class="piagam-kop-table">
+                <tr>
+                    <td class="piagam-kop-logo-left">
+                        @if(!empty($assets['logoBaliData']))
+                            <img src="{{ $assets['logoBaliData'] }}" alt="Lambang Provinsi Bali">
+                        @endif
+                    </td>
+                    <td class="piagam-kop-center">
+                        @if(!empty($assets['aksara1Data']))
+                            <div class="piagam-kop-aksara"><img src="{{ $assets['aksara1Data'] }}" style="height: 22px; width: auto;" alt=""></div>
+                        @endif
+                        <div class="piagam-kop-pemprov">PEMERINTAH PROVINSI BALI</div>
+                        @if(!empty($assets['aksara2Data']))
+                            <div class="piagam-kop-aksara"><img src="{{ $assets['aksara2Data'] }}" style="height: 22px; width: auto;" alt=""></div>
+                        @endif
+                        <div class="piagam-kop-sekolah">SMA NEGERI 1 GIANYAR</div>
+                        @if(!empty($assets['aksara3Data']))
+                            <div class="piagam-kop-aksara"><img src="{{ $assets['aksara3Data'] }}" style="height: 17px; width: auto;" alt=""></div>
+                        @endif
+                        <div class="piagam-kop-alamat">Jalan Ratna, Tegal Tugu Gianyar (80511), Telepon : (0361) 943034</div>
+                        <div class="piagam-kop-kontak">Laman : www.sman1-gianyar.sch.id, Pos-el : sman1.gianyar1963@gmail.com</div>
+                        <div class="piagam-kop-npsn">NPSN. 50102079</div>
+                    </td>
+                    <td class="piagam-kop-logo-right">
+                        @if(!empty($assets['logoSekolahData']))
+                            <img src="{{ $assets['logoSekolahData'] }}" alt="Logo SMA Negeri 1 Gianyar">
+                        @endif
+                    </td>
+                </tr>
+            </table>
+            <div class="piagam-kop-line"></div>
+        </div>
 
         <div class="piagam-title" style="text-align: center;">PIAGAM PENGHARGAAN</div>
         <div class="piagam-number" style="text-align: center;">NOMOR : {{ $settings['number'] }}</div>
