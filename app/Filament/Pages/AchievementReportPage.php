@@ -14,6 +14,7 @@ use App\Services\AchievementPembinaMatcher;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Utilities\Set;
@@ -25,6 +26,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class AchievementReportPage extends Page implements HasTable
 {
@@ -143,6 +145,50 @@ class AchievementReportPage extends Page implements HasTable
                     ->alignCenter()
                     ->extraCellAttributes(['style' => 'vertical-align: top;'])
                     ->width('40px'),
+
+                TextColumn::make('photo')
+                    ->label('Foto Kegiatan')
+                    ->html()
+                    ->extraCellAttributes(['style' => 'vertical-align: top;'])
+                    ->state(function (StudentAchievement $record): ?string {
+                        $path = trim((string) ($record->photo ?: $record->team_members->first(fn ($m) => filled($m->photo))?->photo ?: ''));
+                        if ($path === '') {
+                            return null;
+                        }
+                        return (str_starts_with($path, 'http://') || str_starts_with($path, 'https://'))
+                            ? $path
+                            : asset('storage/' . ltrim($path, '/'));
+                    })
+                    ->formatStateUsing(function (?string $state): string {
+                        if (! $state) {
+                            return '<span style="display:inline-flex;align-items:center;justify-content:center;width:72px;height:54px;border-radius:8px;border:1px dashed #cbd5e1;background:#f8fafc;color:#94a3b8;font-size:0.68rem;font-weight:600;">Tanpa Foto</span>';
+                        }
+                        $url = e($state);
+                        return '<img src="' . $url . '" alt="Foto Kegiatan" loading="lazy" style="width:72px;height:54px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;cursor:zoom-in;display:block;" />';
+                    })
+                    ->tooltip('Klik untuk memperbesar foto kegiatan')
+                    ->action(
+                        Action::make('preview_activity_photo')
+                            ->modalHeading(fn (StudentAchievement $record): string => 'Foto Kegiatan — ' . $record->title)
+                            ->modalSubmitAction(false)
+                            ->modalCancelActionLabel('Tutup')
+                            ->modalWidth('3xl')
+                            ->modalContent(function (StudentAchievement $record): HtmlString {
+                                $path = trim((string) ($record->photo ?: $record->team_members->first(fn ($m) => filled($m->photo))?->photo ?: ''));
+                                if ($path === '') {
+                                    return new HtmlString('<div style="padding:2rem;text-align:center;color:#64748b;">Siswa belum mengunggah foto kegiatan.</div>');
+                                }
+                                $url = e((str_starts_with($path, 'http://') || str_starts_with($path, 'https://'))
+                                    ? $path
+                                    : asset('storage/' . ltrim($path, '/')));
+                                return new HtmlString(
+                                    '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;">'
+                                    . '<img src="' . $url . '" alt="Foto Kegiatan" style="max-height:70vh;max-width:100%;border-radius:12px;border:1px solid #e2e8f0;object-fit:contain;box-shadow:0 10px 25px rgba(15,23,42,0.12);" />'
+                                    . '<a href="' . $url . '" target="_blank" rel="noopener" style="font-size:0.8rem;font-weight:600;color:#0369a1;text-decoration:underline;">Buka Foto Ukuran Penuh di Tab Baru ↗</a>'
+                                    . '</div>'
+                                );
+                            })
+                    ),
 
                 TextColumn::make('title')
                     ->label('Nama Lomba')
@@ -353,6 +399,38 @@ class AchievementReportPage extends Page implements HasTable
                         Notification::make()
                             ->title('Pembina Ekstra berhasil diperbarui')
                             ->success()
+                            ->send();
+                    }),
+
+                Action::make('return_to_student')
+                    ->label('Kembalikan')
+                    ->tooltip('Kembalikan ke Siswa untuk Revisi Foto Kegiatan / Berkas')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('warning')
+                    ->iconButton()
+                    ->modalHeading('Kembalikan Ajuan Prestasi ke Siswa')
+                    ->modalDescription('Status prestasi akan dikembalikan ke Perlu Revisi agar siswa dapat mengganti foto kegiatan atau melengkapi berkas di aplikasi SIMAK.')
+                    ->modalSubmitActionLabel('Kembalikan ke Siswa')
+                    ->form([
+                        Textarea::make('curation_note')
+                            ->label('Catatan Masukan / Alasan Revisi untuk Siswa')
+                            ->placeholder('Contoh: Mohon unggah ulang foto kegiatan/penyerahan piala yang lebih jelas dan sesuai (bukan foto sertifikat).')
+                            ->required()
+                            ->rows(3),
+                    ])
+                    ->action(function (StudentAchievement $record, array $data): void {
+                        $memberIds = $record->team_members->pluck('id')->push($record->id)->unique()->all();
+                        $affected = StudentAchievement::whereIn('id', $memberIds)->update([
+                            'status'          => 'pending',
+                            'curation_status' => 'revision',
+                            'curation_note'   => trim((string) $data['curation_note']),
+                            'verified_by'     => auth()->id(),
+                            'verified_at'     => now(),
+                        ]);
+
+                        Notification::make()
+                            ->title("Ajuan dikembalikan ke siswa untuk revisi ({$affected} siswa)")
+                            ->warning()
                             ->send();
                     }),
 
