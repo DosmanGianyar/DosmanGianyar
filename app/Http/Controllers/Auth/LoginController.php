@@ -69,24 +69,8 @@ class LoginController extends Controller
 
         /** @var User $user */
         $user = Auth::user();
-        if ($user->isSiswa()) {
-            $newSessionId = $request->session()->getId();
-            Cache::put(
-                EnforceSingleStudentWebSession::CACHE_PREFIX . $user->id,
-                $newSessionId,
-                now()->addDays(30)
-            );
-            if (config('session.driver') === 'database') {
-                try {
-                    DB::table(config('session.table', 'sessions'))
-                        ->where('user_id', $user->id)
-                        ->where('id', '!=', $newSessionId)
-                        ->delete();
-                } catch (\Throwable) {
-                    // abaikan jika tabel sessions belum tersedia
-                }
-            }
-        }
+        EnforceSingleStudentWebSession::registerActiveSession((int) $user->id, $request->session()->getId());
+        $request->session()->forget(EnforceSingleStudentWebSession::JUST_LOGGED_IN_KEY);
         ActivityLog::record('login');
 
         if ($user->isPiket()) {
@@ -131,7 +115,7 @@ class LoginController extends Controller
         ActivityLog::record('logout');
 
         $logoutUser = Auth::user();
-        if ($logoutUser instanceof User && $logoutUser->isSiswa()) {
+        if ($logoutUser instanceof User) {
             $cacheKey = EnforceSingleStudentWebSession::CACHE_PREFIX . $logoutUser->id;
             if (Cache::get($cacheKey) === $request->session()->getId()) {
                 Cache::forget($cacheKey);
