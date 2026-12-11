@@ -118,24 +118,24 @@ class AchievementReportPage extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        $representativeIds = StudentAchievement::query()
-            ->where(function ($q) {
-                $q->where('status', 'approved')
-                  ->orWhereIn('curation_status', ['curated', 'not_curatable']);
-            })
-            ->orderBy('id')
-            ->get(['id', 'student_id', 'team_code', 'title', 'achievement_date', 'rank', 'level', 'participation_type'])
-            ->groupBy(fn (StudentAchievement $item) => $item->competitionGroupKey())
-            ->map(fn ($group) => $group->first()->id)
-            ->values()
-            ->all();
-
         return $table
-            ->query(
-                StudentAchievement::query()
+            ->query(function (): Builder {
+                $representativeIds = StudentAchievement::query()
+                    ->where(function ($q) {
+                        $q->where('status', 'approved')
+                          ->orWhereIn('curation_status', ['curated', 'not_curatable']);
+                    })
+                    ->orderBy('id')
+                    ->get(['id', 'student_id', 'team_code', 'title', 'achievement_date', 'rank', 'level', 'participation_type'])
+                    ->groupBy(fn (StudentAchievement $item) => $item->competitionGroupKey())
+                    ->map(fn ($group) => $group->first()->id)
+                    ->values()
+                    ->all();
+
+                return StudentAchievement::query()
                     ->whereIn('id', $representativeIds ?: [0])
-                    ->with(['student.schoolClass', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina'])
-            )
+                    ->with(['student.schoolClass', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina']);
+            })
             ->defaultPaginationPageOption(50)
             ->paginationPageOptions([25, 50, 100, 'all'])
             ->columns([
@@ -432,6 +432,8 @@ class AchievementReportPage extends Page implements HasTable
                             ->title("Ajuan dikembalikan ke siswa untuk revisi ({$affected} siswa)")
                             ->warning()
                             ->send();
+
+                        $this->redirect(static::getUrl(), navigate: true);
                     }),
 
                 Action::make('view_detail')
