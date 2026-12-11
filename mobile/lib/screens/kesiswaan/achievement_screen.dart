@@ -313,8 +313,10 @@ class _CreateSheetState extends State<_CreateSheet> {
   final List<Map<String, dynamic>> _selectedTeamMembers = [];
   List<AchievementPembina>         _pembinas            = [];
   List<AchievementExtracurricular> _extracurriculars    = [];
-  bool                     _loadingCats       = false;
+  bool                     _loadingCats       = true;
   bool                     _isSaving          = false;
+  String?                  _formError;
+  String?                  _metaError;
 
   final List<(String, String)> _levels = const [
     ('sekolah',       'Sekolah'),
@@ -354,7 +356,13 @@ class _CreateSheetState extends State<_CreateSheet> {
     super.dispose();
   }
 
-  Future<void> _loadCategories() async {
+  Future<void> _loadCategories({bool isRetry = false}) async {
+    if (isRetry && mounted) {
+      setState(() {
+        _loadingCats = true;
+        _metaError = null;
+      });
+    }
     try {
       final body = await ApiClient.get('/achievements/categories');
       final listData = body['categories'] ?? body['data'];
@@ -378,11 +386,19 @@ class _CreateSheetState extends State<_CreateSheet> {
                 .map((e) => AchievementExtracurricular.fromJson(e as Map<String, dynamic>))
                 .toList();
           }
+          _metaError = _pembinas.isEmpty
+              ? 'Daftar guru pembina tidak tersedia. Periksa koneksi lalu coba muat ulang.'
+              : null;
           _loadingCats = false;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _loadingCats = false);
+      if (mounted) {
+        setState(() {
+          _loadingCats = false;
+          _metaError = 'Gagal memuat daftar guru pembina. Periksa koneksi lalu coba muat ulang.';
+        });
+      }
     }
   }
 
@@ -534,12 +550,13 @@ class _CreateSheetState extends State<_CreateSheet> {
   }
 
   Future<void> _submit() async {
-    if (_titleCtrl.text.trim().isEmpty)   { _showSnack('Judul prestasi tidak boleh kosong.'); return; }
-    if (_categoryId == null)              { _showSnack('Pilih kategori prestasi.'); return; }
-    if (_pembinaId == null)               { _showSnack('Wajib memilih nama guru pembina pada ajuan prestasi.'); return; }
-    if (_level == null)                   { _showSnack('Pilih tingkat prestasi.'); return; }
-    if (_date == null)                    { _showSnack('Pilih tanggal prestasi.'); return; }
-    if (_photo == null)                   { _showSnack('Foto kegiatan/penyerahan piala wajib diunggah.'); return; }
+    setState(() => _formError = null);
+    if (_titleCtrl.text.trim().isEmpty)   { _showError('Judul prestasi tidak boleh kosong.'); return; }
+    if (_categoryId == null)              { _showError('Pilih kategori lomba terlebih dahulu.'); return; }
+    if (_pembinaId == null)               { _showError('Wajib memilih nama guru pembina pada ajuan prestasi.'); return; }
+    if (_level == null)                   { _showError('Pilih tingkat prestasi.'); return; }
+    if (_date == null)                    { _showError('Pilih tanggal lomba.'); return; }
+    if (_photo == null)                   { _showError('Foto kegiatan / penyerahan piala wajib diunggah.'); return; }
 
     setState(() => _isSaving = true);
     try {
@@ -559,11 +576,14 @@ class _CreateSheetState extends State<_CreateSheet> {
         if (_rankCtrl.text.trim().isNotEmpty) 'rank': _rankCtrl.text.trim(),
         if (_descCtrl.text.trim().isNotEmpty) 'description': _descCtrl.text.trim(),
         if (_eventUrlCtrl.text.trim().isNotEmpty) 'event_url': _eventUrlCtrl.text.trim(),
+        if (_docStandardUrlCtrl.text.trim().isNotEmpty) 'doc_standard_url': _docStandardUrlCtrl.text.trim(),
         'photo': await MultipartFile.fromFile(_photo!.path, filename: 'photo.jpg'),
         if (_certificate != null)
           'certificate': await MultipartFile.fromFile(_certificate!.path, filename: 'certificate.jpg'),
         if (_assignmentLetter != null)
           'assignment_letter': await MultipartFile.fromFile(_assignmentLetter!.path, filename: 'assignment_letter.jpg'),
+        if (_docStandardFile != null)
+          'doc_standard_file': await MultipartFile.fromFile(_docStandardFile!.path, filename: 'doc_standard.jpg'),
       };
 
       if (_isCuration) {
@@ -571,9 +591,6 @@ class _CreateSheetState extends State<_CreateSheet> {
         formMap['frequency_consistency'] = _frequencyConsistency;
         formMap['infrastructure_type']   = _infrastructureType;
 
-        if (_docStandardUrlCtrl.text.trim().isNotEmpty) {
-          formMap['doc_standard_url'] = _docStandardUrlCtrl.text.trim();
-        }
         if (_selectionLevelUrlCtrl.text.trim().isNotEmpty) {
           formMap['selection_level_url'] = _selectionLevelUrlCtrl.text.trim();
         }
@@ -581,9 +598,6 @@ class _CreateSheetState extends State<_CreateSheet> {
           formMap['frequency_consistency_url'] = _frequencyConsistencyUrlCtrl.text.trim();
         }
 
-        if (_docStandardFile != null) {
-          formMap['doc_standard_file'] = await MultipartFile.fromFile(_docStandardFile!.path, filename: 'doc_standard.jpg');
-        }
         if (_selectionLevelFile != null) {
           formMap['selection_level_file'] = await MultipartFile.fromFile(_selectionLevelFile!.path, filename: 'selection_level.jpg');
         }
@@ -623,17 +637,15 @@ class _CreateSheetState extends State<_CreateSheet> {
       await ApiClient.postForm('/achievements', formData);
       widget.onCreated();
     } catch (e) {
-      _showSnack(ApiClient.extractError(e));
+      _showError(ApiClient.extractError(e));
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  void _showSnack(String msg) {
+  void _showError(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg), backgroundColor: AppColors.red500,
-      behavior: SnackBarBehavior.floating));
+    setState(() => _formError = msg);
   }
 
   @override
@@ -881,6 +893,39 @@ class _CreateSheetState extends State<_CreateSheet> {
                     enabledBorder: OutlineInputBorder(borderRadius: AppRadius.input, borderSide: BorderSide(color: AppColors.gray200)),
                   ),
                 ),
+                if (_pembinas.isEmpty && !_loadingCats) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.red50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.red300),
+                    ),
+                    child: Row(children: [
+                      const Icon(Icons.warning_amber_rounded, size: 16, color: AppColors.red600),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _metaError ?? 'Daftar guru pembina belum tersedia.',
+                          style: const TextStyle(fontSize: 11, color: AppColors.red700),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _loadCategories(isRetry: true),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Muat Ulang Daftar Guru',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.red700),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ],
               ]),
             ),
             const SizedBox(height: 14),
@@ -996,6 +1041,38 @@ class _CreateSheetState extends State<_CreateSheet> {
             const SizedBox(height: 14),
 
             const SizedBox(height: 20),
+
+            if (_formError != null) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.red50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.red300),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.error_outline_rounded, size: 18, color: AppColors.red600),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _formError!,
+                        style: const TextStyle(fontSize: 12, color: AppColors.red700, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(() => _formError = null),
+                      child: const Padding(
+                        padding: EdgeInsets.only(left: 8),
+                        child: Icon(Icons.close_rounded, size: 16, color: AppColors.red600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             FilledButton(
               onPressed: _isSaving ? null : _submit,

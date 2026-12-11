@@ -697,7 +697,7 @@ class AuthController extends Controller
     /** Cek versi aplikasi mobile & status force update. */
     public function appVersion(): JsonResponse
     {
-        $minVersion    = (string) \App\Models\AppSetting::get('min_mobile_version', config('sims.min_mobile_version', '1.5.8'));
+        $minVersion    = (string) \App\Models\AppSetting::get('min_mobile_version', config('sims.min_mobile_version', '1.6.1'));
         $latestVersion = (string) \App\Models\AppSetting::get('latest_mobile_version', config('sims.latest_mobile_version', '1.6.3'));
         $forceUpdate   = (bool) \App\Models\AppSetting::get('force_mobile_update', config('sims.force_mobile_update', true));
         $updateUrl     = (string) \App\Models\AppSetting::get('play_store_url', config('sims.play_store_url', 'https://play.google.com/store/apps/details?id=com.sman1gianyar.sims_mobile'));
