@@ -334,5 +334,6 @@ Route::prefix('v1')->group(function () {
         Route::get('/student-org/{type}', [WebDosmanIntegrationController::class, 'studentOrganization'])
             ->whereIn('type', ['osis', 'mpk']);
         Route::get('/staff', [WebDosmanIntegrationController::class, 'staffDirectory']);
+        Route::get('/achievements', [WebDosmanIntegrationController::class, 'achievements']);
     });
 });

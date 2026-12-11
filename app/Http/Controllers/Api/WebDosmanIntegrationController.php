@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Extracurricular;
 use App\Models\ExtracurricularMember;
+use App\Models\StudentAchievement;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -501,6 +502,102 @@ class WebDosmanIntegrationController extends Controller
         return response()->json([
             'synced_at' => now()->toIso8601String(),
             'staff' => $staff,
+        ]);
+    }
+
+    public function achievements(): JsonResponse
+    {
+        $rows = StudentAchievement::query()
+            ->with([
+                'student:id,name,class_id',
+                'student.schoolClass:id,name',
+                'extracurricular:id,name,pembina_id',
+                'extracurricular.pembina:id,name',
+                'extracurricular.teachers:id,name',
+                'pembina:id,name',
+            ])
+            ->where('status', 'approved')
+            ->orderByDesc('achievement_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $grouped = [];
+
+        foreach ($rows as $row) {
+            $groupKey = $row->competitionGroupKey();
+            if (! isset($grouped[$groupKey])) {
+                $grouped[$groupKey] = [
+                    'group_key' => $groupKey,
+                    'primary' => $row,
+                    'students_map' => [],
+                    'photo_key' => null,
+                ];
+            }
+
+            if ($row->student && trim((string) $row->student->name) !== '') {
+                $studentKey = (string) $row->student->id;
+                if (! isset($grouped[$groupKey]['students_map'][$studentKey])) {
+                    $grouped[$groupKey]['students_map'][$studentKey] = [
+                        'name' => trim(preg_replace('/\s+/', ' ', (string) $row->student->name)),
+                        'class_name' => trim((string) ($row->student->schoolClass?->name ?? '')),
+                    ];
+                }
+            }
+
+            $rawPhoto = trim((string) ($row->photo ?? ''));
+            if ($rawPhoto !== '' && $grouped[$groupKey]['photo_key'] === null) {
+                $grouped[$groupKey]['photo_key'] = $rawPhoto;
+            }
+        }
+
+        $items = [];
+        foreach ($grouped as $group) {
+            /** @var StudentAchievement $primary */
+            $primary = $group['primary'];
+            $cleanTitle = trim(preg_replace('/\s+/', ' ', (string) ($primary->title ?? '')));
+            if ($cleanTitle === '') {
+                continue;
+            }
+
+            $photoKey = $group['photo_key'];
+            $photoUrl = null;
+            if ($photoKey !== null) {
+                $photoUrl = str_starts_with($photoKey, 'http://') || str_starts_with($photoKey, 'https://')
+                    ? $photoKey
+                    : asset('storage/' . ltrim($photoKey, '/'));
+            }
+
+            $pembinaNames = array_values(array_filter(array_map(
+                static fn ($name) => trim((string) $name),
+                $primary->pembinaList()
+            ), static fn (string $name) => $name !== '' && $name !== '—'));
+
+            $items[] = [
+                'external_id' => 'simak-ach-' . substr(sha1($group['group_key']), 0, 16),
+                'title' => $cleanTitle,
+                'event_name' => trim(preg_replace('/\s+/', ' ', (string) ($primary->event_name ?? ''))),
+                'organizer' => trim(preg_replace('/\s+/', ' ', (string) ($primary->organizer ?? ''))),
+                'level' => (string) ($primary->level ?? ''),
+                'level_label' => $primary->levelLabel(),
+                'rank' => trim((string) ($primary->rank ?? '')),
+                'field_category' => (string) ($primary->field_category ?? ''),
+                'field_category_label' => $primary->fieldCategoryLabel(),
+                'participation_type' => (string) ($primary->participation_type ?? 'individu'),
+                'participation_type_label' => $primary->participationTypeLabel(),
+                'achievement_date' => $primary->achievement_date ? $primary->achievement_date->format('Y-m-d') : null,
+                'extracurricular_name' => $primary->extracurricular?->name ? trim((string) $primary->extracurricular->name) : '',
+                'pembina_names' => $pembinaNames,
+                'description' => trim((string) ($primary->description ?? '')),
+                'students' => array_values($group['students_map']),
+                'photo_key' => $photoKey,
+                'photo_url' => $photoUrl,
+            ];
+        }
+
+        return response()->json([
+            'synced_at' => now()->toIso8601String(),
+            'total' => count($items),
+            'achievements' => $items,
         ]);
     }
 
