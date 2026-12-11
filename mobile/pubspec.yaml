@@ -1,6 +1,6 @@
 name: sims_mobile
 description: SIMAK DOSMAN Mobile - Smart Attendance App SMA Negeri 1 Gianyar
-version: 1.6.3+2045
+version: 1.6.4+2046
 
 environment:
   sdk: ">=3.2.0 <4.0.0"
