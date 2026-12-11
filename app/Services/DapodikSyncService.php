@@ -317,7 +317,18 @@ class DapodikSyncService
                     'address'           => $this->cleanString($row['alamat_jalan'] ?? null),
                 ], fn ($v) => $v !== null && $v !== '');
 
-                $existing = $this->findExistingStaff($staffList, $ptkId, $nip, $nuptk, $nik, $email, $name);
+                $existing = $this->findExistingStaff(
+                    $staffList,
+                    $ptkId,
+                    $nip,
+                    $nuptk,
+                    $nik,
+                    $email,
+                    $name,
+                    $phone,
+                    $fields['birth_date'] ?? null,
+                    $warnings
+                );
 
                 if ($existing) {
                     if ($ptkId) {
@@ -1509,7 +1520,10 @@ class DapodikSyncService
         ?string $nuptk,
         ?string $nik,
         ?string $email,
-        ?string $name
+        ?string $name,
+        ?string $phone = null,
+        ?string $birthDate = null,
+        array &$warnings = []
     ): ?User {
         if ($ptkId) {
             foreach ($staffList as $s) {
@@ -1551,20 +1565,114 @@ class DapodikSyncService
             }
         }
 
-        if ($name) {
-            $stripped = $this->stripPersonTitles($name);
-            if ($stripped !== '') {
-                $matches = array_values(array_filter(
-                    $staffList,
-                    fn (User $s) => $this->stripPersonTitles((string) $s->name) === $stripped
-                ));
-                if (count($matches) === 1) {
-                    return $matches[0];
+        $strippedTarget = $name ? $this->stripPersonTitles($name) : '';
+        $targetTokens = $strippedTarget !== '' ? $this->distinctiveNameTokens($strippedTarget) : [];
+
+        // Cocokkan nomor HP (minimal 9 digit) + minimal 1 kata nama unik yang sama
+        if ($phone && strlen(preg_replace('/\D+/', '', $phone) ?? '') >= 9 && ! empty($targetTokens)) {
+            $normPhone = preg_replace('/\D+/', '', $phone);
+            $phoneMatches = array_values(array_filter($staffList, function (User $s) use ($normPhone, $targetTokens): bool {
+                $sPhone = preg_replace('/\D+/', '', (string) ($s->phone ?? ''));
+                if ($sPhone === '' || $sPhone !== $normPhone) {
+                    return false;
                 }
+                $sTokens = $this->distinctiveNameTokens($this->stripPersonTitles((string) $s->name));
+                return count(array_intersect($targetTokens, $sTokens)) > 0;
+            }));
+            if (count($phoneMatches) === 1) {
+                return $phoneMatches[0];
+            }
+        }
+
+        // Cocokkan nama lengkap tanpa gelar (termasuk gelar tanpa tanda koma)
+        if ($strippedTarget !== '') {
+            $matches = array_values(array_filter(
+                $staffList,
+                fn (User $s) => $this->stripPersonTitles((string) $s->name) === $strippedTarget
+            ));
+            if (count($matches) === 1) {
+                return $matches[0];
+            }
+            if (count($matches) > 1) {
+                usort($matches, function (User $a, User $b): int {
+                    $scoreA = (! empty($a->dapodik_id) ? 4 : 0) + (! empty($a->nip) ? 2 : 0);
+                    $scoreB = (! empty($b->dapodik_id) ? 4 : 0) + (! empty($b->nip) ? 2 : 0);
+                    if ($scoreA !== $scoreB) {
+                        return $scoreB <=> $scoreA;
+                    }
+                    return $a->id <=> $b->id;
+                });
+                $warnings[] = "Ditemukan " . count($matches) . " akun GTK dengan nama serupa ({$name}); memakai akun ID #{$matches[0]->id} agar tidak membuat akun ganda baru.";
+                return $matches[0];
+            }
+        }
+
+        // Cocokkan tanggal lahir + minimal 1 kata nama unik yang sama
+        if ($birthDate && ! empty($targetTokens)) {
+            $bdMatches = array_values(array_filter($staffList, function (User $s) use ($birthDate, $targetTokens): bool {
+                if ($s->birth_date?->format('Y-m-d') !== $birthDate) {
+                    return false;
+                }
+                $sTokens = $this->distinctiveNameTokens($this->stripPersonTitles((string) $s->name));
+                return count(array_intersect($targetTokens, $sTokens)) > 0;
+            }));
+            if (count($bdMatches) === 1) {
+                return $bdMatches[0];
+            }
+        }
+
+        // Cocokkan akun manual (belum punya dapodik_id & nip) yang ditulis singkat (mis. "Noviari" -> "NI KADEK NOVIARI")
+        if ($strippedTarget !== '' && ! empty($targetTokens)) {
+            $targetAllWords = array_values(array_filter(explode(' ', $strippedTarget)));
+            $subsetMatches = array_values(array_filter($staffList, function (User $s) use ($targetAllWords, $targetTokens): bool {
+                if (! empty($s->dapodik_id)) {
+                    return false;
+                }
+                $sStripped = $this->stripPersonTitles((string) $s->name);
+                if ($sStripped === '') {
+                    return false;
+                }
+                $sWords = array_values(array_filter(explode(' ', $sStripped)));
+                if (empty($sWords) || count($sWords) >= count($targetAllWords)) {
+                    return false;
+                }
+                // Semua kata di akun manual harus ada di nama Dapodik
+                if (count(array_diff($sWords, $targetAllWords)) > 0) {
+                    return false;
+                }
+                // Minimal 1 kata unik (bukan sekadar awalan Bali seperti "Ni Kadek" / "I Wayan")
+                $sDistinctive = $this->distinctiveNameTokens($sStripped);
+                return count(array_intersect($sDistinctive, $targetTokens)) > 0;
+            }));
+
+            if (count($subsetMatches) === 1) {
+                return $subsetMatches[0];
             }
         }
 
         return null;
+    }
+
+    /**
+     * Ekstrak kata nama yang membedakan individu (mengecualikan awalan umum Bali/Indonesia).
+     *
+     * @return array<int, string>
+     */
+    private function distinctiveNameTokens(string $strippedName): array
+    {
+        static $commonPrefixes = [
+            'i', 'ni', 'putu', 'made', 'nyoman', 'ketut', 'wayan', 'kadek', 'komang',
+            'gede', 'luh', 'gusti', 'ayu', 'anak', 'agung', 'dewa', 'ida', 'bagus',
+            'cokorda', 'tjokorda', 'sang', 'ngakan', 'desak', 'sri', 'dewi', 'putri',
+            'putra', 'ngurah', 'oka', 'rai', 'alit', 'anom', 'bintang', 'bagas',
+        ];
+
+        $words = array_values(array_filter(
+            explode(' ', $strippedName),
+            static fn (string $w): bool => strlen($w) >= 3 && ! in_array($w, $commonPrefixes, true)
+        ));
+
+        return array_values(array_unique($words));
     }
 
     private function resolveStaffRoleFromPtkType(?string $ptkType): string
@@ -1748,7 +1856,14 @@ class DapodikSyncService
     private function stripPersonTitles(string $name): string
     {
         $base = explode(',', $name)[0] ?? $name;
-        $base = preg_replace('/^(drs|dra|dr|ir|prof|hj|h)\.?\s+/i', '', trim($base)) ?? $base;
+        $base = preg_replace('/^(drs|dra|dr|ir|prof|hj|h|ns|apt)\.?\s+/i', '', trim($base)) ?? $base;
+        // Hapus gelar akademik di belakang nama meskipun ditulis tanpa koma (mis. "Ni Kadek Noviari S.Pd")
+        $base = preg_replace(
+            '/\s+(s\.?\s*pd\.?(?:\s*[hi])?|m\.?\s*pd\.?(?:\s*[hi])?|s\.?\s*si\.?|m\.?\s*si\.?|s\.?\s*kom\.?|m\.?\s*kom\.?|s\.?\s*ag\.?|m\.?\s*ag\.?|s\.?\s*e\.?|m\.?\s*m\.?|s\.?\s*h\.?|m\.?\s*h\.?|s\.?\s*sos\.?|s\.?\s*sn\.?|m\.?\s*sn\.?|s\.?\s*or\.?|m\.?\s*or\.?|s\.?\s*t\.?|m\.?\s*t\.?|s\.?\s*psi\.?|a\.?\s*md\.?|gr\.?|ph\.?\s*d\.?)+$/i',
+            '',
+            trim($base)
+        ) ?? $base;
+        $base = preg_replace('/[.,]+/', ' ', $base) ?? $base;
         $base = preg_replace('/\s+/', ' ', $base) ?? $base;
 
         return mb_strtolower(trim($base));
