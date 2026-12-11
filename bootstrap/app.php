@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Mengizinkan semua proxy agar header HTTPS dari Nginx utama terbaca dengan benar
         $middleware->trustProxies(at: '*');
 
+        // Pastikan akun siswa hanya aktif di 1 browser/perangkat web pada satu waktu
+        $middleware->appendToGroup('web', \App\Http\Middleware\EnforceSingleStudentWebSession::class);
+
         $middleware->alias([
             'role'                  => \App\Http\Middleware\RoleMiddleware::class,
             'piket.teacher'         => \App\Http\Middleware\EnsurePiketTeacherSelected::class,

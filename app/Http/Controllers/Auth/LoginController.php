@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnforceSingleStudentWebSession;
 use App\Models\ActivityLog;
 use App\Models\PiketSession;
 use App\Models\User;
@@ -10,6 +11,8 @@ use App\Services\OrangtuaSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class LoginController extends Controller
@@ -66,6 +69,24 @@ class LoginController extends Controller
 
         /** @var User $user */
         $user = Auth::user();
+        if ($user->isSiswa()) {
+            $newSessionId = $request->session()->getId();
+            Cache::put(
+                EnforceSingleStudentWebSession::CACHE_PREFIX . $user->id,
+                $newSessionId,
+                now()->addDays(30)
+            );
+            if (config('session.driver') === 'database') {
+                try {
+                    DB::table(config('session.table', 'sessions'))
+                        ->where('user_id', $user->id)
+                        ->where('id', '!=', $newSessionId)
+                        ->delete();
+                } catch (\Throwable) {
+                    // abaikan jika tabel sessions belum tersedia
+                }
+            }
+        }
         ActivityLog::record('login');
 
         if ($user->isPiket()) {
@@ -108,6 +129,14 @@ class LoginController extends Controller
         }
 
         ActivityLog::record('logout');
+
+        $logoutUser = Auth::user();
+        if ($logoutUser instanceof User && $logoutUser->isSiswa()) {
+            $cacheKey = EnforceSingleStudentWebSession::CACHE_PREFIX . $logoutUser->id;
+            if (Cache::get($cacheKey) === $request->session()->getId()) {
+                Cache::forget($cacheKey);
+            }
+        }
 
         Auth::logout();
         $request->session()->invalidate();
