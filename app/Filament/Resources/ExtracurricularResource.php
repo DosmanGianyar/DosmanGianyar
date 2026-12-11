@@ -125,12 +125,13 @@ class ExtracurricularResource extends Resource
                 ->columnSpanFull(),
 
             Select::make('content_manager_ids')
-                ->label('Pengelola Konten Ekstra (Bisa lebih dari 1)')
+                ->label('Pengelola Konten Web Ekstra (Maks. 3 Siswa termasuk Ketua)')
                 ->multiple()
+                ->maxItems(Extracurricular::MAX_CONTENT_MANAGERS)
                 ->searchable()
                 ->dehydrated(false)
                 ->placeholder('— Cari nama / NIS / NISN siswa pengelola konten —')
-                ->helperText('Ketua otomatis termasuk pengelola konten. Anda dapat menambahkan siswa lain di sini.')
+                ->helperText('Maksimal 3 siswa per ekstrakurikuler (termasuk Ketua yang otomatis mendapat akses pengelola konten artikel web).')
                 ->options(function (?Extracurricular $record): array {
                     if (! $record) {
                         return [];

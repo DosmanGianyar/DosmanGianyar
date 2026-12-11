@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Schema;
 
 class Extracurricular extends Model
 {
+    public const MAX_CONTENT_MANAGERS = 3;
+
     protected $fillable = [
         'name',
         'unit_type',
@@ -235,10 +237,10 @@ class Extracurricular extends Model
             ->filter(fn ($id) => $id > 0);
 
         if ($ketuaUserId) {
-            $contentIds->push($ketuaUserId);
+            $contentIds = collect([$ketuaUserId])->merge($contentIds);
         }
 
-        $contentIds = $contentIds->unique()->values()->all();
+        $contentIds = $contentIds->unique()->take(self::MAX_CONTENT_MANAGERS)->values()->all();
         $now = now();
         $hasMemberContentCol = Schema::hasColumn('extracurricular_members', 'can_manage_content');
         $hasStudentContentCol = Schema::hasColumn('extracurricular_students', 'can_manage_content');

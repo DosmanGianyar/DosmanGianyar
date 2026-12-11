@@ -266,6 +266,18 @@ class MembersRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->action(function (ExtracurricularMember $r) {
                         $newStatus = ! $r->canManageContent();
+                        if ($newStatus) {
+                            $extra = $r->extracurricular;
+                            $currentIds = $extra ? $extra->content_manager_ids : [];
+                            if (! in_array((int) $r->user_id, $currentIds, true) && count($currentIds) >= \App\Models\Extracurricular::MAX_CONTENT_MANAGERS) {
+                                Notification::make()
+                                    ->title('Batas pengelola konten tercapai')
+                                    ->body('Maksimal ' . \App\Models\Extracurricular::MAX_CONTENT_MANAGERS . ' siswa pengelola konten web per ekstrakurikuler (termasuk Ketua). Cabut akses salah satu siswa terlebih dahulu.')
+                                    ->warning()
+                                    ->send();
+                                return;
+                            }
+                        }
                         $r->update([
                             'can_manage_content' => $newStatus,
                             'content_managed_at' => now(),
