@@ -306,6 +306,7 @@ class StudentDataService
             'status_label'          => $a->statusLabel(),
             'rejection_reason'      => $a->rejection_reason,
             'photo_url'             => $a->photoUrl(),
+            'photo_urls'            => $a->activityPhotoUrls(),
             'certificate_url'       => $a->certificateUrl(),
             'assignment_letter_url' => $a->assignmentLetterUrl(),
             'created_at'            => $a->created_at?->toIso8601String() ?? now()->toIso8601String(),

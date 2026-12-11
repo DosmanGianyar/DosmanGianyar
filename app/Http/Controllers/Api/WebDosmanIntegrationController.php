@@ -531,6 +531,7 @@ class WebDosmanIntegrationController extends Controller
                     'primary' => $row,
                     'students_map' => [],
                     'photo_key' => null,
+                    'photo_keys' => [],
                 ];
             }
 
@@ -544,9 +545,13 @@ class WebDosmanIntegrationController extends Controller
                 }
             }
 
-            $rawPhoto = trim((string) ($row->photo ?? ''));
-            if ($rawPhoto !== '' && $grouped[$groupKey]['photo_key'] === null) {
-                $grouped[$groupKey]['photo_key'] = $rawPhoto;
+            foreach ($row->activityPhotoPaths() as $pPath) {
+                if (! in_array($pPath, $grouped[$groupKey]['photo_keys'], true) && count($grouped[$groupKey]['photo_keys']) < 5) {
+                    $grouped[$groupKey]['photo_keys'][] = $pPath;
+                }
+            }
+            if ($grouped[$groupKey]['photo_key'] === null && ! empty($grouped[$groupKey]['photo_keys'])) {
+                $grouped[$groupKey]['photo_key'] = $grouped[$groupKey]['photo_keys'][0];
             }
         }
 
@@ -565,6 +570,19 @@ class WebDosmanIntegrationController extends Controller
                 $photoUrl = str_starts_with($photoKey, 'http://') || str_starts_with($photoKey, 'https://')
                     ? $photoKey
                     : asset('storage/' . ltrim($photoKey, '/'));
+            }
+
+            $photosList = [];
+            $photoUrlsList = [];
+            foreach ($group['photo_keys'] as $pKey) {
+                $pUrl = str_starts_with($pKey, 'http://') || str_starts_with($pKey, 'https://')
+                    ? $pKey
+                    : asset('storage/' . ltrim($pKey, '/'));
+                $photosList[] = [
+                    'key' => $pKey,
+                    'url' => $pUrl,
+                ];
+                $photoUrlsList[] = $pUrl;
             }
 
             $pembinaNames = array_values(array_filter(array_map(
@@ -591,6 +609,8 @@ class WebDosmanIntegrationController extends Controller
                 'students' => array_values($group['students_map']),
                 'photo_key' => $photoKey,
                 'photo_url' => $photoUrl,
+                'photos' => $photosList,
+                'photo_urls' => $photoUrlsList,
             ];
         }
 

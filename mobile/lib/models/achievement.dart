@@ -95,6 +95,7 @@ class Achievement {
   final String? eventUrl;
   final String? rejectionReason;
   final String? photoUrl;
+  final List<String> photoUrls;
   final String? certificateUrl;
   final String? assignmentLetterUrl;
 
@@ -126,6 +127,7 @@ class Achievement {
     this.eventUrl,
     this.rejectionReason,
     this.photoUrl,
+    this.photoUrls = const [],
     this.certificateUrl,
     this.assignmentLetterUrl,
   });
@@ -158,6 +160,9 @@ class Achievement {
     eventUrl:               j['event_url']              as String?,
     rejectionReason:        j['rejection_reason']       as String?,
     photoUrl:               j['photo_url']              as String?,
+    photoUrls:              (j['photo_urls'] is List)
+        ? (j['photo_urls'] as List).map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+        : (j['photo_url'] != null && (j['photo_url'] as String).isNotEmpty ? [j['photo_url'] as String] : const []),
     certificateUrl:         j['certificate_url']        as String?,
     assignmentLetterUrl:    j['assignment_letter_url']  as String?,
   );

@@ -124,7 +124,9 @@ class AchievementController extends Controller
             'achievement_date'   => 'required|date|before_or_equal:today',
             'description'        => 'nullable|string|max:1000',
             'event_url'          => 'nullable|string|max:500',
-            'photo'                       => 'required|image|max:10240',
+            'photo'                       => 'required_without:photos|nullable|image|max:10240',
+            'photos'                      => 'required_without:photo|nullable|array|max:5',
+            'photos.*'                    => 'image|max:10240',
             'certificate'                 => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
             'assignment_letter'           => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:10240',
 
@@ -162,8 +164,13 @@ class AchievementController extends Controller
             'achievement_date.required'        => 'Tanggal lomba wajib diisi.',
             'achievement_date.before_or_equal' => 'Tanggal lomba tidak boleh melebihi hari ini.',
             'photo.required'                   => 'Foto kegiatan / penyerahan piala wajib diunggah.',
+            'photo.required_without'           => 'Minimal 1 foto kegiatan / penyerahan piala wajib diunggah.',
             'photo.image'                      => 'Foto kegiatan harus berupa gambar (JPG/PNG).',
             'photo.max'                        => 'Ukuran foto kegiatan maksimal 10 MB.',
+            'photos.required_without'          => 'Minimal 1 foto kegiatan / penyerahan piala wajib diunggah.',
+            'photos.max'                       => 'Maksimal 5 foto kegiatan untuk setiap prestasi.',
+            'photos.*.image'                   => 'Semua foto kegiatan harus berupa gambar (JPG/PNG).',
+            'photos.*.max'                     => 'Ukuran setiap foto kegiatan maksimal 10 MB.',
             'certificate.mimes'                => 'Sertifikat / piagam harus berformat PDF, JPG, atau PNG.',
             'certificate.max'                  => 'Ukuran file sertifikat maksimal 10 MB.',
             'assignment_letter.mimes'          => 'Surat tugas harus berformat PDF, JPG, atau PNG.',
@@ -200,11 +207,27 @@ class AchievementController extends Controller
             $data['team_code'] = 'TEAM-' . strtoupper(\Illuminate\Support\Str::random(8)) . '-' . time();
         }
 
-        $data['photo'] = ImageService::store(
-            $request->file('photo'),
-            'achievements/photos/' . $siswa->id,
-            1280, 80
-        );
+        $uploadedPhotoFiles = [];
+        if ($request->hasFile('photos')) {
+            $rawFiles = $request->file('photos');
+            $uploadedPhotoFiles = is_array($rawFiles) ? array_slice($rawFiles, 0, 5) : [$rawFiles];
+        } elseif ($request->hasFile('photo')) {
+            $uploadedPhotoFiles = [$request->file('photo')];
+        }
+
+        $storedPhotos = [];
+        foreach ($uploadedPhotoFiles as $imgFile) {
+            if ($imgFile && $imgFile->isValid()) {
+                $storedPhotos[] = ImageService::store(
+                    $imgFile,
+                    'achievements/photos/' . $siswa->id,
+                    1280,
+                    80
+                );
+            }
+        }
+        $data['photos'] = array_values(array_slice($storedPhotos, 0, 5));
+        $data['photo']  = $data['photos'][0] ?? null;
 
         if ($request->hasFile('certificate')) {
             $data['certificate'] = $request->file('certificate')->store('achievements/certificates/' . $siswa->id, 'public');

@@ -150,42 +150,68 @@ class AchievementReportPage extends Page implements HasTable
                     ->label('Foto Kegiatan')
                     ->html()
                     ->extraCellAttributes(['style' => 'vertical-align: top;'])
-                    ->state(function (StudentAchievement $record): ?string {
-                        $path = trim((string) ($record->photo ?: $record->team_members->first(fn ($m) => filled($m->photo))?->photo ?: ''));
-                        if ($path === '') {
-                            return null;
+                    ->state(function (StudentAchievement $record): array {
+                        $urls = $record->activityPhotoUrls();
+                        if (empty($urls)) {
+                            foreach ($record->team_members as $m) {
+                                $mUrls = $m->activityPhotoUrls();
+                                if (! empty($mUrls)) {
+                                    $urls = $mUrls;
+                                    break;
+                                }
+                            }
                         }
-                        return (str_starts_with($path, 'http://') || str_starts_with($path, 'https://'))
-                            ? $path
-                            : asset('storage/' . ltrim($path, '/'));
+                        return $urls;
                     })
-                    ->formatStateUsing(function (?string $state): string {
-                        if (! $state) {
+                    ->formatStateUsing(function ($state): string {
+                        $urls = is_array($state) ? $state : (filled($state) ? [$state] : []);
+                        if (empty($urls)) {
                             return '<span style="display:inline-flex;align-items:center;justify-content:center;width:72px;height:54px;border-radius:8px;border:1px dashed #cbd5e1;background:#f8fafc;color:#94a3b8;font-size:0.68rem;font-weight:600;">Tanpa Foto</span>';
                         }
-                        $url = e($state);
-                        return '<img src="' . $url . '" alt="Foto Kegiatan" loading="lazy" style="width:72px;height:54px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;cursor:zoom-in;display:block;" />';
+                        $url = e($urls[0]);
+                        $extraCount = count($urls) - 1;
+                        $badge = $extraCount > 0
+                            ? '<span style="position:absolute;right:4px;bottom:4px;background:rgba(15,23,42,0.82);color:#fff;font-size:0.64rem;font-weight:700;padding:1px 5px;border-radius:6px;">+' . $extraCount . '</span>'
+                            : '';
+                        return '<div style="position:relative;width:72px;height:54px;cursor:zoom-in;">'
+                            . '<img src="' . $url . '" alt="Foto Kegiatan" loading="lazy" style="width:72px;height:54px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;display:block;" />'
+                            . $badge
+                            . '</div>';
                     })
-                    ->tooltip('Klik untuk memperbesar foto kegiatan')
+                    ->tooltip('Klik untuk melihat seluruh foto kegiatan')
                     ->action(
                         Action::make('preview_activity_photo')
                             ->modalHeading(fn (StudentAchievement $record): string => 'Foto Kegiatan — ' . $record->title)
                             ->modalSubmitAction(false)
                             ->modalCancelActionLabel('Tutup')
-                            ->modalWidth('3xl')
+                            ->modalWidth('4xl')
                             ->modalContent(function (StudentAchievement $record): HtmlString {
-                                $path = trim((string) ($record->photo ?: $record->team_members->first(fn ($m) => filled($m->photo))?->photo ?: ''));
-                                if ($path === '') {
+                                $urls = $record->activityPhotoUrls();
+                                if (empty($urls)) {
+                                    foreach ($record->team_members as $m) {
+                                        $mUrls = $m->activityPhotoUrls();
+                                        if (! empty($mUrls)) {
+                                            $urls = $mUrls;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (empty($urls)) {
                                     return new HtmlString('<div style="padding:2rem;text-align:center;color:#64748b;">Siswa belum mengunggah foto kegiatan.</div>');
                                 }
-                                $url = e((str_starts_with($path, 'http://') || str_starts_with($path, 'https://'))
-                                    ? $path
-                                    : asset('storage/' . ltrim($path, '/')));
+                                $cards = collect($urls)->values()->map(function (string $rawUrl, int $idx): string {
+                                    $url = e($rawUrl);
+                                    $num = $idx + 1;
+                                    return '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;border-radius:12px;border:1px solid #e2e8f0;background:#f8fafc;">'
+                                        . '<div style="font-size:0.74rem;font-weight:700;color:#334155;">Foto ' . $num . ($idx === 0 ? ' (Utama)' : '') . '</div>'
+                                        . '<img src="' . $url . '" alt="Foto Kegiatan ' . $num . '" style="max-height:55vh;width:100%;border-radius:10px;border:1px solid #e2e8f0;object-fit:contain;background:#fff;" />'
+                                        . '<a href="' . $url . '" target="_blank" rel="noopener" style="font-size:0.75rem;font-weight:600;color:#0369a1;text-decoration:underline;">Buka Ukuran Penuh ↗</a>'
+                                        . '</div>';
+                                })->implode('');
+
+                                $cols = count($urls) === 1 ? '1fr' : 'repeat(auto-fit, minmax(260px, 1fr))';
                                 return new HtmlString(
-                                    '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;">'
-                                    . '<img src="' . $url . '" alt="Foto Kegiatan" style="max-height:70vh;max-width:100%;border-radius:12px;border:1px solid #e2e8f0;object-fit:contain;box-shadow:0 10px 25px rgba(15,23,42,0.12);" />'
-                                    . '<a href="' . $url . '" target="_blank" rel="noopener" style="font-size:0.8rem;font-weight:600;color:#0369a1;text-decoration:underline;">Buka Foto Ukuran Penuh di Tab Baru ↗</a>'
-                                    . '</div>'
+                                    '<div style="display:grid;grid-template-columns:' . $cols . ';gap:14px;">' . $cards . '</div>'
                                 );
                             })
                     ),

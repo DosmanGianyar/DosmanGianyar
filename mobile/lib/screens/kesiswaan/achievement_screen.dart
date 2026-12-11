@@ -281,7 +281,7 @@ class _CreateSheetState extends State<_CreateSheet> {
   String                   _participationType = 'individu';
   String?                  _level;
   DateTime?                _date;
-  XFile?                   _photo;
+  final List<XFile>        _photos            = [];
   XFile?                   _certificate;
   XFile?                   _assignmentLetter;
 
@@ -414,12 +414,37 @@ class _CreateSheetState extends State<_CreateSheet> {
     if (picked != null && mounted) setState(() => _date = picked);
   }
 
+  Future<void> _pickActivityPhotos() async {
+    final remaining = 5 - _photos.length;
+    if (remaining <= 0) return;
+    final picker = ImagePicker();
+    if (remaining == 1) {
+      final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+      if (file != null && mounted) {
+        setState(() => _photos.add(file));
+      }
+      return;
+    }
+    final picked = await picker.pickMultiImage(imageQuality: 85, limit: remaining);
+    if (picked.isNotEmpty && mounted) {
+      setState(() {
+        for (final f in picked) {
+          if (_photos.length < 5) {
+            _photos.add(f);
+          }
+        }
+      });
+    }
+  }
+
   Future<void> _pickFile({required int type}) async {
     final picker = ImagePicker();
     final file   = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
     if (file != null && mounted) {
       setState(() {
-        if (type == 0) { _photo = file; }
+        if (type == 0) {
+          if (_photos.length < 5) _photos.add(file);
+        }
         else if (type == 1) { _certificate = file; }
         else if (type == 2) { _assignmentLetter = file; }
         else if (type == 10) { _docStandardFile = file; }
@@ -556,7 +581,7 @@ class _CreateSheetState extends State<_CreateSheet> {
     if (_pembinaId == null)               { _showError('Wajib memilih nama guru pembina pada ajuan prestasi.'); return; }
     if (_level == null)                   { _showError('Pilih tingkat prestasi.'); return; }
     if (_date == null)                    { _showError('Pilih tanggal lomba.'); return; }
-    if (_photo == null)                   { _showError('Foto kegiatan / penyerahan piala wajib diunggah.'); return; }
+    if (_photos.isEmpty)                  { _showError('Minimal 1 foto kegiatan / penyerahan piala wajib diunggah.'); return; }
 
     setState(() => _isSaving = true);
     try {
@@ -577,7 +602,7 @@ class _CreateSheetState extends State<_CreateSheet> {
         if (_descCtrl.text.trim().isNotEmpty) 'description': _descCtrl.text.trim(),
         if (_eventUrlCtrl.text.trim().isNotEmpty) 'event_url': _eventUrlCtrl.text.trim(),
         if (_docStandardUrlCtrl.text.trim().isNotEmpty) 'doc_standard_url': _docStandardUrlCtrl.text.trim(),
-        'photo': await MultipartFile.fromFile(_photo!.path, filename: 'photo.jpg'),
+        'photo': await MultipartFile.fromFile(_photos.first.path, filename: 'photo_1.jpg'),
         if (_certificate != null)
           'certificate': await MultipartFile.fromFile(_certificate!.path, filename: 'certificate.jpg'),
         if (_assignmentLetter != null)
@@ -619,6 +644,14 @@ class _CreateSheetState extends State<_CreateSheet> {
       }
 
       final formData = FormData.fromMap(formMap);
+      for (var i = 0; i < _photos.length; i++) {
+        formData.files.add(
+          MapEntry(
+            'photos[]',
+            await MultipartFile.fromFile(_photos[i].path, filename: 'photo_${i + 1}.jpg'),
+          ),
+        );
+      }
       if (_participationType == 'beregu' && _selectedTeamMembers.isNotEmpty) {
         for (var i = 0; i < _selectedTeamMembers.length; i++) {
           formData.fields.add(MapEntry('team_member_ids[$i]', _selectedTeamMembers[i]['id'].toString()));
@@ -994,14 +1027,92 @@ class _CreateSheetState extends State<_CreateSheet> {
             ]),
             const SizedBox(height: 14),
 
-            // Foto kegiatan / Piala
-            const _Label('Foto Kegiatan / Penyerahan Piala *',
-              subText: 'Wajib! Foto fisik penyerahan piala / di panggung juara'),
-            const SizedBox(height: 6),
-            _ImagePickerTile(
-              file: _photo,
-              label: 'Pilih foto kegiatan (Wajib)',
-              onTap: () => _pickFile(type: 0),
+            // Foto kegiatan / Piala (maksimal 5 foto)
+            const _Label('Foto Kegiatan / Penyerahan Piala * (Maks. 5 Foto)',
+              subText: 'Wajib minimal 1 foto fisik penyerahan piala / momen lomba. Admin web dapat memilih foto terbaik sebagai cover.'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ..._photos.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final file = entry.value;
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.file(
+                          File(file.path),
+                          width: 84,
+                          height: 84,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      Positioned(
+                        left: 4,
+                        bottom: 4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: idx == 0 ? const Color(0xFF0F2460) : Colors.black54,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            idx == 0 ? 'Utama' : '#${idx + 1}',
+                            style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: -6,
+                        right: -6,
+                        child: GestureDetector(
+                          onTap: () => setState(() => _photos.removeAt(idx)),
+                          child: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: const BoxDecoration(
+                              color: AppColors.red500,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
+                if (_photos.length < 5)
+                  GestureDetector(
+                    onTap: _pickActivityPhotos,
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        color: AppColors.gray50,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: _photos.isEmpty ? AppColors.gray300 : AppColors.purple700,
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.add_photo_alternate_outlined, size: 22, color: AppColors.purple700),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Tambah\n(${_photos.length}/5)',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.gray600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 14),
 

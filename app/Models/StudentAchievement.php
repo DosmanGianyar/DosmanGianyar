@@ -12,7 +12,7 @@ class StudentAchievement extends Model
         'student_id', 'category_id', 'extracurricular_id', 'pembina_id',
         'title', 'description',
         'event_name', 'organizer', 'field_category', 'participation_type', 'team_code',
-        'achievement_date', 'level', 'rank', 'photo', 'certificate',
+        'achievement_date', 'level', 'rank', 'photo', 'photos', 'certificate',
         'event_url', 'assignment_letter',
         'status', 'curation_status', 'curation_note',
         'verified_by', 'verified_at', 'rejection_reason',
@@ -80,7 +80,46 @@ class StudentAchievement extends Model
         'is_curation'            => 'boolean',
         'doc_standard_checklist' => 'array',
         'reward_types'           => 'array',
+        'photos'                 => 'array',
     ];
+
+    /**
+     * Daftar seluruh path foto kegiatan (maksimal 5), gabungan kolom `photos` dan `photo`.
+     *
+     * @return array<int, string>
+     */
+    public function activityPhotoPaths(): array
+    {
+        $paths = [];
+        $rawList = is_array($this->photos) ? $this->photos : [];
+        foreach ($rawList as $p) {
+            $clean = trim((string) $p);
+            if ($clean !== '' && ! in_array($clean, $paths, true)) {
+                $paths[] = $clean;
+            }
+        }
+        $single = trim((string) ($this->photo ?? ''));
+        if ($single !== '' && ! in_array($single, $paths, true)) {
+            array_unshift($paths, $single);
+        }
+
+        return array_slice($paths, 0, 5);
+    }
+
+    /**
+     * Daftar URL publik seluruh foto kegiatan (maksimal 5).
+     *
+     * @return array<int, string>
+     */
+    public function activityPhotoUrls(): array
+    {
+        return array_map(static function (string $path): string {
+            if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+                return $path;
+            }
+            return asset('storage/' . ltrim($path, '/'));
+        }, $this->activityPhotoPaths());
+    }
 
     public function student(): BelongsTo
     {
