@@ -49,8 +49,8 @@ class LoginController extends Controller
             ? User::where('email', $loginInput)->first()
             : $this->findByUsername($loginInput);
 
-        // Siswa/pengelola tidak boleh login pakai email — hanya NISN.
-        if ($isEmailInput && $user && $user->isSiswa()) {
+        // Siswa/pengelola tidak boleh login pakai email — hanya NISN (kecuali akun siswa_demo/demo).
+        if ($isEmailInput && $user && $user->isSiswa() && ! $user->isSiswaDemo() && ! str_contains((string) $user->email, 'demo')) {
             return back()
                 ->withErrors(['login' => 'Siswa wajib menggunakan NISN untuk login, bukan Alamat Email.'])
                 ->onlyInput('login');

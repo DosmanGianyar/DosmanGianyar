@@ -235,7 +235,7 @@ class AuthController extends Controller
             'organizations' => $this->resolveUserOrganizations($user),
             'name'         => $user->name,
             'email'        => $user->email,
-            'role'         => $user->role,
+            'role'         => $user->role === 'siswa_demo' ? 'siswa' : $user->role,
             'nis'          => $user->nis,
             'nisn'         => $user->nisn,
             'nip'               => $user->nip,

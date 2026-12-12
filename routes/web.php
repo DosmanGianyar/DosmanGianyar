@@ -369,7 +369,7 @@ Route::middleware(['auth', 'role:guru,admin,pegawai'])->prefix('guru')->name('gu
 });
 
 // ─── Siswa ────────────────────────────────────────────────────────────────────
-Route::middleware(['auth', 'role:siswa,pengelola', 'force.password.change'])->prefix('siswa')->name('siswa.')->group(function () {
+Route::middleware(['auth', 'role:siswa,pengelola,siswa_demo', 'force.password.change'])->prefix('siswa')->name('siswa.')->group(function () {
     Route::get('/dashboard', [SiswaDashboard::class, 'index'])->name('dashboard');
     Route::get('/kesiswaan', [SiswaKesiswaan::class, 'index'])->name('kesiswaan');
     Route::get('/tata-tertib', [\App\Http\Controllers\Siswa\RegulationController::class, 'index'])->name('tata-tertib');

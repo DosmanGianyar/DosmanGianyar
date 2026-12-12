@@ -238,7 +238,8 @@ class User extends Authenticatable implements FilamentUser
     public function isPiket(): bool           { return $this->role === 'piket'; }
     public function isPegawai(): bool         { return $this->role === 'pegawai'; }
     public function isGuruOrPegawai(): bool   { return in_array($this->role, ['guru', 'pegawai']); }
-    public function isSiswa(): bool           { return in_array($this->role, ['siswa', 'pengelola']); }
+    public function isSiswa(): bool           { return in_array($this->role, ['siswa', 'pengelola', 'siswa_demo']); }
+    public function isSiswaDemo(): bool       { return $this->role === 'siswa_demo'; }
     public function isPengelola(): bool       { return $this->role === 'pengelola'; }
     public function isOrangtua(): bool        { return $this->role === 'orangtua'; }
 
@@ -305,6 +306,7 @@ class User extends Authenticatable implements FilamentUser
             'pegawai'          => route('guru.dashboard'),
             'siswa'            => route('siswa.dashboard'),
             'pengelola'        => route('siswa.dashboard'),
+            'siswa_demo'       => route('siswa.dashboard'),
             'orangtua'         => route('orangtua.dashboard'),
             default            => '/',
         };
@@ -343,7 +345,7 @@ class User extends Authenticatable implements FilamentUser
     public function registerDevice(string $deviceId): bool
     {
         // Khusus akun demo reviewer Play Store: izinkan multi-device agar reviewer Google tidak saling menendang
-        if (str_contains((string) $this->email, 'demo') || $this->nisn === '0000000001') {
+        if (str_contains((string) $this->email, 'demo') || $this->role === 'siswa_demo' || $this->nisn === '0000000001') {
             $this->devices()->updateOrCreate(
                 ['device_id' => $deviceId],
                 ['last_login_at' => now()]
