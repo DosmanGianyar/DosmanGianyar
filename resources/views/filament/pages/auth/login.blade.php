@@ -285,8 +285,8 @@
                 @csrf
 
                 <div class="lc-field">
-                    <label class="lc-label" for="lc-email">Alamat Email</label>
-                    <input id="lc-email" class="lc-input" type="email" name="login"
+                    <label class="lc-label" for="lc-email">Alamat Email / Username</label>
+                    <input id="lc-email" class="lc-input" type="text" name="login"
                         value="{{ old('login') }}" required autofocus
                         placeholder="admin@sims.sch.id">
                     @error('login')
