@@ -311,6 +311,11 @@ Route::prefix('v1')->group(function () {
             Route::post('/extracurricular-sessions/{session}/toggle-open',   [ExtracurricularController::class, 'toggleOpen']);
             Route::post('/extracurricular-sessions/{session}/mark',          [ExtracurricularController::class, 'markAttendance']);
 
+            // Perijinan & Jadwal Kegiatan Ekstra (Kemah, Lomba, dll.)
+            Route::get('/extracurricular-activities',                        [ExtracurricularController::class, 'activities']);
+            Route::post('/extracurricular-activities',                       [ExtracurricularController::class, 'storeActivity']);
+            Route::delete('/extracurricular-activities/{activity}',          [ExtracurricularController::class, 'deleteActivity']);
+
             // Chat Konsultasi Segitiga (Siswa, Orang Tua, Wali Kelas)
             Route::prefix('chat')->group(function () {
                 Route::get('/rooms',                     [ChatApiController::class, 'rooms']);

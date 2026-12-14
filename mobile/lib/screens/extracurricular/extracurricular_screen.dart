@@ -5,6 +5,7 @@ import '../../providers/extracurricular_provider.dart';
 import '../../theme/app_colors.dart';
 import 'session_detail_screen.dart';
 import 'create_session_screen.dart';
+import 'activity_permit_tab.dart';
 
 class ExtracurricularScreen extends StatefulWidget {
   const ExtracurricularScreen({super.key});
@@ -20,7 +21,7 @@ class _ExtracurricularScreenState extends State<ExtracurricularScreen>
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 3, vsync: this);
+    _tab = TabController(length: 4, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
   }
 
@@ -86,6 +87,7 @@ class _ExtracurricularScreenState extends State<ExtracurricularScreen>
                 Tab(text: 'Ekstra Saya'),
                 Tab(text: 'Jelajahi'),
                 Tab(text: 'Sesi'),
+                Tab(text: 'Kegiatan'),
               ],
             ),
           ),
@@ -96,6 +98,7 @@ class _ExtracurricularScreenState extends State<ExtracurricularScreen>
             _MyExtrasTab(),
             _BrowseTab(),
             _SessionsTab(),
+            ExtracurricularActivitiesTab(),
           ],
         ),
       ),

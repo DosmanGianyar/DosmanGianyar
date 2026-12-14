@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularActivity;
 use App\Models\ExtracurricularAttendance;
 use App\Models\ExtracurricularGrade;
 use App\Models\ExtracurricularMember;
 use App\Models\ExtracurricularSession;
+use App\Services\ImageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -319,6 +321,174 @@ class ExtracurricularController extends Controller
         }
 
         return response()->json(['message' => 'Kehadiran berhasil dicatat.']);
+    }
+
+    // ─── Perijinan & Jadwal Kegiatan Ekstra (Kemah, Lomba, dll.) ─────────────
+
+    /**
+     * Daftar jadwal kegiatan & pengajuan perijinan ekstra yang diikuti user.
+     */
+    public function activities(Request $request): JsonResponse
+    {
+        /** @var \App\Models\User $user */
+        $user = $request->user();
+
+        $memberExtraIds = ExtracurricularMember::where('user_id', $user->id)
+            ->where('status', 'active')
+            ->pluck('extracurricular_id')
+            ->all();
+
+        $ketuaExtraIds = ExtracurricularMember::where('user_id', $user->id)
+            ->where('status', 'active')
+            ->where('role', 'ketua')
+            ->pluck('extracurricular_id')
+            ->all();
+
+        $pembinaExtraIds = Extracurricular::where('pembina_id', $user->id)
+            ->orWhereHas('teachers', fn ($q) => $q->where('users.id', $user->id))
+            ->pluck('id')
+            ->all();
+
+        $allExtraIds = array_values(array_unique(array_merge($memberExtraIds, $pembinaExtraIds)));
+        $managerExtraIds = array_values(array_unique(array_merge($ketuaExtraIds, $pembinaExtraIds)));
+
+        if (empty($allExtraIds)) {
+            return response()->json(['activities' => []]);
+        }
+
+        $query = ExtracurricularActivity::with(['extracurricular:id,name', 'submitter:id,name', 'reviewer:id,name'])
+            ->whereIn('extracurricular_id', $allExtraIds)
+            ->where(function ($q) use ($managerExtraIds, $user) {
+                $q->where('status', 'approved')
+                    ->orWhere('submitted_by', $user->id);
+                if (! empty($managerExtraIds)) {
+                    $q->orWhereIn('extracurricular_id', $managerExtraIds);
+                }
+            })
+            ->orderByDesc('start_date')
+            ->orderByDesc('created_at')
+            ->limit(60);
+
+        if ($request->filled('extracurricular_id')) {
+            $query->where('extracurricular_id', (int) $request->extracurricular_id);
+        }
+
+        $items = $query->get()->map(fn (ExtracurricularActivity $a) => $this->activityResource($a, $user->id));
+
+        return response()->json(['activities' => $items]);
+    }
+
+    /**
+     * Ketua Ekstra / Pembina mengajukan perijinan + catatan jadwal kegiatan.
+     */
+    public function storeActivity(Request $request): JsonResponse
+    {
+        /** @var \App\Models\User $user */
+        $user = $request->user();
+
+        $data = $request->validate([
+            'extracurricular_id'     => 'required|integer|exists:extracurriculars,id',
+            'title'                  => 'required|string|max:180',
+            'activity_type'          => 'nullable|string|in:kemah,lomba,latihan_khusus,bakti_sosial,pelantikan,kegiatan',
+            'start_date'             => 'required|date',
+            'end_date'               => 'required|date|after_or_equal:start_date',
+            'start_time'             => 'nullable|string|max:10',
+            'end_time'               => 'nullable|string|max:10',
+            'location'               => 'required|string|max:255',
+            'description'            => 'required|string|max:2000',
+            'estimated_participants' => 'nullable|integer|min:1|max:2000',
+            'proposal_file'          => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:5120',
+        ], [
+            'title.required'       => 'Nama kegiatan wajib diisi.',
+            'start_date.required'  => 'Tanggal mulai kegiatan wajib diisi.',
+            'end_date.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
+            'location.required'    => 'Lokasi kegiatan wajib diisi.',
+            'description.required' => 'Catatan/rangkaian jadwal kegiatan wajib diisi.',
+        ]);
+
+        $this->requireKetuaOrPembina($user, (int) $data['extracurricular_id']);
+
+        $proposalPath = null;
+        if ($request->hasFile('proposal_file')) {
+            $file = $request->file('proposal_file');
+            $ext = strtolower((string) $file->getClientOriginalExtension());
+            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                $proposalPath = ImageService::compressAndStore($file, 'extracurricular-activities', 1400, 82);
+            } else {
+                $proposalPath = $file->store('extracurricular-activities', 'public');
+            }
+        }
+
+        $activity = ExtracurricularActivity::create([
+            'extracurricular_id'     => (int) $data['extracurricular_id'],
+            'submitted_by'           => $user->id,
+            'title'                  => trim($data['title']),
+            'activity_type'          => $data['activity_type'] ?? 'kegiatan',
+            'start_date'             => $data['start_date'],
+            'end_date'               => $data['end_date'],
+            'start_time'             => filled($data['start_time'] ?? null) ? trim((string) $data['start_time']) : null,
+            'end_time'               => filled($data['end_time'] ?? null) ? trim((string) $data['end_time']) : null,
+            'location'               => trim($data['location']),
+            'description'            => trim($data['description']),
+            'estimated_participants' => $data['estimated_participants'] ?? null,
+            'proposal_file'          => $proposalPath,
+            'status'                 => 'pending',
+        ]);
+
+        $activity->load(['extracurricular:id,name', 'submitter:id,name', 'reviewer:id,name']);
+
+        return response()->json([
+            'message'  => 'Pengajuan izin & jadwal kegiatan berhasil dikirim untuk disetujui.',
+            'activity' => $this->activityResource($activity, $user->id),
+        ], 201);
+    }
+
+    /**
+     * Batalkan pengajuan kegiatan yang masih berstatus pending.
+     */
+    public function deleteActivity(Request $request, ExtracurricularActivity $activity): JsonResponse
+    {
+        /** @var \App\Models\User $user */
+        $user = $request->user();
+        $this->requireKetuaOrPembina($user, (int) $activity->extracurricular_id);
+
+        if ($activity->status !== 'pending' && $user->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya pengajuan yang masih menunggu izin yang dapat dibatalkan.',
+            ], 422);
+        }
+
+        $activity->delete();
+
+        return response()->json(['message' => 'Pengajuan kegiatan berhasil dibatalkan.']);
+    }
+
+    private function activityResource(ExtracurricularActivity $a, int $userId): array
+    {
+        return [
+            'id'                     => $a->id,
+            'extracurricular_id'     => $a->extracurricular_id,
+            'extracurricular_name'   => $a->extracurricular?->name ?? 'Ekstrakurikuler',
+            'submitted_by'           => $a->submitted_by,
+            'submitter_name'         => $a->submitter?->name ?? 'Ketua Ekstra',
+            'title'                  => $a->title,
+            'activity_type'          => $a->activity_type,
+            'activity_type_label'    => $a->typeLabel(),
+            'start_date'             => $a->start_date?->toDateString(),
+            'end_date'               => $a->end_date?->toDateString(),
+            'start_time'             => $a->start_time,
+            'end_time'               => $a->end_time,
+            'location'               => $a->location,
+            'description'            => $a->description,
+            'estimated_participants' => $a->estimated_participants,
+            'proposal_file_url'      => $a->proposal_file_url,
+            'status'                 => $a->status,
+            'status_label'           => $a->statusLabel(),
+            'reviewer_name'          => $a->reviewer?->name,
+            'review_note'            => $a->review_note,
+            'can_cancel'             => $a->status === 'pending' && (int) $a->submitted_by === $userId,
+            'created_at'             => $a->created_at?->toIso8601String(),
+        ];
     }
 
     // ─── Private helpers ─────────────────────────────────────────────────────
