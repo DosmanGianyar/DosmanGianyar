@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../theme/app_colors.dart';
 import '../announcement_list_screen.dart';
+import 'calendar_events_screen.dart';
 import 'gallery_list_screen.dart';
 
 class HumasScreen extends StatelessWidget {
@@ -74,8 +75,8 @@ class HumasScreen extends StatelessWidget {
               icon: Icons.event_rounded,
               iconBg: AppColors.rose100,
               iconColor: AppColors.rose500,
-              label: 'Agenda',
-              onTap: () => _showComingSoon(context, 'Agenda'),
+              label: 'Kalender',
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarEventsScreen())),
             )),
             const SizedBox(width: 10),
             Expanded(child: _QuickBox(

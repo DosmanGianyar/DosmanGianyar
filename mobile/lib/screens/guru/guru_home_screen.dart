@@ -21,6 +21,7 @@ import 'guru_layanan_screen.dart';
 import 'guru_gate_verification_screen.dart';
 import 'guru_achievement_screen.dart';
 import 'guru_extracurricular_screen.dart';
+import '../humas/calendar_events_screen.dart';
 import '../humas/gallery_list_screen.dart';
 import '../../widgets/organization_honor_banner.dart';
 
@@ -863,6 +864,14 @@ class _GuruHomeScreenState extends State<GuruHomeScreen> {
         'color': const Color(0xFFDB2777),
         'bg': const Color(0xFFFCE7F3),
         'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GalleryListScreen())),
+      },
+      {
+        'title': 'Kalender Kegiatan',
+        'subtitle': 'Agenda & Notifikasi',
+        'icon': Icons.calendar_month_rounded,
+        'color': const Color(0xFF2563EB),
+        'bg': const Color(0xFFDBEAFE),
+        'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarEventsScreen())),
       },
     ];
 

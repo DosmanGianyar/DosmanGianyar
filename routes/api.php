@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConductController;
 use App\Http\Controllers\Api\EarlyCheckoutController;
+use App\Http\Controllers\Api\CalendarEventController;
 use App\Http\Controllers\Api\ExtracurricularController;
 use App\Http\Controllers\Api\ForgotAttendanceController;
 use App\Http\Controllers\Api\GradeController;
@@ -315,6 +316,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/extracurricular-activities',                        [ExtracurricularController::class, 'activities']);
             Route::post('/extracurricular-activities',                       [ExtracurricularController::class, 'storeActivity']);
             Route::delete('/extracurricular-activities/{activity}',          [ExtracurricularController::class, 'deleteActivity']);
+
+            // Kalender Kegiatan Sekolah & Ekstrakurikuler (+ Auto Notifikasi)
+            Route::get('/calendar-events',                                   [CalendarEventController::class, 'index']);
+            Route::post('/calendar-events',                                  [CalendarEventController::class, 'store']);
+            Route::delete('/calendar-events/{event}',                        [CalendarEventController::class, 'destroy']);
 
             // Chat Konsultasi Segitiga (Siswa, Orang Tua, Wali Kelas)
             Route::prefix('chat')->group(function () {

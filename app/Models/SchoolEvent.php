@@ -9,8 +9,9 @@ use Illuminate\Support\Facades\Storage;
 class SchoolEvent extends Model
 {
     protected $fillable = [
-        'title', 'description', 'event_date', 'end_date',
-        'location', 'cover_photo', 'type', 'is_published', 'created_by', 'gallery_id',
+        'title', 'description', 'event_date', 'end_date', 'start_time', 'end_time',
+        'location', 'cover_photo', 'type', 'is_published', 'created_by',
+        'extracurricular_id', 'organizer_label', 'gallery_id',
     ];
 
     protected $casts = [
@@ -18,6 +19,11 @@ class SchoolEvent extends Model
         'end_date'     => 'date',
         'is_published' => 'boolean',
     ];
+
+    public function extracurricular(): BelongsTo
+    {
+        return $this->belongsTo(Extracurricular::class);
+    }
 
     public function creator(): BelongsTo
     {
