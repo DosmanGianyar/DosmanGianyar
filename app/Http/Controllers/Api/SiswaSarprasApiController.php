@@ -79,10 +79,13 @@ class SiswaSarprasApiController extends Controller
                 'asset_code'    => $l->asset?->code ?? '',
                 'is_custom'     => blank($l->asset_id),
                 'room_name'     => $l->asset?->room?->name ?? (blank($l->asset_id) ? 'Input Manual' : '—'),
-                'loan_date'     => $l->start_date ? $l->start_date->toDateString() : '—',
-                'return_date'   => $l->end_date ? $l->end_date->toDateString() : '—',
-                'actual_return' => null,
-                'status'        => $l->status,
+                'loan_date'        => $l->start_date ? $l->start_date->toDateString() : '—',
+                'return_date'      => $l->end_date ? $l->end_date->toDateString() : '—',
+                'actual_return'    => $l->returned_at?->format('Y-m-d H:i'),
+                'qr_code'          => $l->qr_code,
+                'borrow_photo_url' => $l->borrow_photo_url,
+                'return_photo_url' => $l->return_photo_url,
+                'status'           => $l->status,
                 'status_label'  => match ($l->status) {
                     'pending'   => 'Menunggu Persetujuan',
                     'approved', 'active' => 'Dipinjam',
@@ -102,9 +105,11 @@ class SiswaSarprasApiController extends Controller
         $request->validate([
             'asset_id'         => 'nullable|required_without:custom_item_name|exists:assets,id',
             'custom_item_name' => 'nullable|required_without:asset_id|string|max:255',
+            'qr_code'          => 'nullable|string|max:191',
             'loan_date'        => 'required|date',
             'return_date'      => 'required|date|after_or_equal:loan_date',
             'notes'            => 'nullable|string|max:500',
+            'photo'            => 'nullable|image|max:5120',
         ], [
             'asset_id.required_without'         => 'Pilih barang dari daftar atau ketik nama barang secara manual.',
             'custom_item_name.required_without' => 'Nama barang wajib diisi jika tidak memilih dari daftar.',
@@ -130,20 +135,76 @@ class SiswaSarprasApiController extends Controller
             return response()->json(['message' => 'Nama barang yang dipinjam tidak boleh kosong.'], 422);
         }
 
+        $borrowPhotoPath = null;
+        if ($request->hasFile('photo')) {
+            $borrowPhotoPath = ImageService::compressAndStore($request->file('photo'), 'asset-loans/borrow', 1200, 80);
+        }
+
         $loan = AssetLoan::create([
             'asset_id'         => $asset?->id,
             'custom_item_name' => $customItemName,
+            'qr_code'          => $request->filled('qr_code') ? trim((string) $request->qr_code) : null,
             'user_id'          => Auth::id(),
             'start_date'       => $request->loan_date,
             'end_date'         => $request->return_date,
             'purpose'          => filled($request->notes) ? trim((string) $request->notes) : 'Peminjaman sarana siswa',
+            'borrow_photo'     => $borrowPhotoPath,
             'status'           => 'pending',
         ]);
 
         return response()->json([
-            'success' => true,
-            'message' => 'Pengajuan peminjaman barang berhasil dikirim.',
-            'loan_id' => $loan->id,
+            'success'          => true,
+            'message'          => 'Pengajuan peminjaman barang berhasil dikirim.',
+            'loan_id'          => $loan->id,
+            'borrow_photo_url' => $loan->borrow_photo_url,
+        ]);
+    }
+
+    // POST /api/v1/siswa/sarpras/loans/{id}/return
+    public function returnLoan(Request $request, int $id): JsonResponse
+    {
+        $loan = AssetLoan::findOrFail($id);
+
+        if ($loan->user_id !== Auth::id()) {
+            return response()->json(['message' => 'Anda tidak diizinkan mengembalikan pinjaman ini.'], 403);
+        }
+
+        if (! in_array($loan->status, ['pending', 'approved', 'active'], true)) {
+            return response()->json(['message' => 'Status peminjaman tidak dapat dikembalikan.'], 422);
+        }
+
+        $request->validate([
+            'return_photo' => 'required|image|max:5120',
+            'return_notes' => 'nullable|string|max:500',
+        ], [
+            'return_photo.required' => 'Foto barang saat pengembalian wajib diambil dari kamera.',
+            'return_photo.image'    => 'Lampiran pengembalian harus berupa gambar yang valid.',
+        ]);
+
+        $returnPhotoPath = ImageService::compressAndStore(
+            $request->file('return_photo'),
+            'asset-loans/return',
+            1200,
+            80
+        );
+
+        $updateData = [
+            'status'       => 'returned',
+            'return_photo' => $returnPhotoPath,
+            'returned_at'  => now(),
+        ];
+
+        if ($request->filled('return_notes')) {
+            $note = trim((string) $request->return_notes);
+            $updateData['purpose'] = trim(($loan->purpose ? $loan->purpose . ' | ' : '') . 'Kembali: ' . $note);
+        }
+
+        $loan->update($updateData);
+
+        return response()->json([
+            'success'          => true,
+            'message'          => 'Pengembalian barang beserta foto berhasil dicatat.',
+            'return_photo_url' => $loan->fresh()->return_photo_url,
         ]);
     }
 

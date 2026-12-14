@@ -1,6 +1,10 @@
+import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
+import 'asset_loan_qr_scanner_page.dart';
 import 'library_screen.dart';
 import 'library_visit_screen.dart';
 import 'library_catalog_screen.dart';
@@ -54,11 +58,31 @@ class _PrasaranaScreenState extends State<PrasaranaScreen> {
   }
 
   void _openCatalogAndBorrowModal() async {
+    final scanned = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const AssetLoanQrScannerPage()),
+    );
+    if (scanned == null || !mounted) return;
+
+    final qrCode = scanned == '__SKIP__' ? null : scanned;
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const _BorrowAssetModal(),
+      builder: (_) => _BorrowAssetModal(scannedQrCode: qrCode),
+    );
+
+    if (result == true) {
+      _loadData();
+    }
+  }
+
+  void _openReturnModal(Map<String, dynamic> loan) async {
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ReturnAssetModal(loan: loan),
     );
 
     if (result == true) {
@@ -220,18 +244,18 @@ class _PrasaranaScreenState extends State<PrasaranaScreen> {
                     ),
                     padding: const EdgeInsets.all(14),
                     child: Row(children: [
-                      Container(
-                        width: 38, height: 38,
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.20), borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Icons.add_shopping_cart_rounded, color: Colors.white, size: 20),
-                      ),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Pinjam Barang', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                          Text('Browse katalog aset', style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 9.5)),
-                        ]),
-                      ),
+                        Container(
+                          width: 38, height: 38,
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.20), borderRadius: BorderRadius.circular(12)),
+                          child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 20),
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Pinjam Barang', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                            Text('Scan QR & foto kamera', style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 9.5)),
+                          ]),
+                        ),
                     ]),
                   ),
                 ),
@@ -404,9 +428,12 @@ class _PrasaranaScreenState extends State<PrasaranaScreen> {
                   final String status = loan['status'] ?? 'pending';
                   final Color badgeBg = matchStatusBg(status);
                   final Color badgeFg = matchStatusFg(status);
+                  final bool canReturn = status == 'pending' || status == 'approved' || status == 'active';
+                  final bool hasBorrowPhoto = (loan['borrow_photo_url']?.toString().isNotEmpty ?? false);
+                  final bool hasReturnPhoto = (loan['return_photo_url']?.toString().isNotEmpty ?? false);
 
                   return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
+                    margin: const EdgeInsets.only(bottom: 10),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
@@ -414,28 +441,66 @@ class _PrasaranaScreenState extends State<PrasaranaScreen> {
                       boxShadow: AppShadow.sm,
                     ),
                     padding: const EdgeInsets.all(12),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Container(
-                          width: 36, height: 36,
-                          decoration: BoxDecoration(color: AppColors.violet50, borderRadius: BorderRadius.circular(10)),
-                          child: const Icon(Icons.inventory_2_outlined, color: AppColors.violet600, size: 18),
+                        Row(
+                          children: [
+                            Container(
+                              width: 36, height: 36,
+                              decoration: BoxDecoration(color: AppColors.violet50, borderRadius: BorderRadius.circular(10)),
+                              child: const Icon(Icons.inventory_2_outlined, color: AppColors.violet600, size: 18),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(loan['asset_name'] ?? '—', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.gray900)),
+                                  Text('Tgl Pinjam: ${loan['loan_date']}  ·  Kembali: ${loan['return_date']}', style: const TextStyle(fontSize: 11, color: AppColors.gray500)),
+                                  if (hasBorrowPhoto || hasReturnPhoto)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Wrap(
+                                        spacing: 6,
+                                        children: [
+                                          if (hasBorrowPhoto)
+                                            const Text('📷 Foto Pinjam', style: TextStyle(fontSize: 10, color: AppColors.violet600, fontWeight: FontWeight.w600)),
+                                          if (hasReturnPhoto)
+                                            const Text('📷 Foto Kembali', style: TextStyle(fontSize: 10, color: AppColors.emerald600, fontWeight: FontWeight.w600)),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(12)),
+                              child: Text(loan['status_label'] ?? status, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: badgeFg)),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(loan['asset_name'] ?? '—', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.gray900)),
-                              Text('Tgl Pinjam: ${loan['loan_date']}  ·  Kembali: ${loan['return_date']}', style: const TextStyle(fontSize: 11, color: AppColors.gray500)),
-                            ],
+                        if (canReturn) ...[
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 36,
+                            child: OutlinedButton.icon(
+                              onPressed: () => _openReturnModal(loan),
+                              icon: const Icon(Icons.camera_alt_rounded, size: 15),
+                              label: const Text(
+                                'Kembalikan Barang (Foto Kamera)',
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.emerald700,
+                                side: const BorderSide(color: AppColors.emerald600),
+                                backgroundColor: AppColors.emerald50,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
                           ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(12)),
-                          child: Text(loan['status_label'] ?? status, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: badgeFg)),
-                        ),
+                        ],
                       ],
                     ),
                   );
@@ -531,7 +596,8 @@ class _PrasaranaScreenState extends State<PrasaranaScreen> {
 
 // ─── Modal Pinjam Barang ──────────────────────────────────────────────────────
 class _BorrowAssetModal extends StatefulWidget {
-  const _BorrowAssetModal();
+  final String? scannedQrCode;
+  const _BorrowAssetModal({this.scannedQrCode});
 
   @override
   State<_BorrowAssetModal> createState() => _BorrowAssetModalState();
@@ -540,13 +606,15 @@ class _BorrowAssetModal extends StatefulWidget {
 class _BorrowAssetModalState extends State<_BorrowAssetModal> {
   bool _loading = true;
   bool _submitting = false;
-  bool _manualMode = false;
+  bool _manualMode = true;
   List<Map<String, dynamic>> _assets = [];
   int? _selectedAssetId;
+  File? _borrowPhotoFile;
   DateTime _loanDate   = DateTime.now();
   DateTime _returnDate = DateTime.now().add(const Duration(days: 1));
   final _manualItemCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
+  final _picker = ImagePicker();
 
   @override
   void initState() {
@@ -564,12 +632,28 @@ class _BorrowAssetModalState extends State<_BorrowAssetModal> {
   Future<void> _fetchCatalog() async {
     try {
       final res = await ApiClient.get('/siswa/sarpras/catalog');
-      final list = (res['assets'] as List? ?? []);
+      final list = List<Map<String, dynamic>>.from(res['assets'] as List? ?? []);
+      int? matchedAssetId;
+      final scanned = widget.scannedQrCode?.trim().toLowerCase();
+      if (scanned != null && scanned.isNotEmpty) {
+        for (final a in list) {
+          final qr = (a['qr_code'] ?? '').toString().trim().toLowerCase();
+          final code = (a['code'] ?? '').toString().trim().toLowerCase();
+          if ((qr.isNotEmpty && qr == scanned) || (code.isNotEmpty && code == scanned)) {
+            matchedAssetId = a['id'] as int?;
+            break;
+          }
+        }
+      }
       if (!mounted) return;
       setState(() {
-        _assets  = List<Map<String, dynamic>>.from(list);
+        _assets = list;
         _loading = false;
-        if (_assets.isEmpty) {
+        if (matchedAssetId != null) {
+          _selectedAssetId = matchedAssetId;
+          _manualMode = false;
+        } else {
+          // Default ke Ketik Manual agar siswa bisa langsung ketik nama barang sendiri
           _manualMode = true;
         }
       });
@@ -579,6 +663,17 @@ class _BorrowAssetModalState extends State<_BorrowAssetModal> {
         _loading = false;
         _manualMode = true;
       });
+    }
+  }
+
+  Future<void> _captureBorrowPhoto() async {
+    final picked = await _picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 75,
+      maxWidth: 1280,
+    );
+    if (picked != null && mounted) {
+      setState(() => _borrowPhotoFile = File(picked.path));
     }
   }
 
@@ -618,30 +713,46 @@ class _BorrowAssetModalState extends State<_BorrowAssetModal> {
       return;
     }
 
+    if (_borrowPhotoFile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ambil foto barang langsung dari kamera HP terlebih dahulu'),
+          backgroundColor: AppColors.orange600,
+        ),
+      );
+      return;
+    }
+
     setState(() => _submitting = true);
     try {
-      final payload = <String, dynamic>{
+      final formMap = <String, dynamic>{
         'loan_date': _loanDate.toIso8601String().substring(0, 10),
         'return_date': _returnDate.toIso8601String().substring(0, 10),
         'notes': _notesCtrl.text.trim(),
+        if (widget.scannedQrCode != null && widget.scannedQrCode!.trim().isNotEmpty)
+          'qr_code': widget.scannedQrCode!.trim(),
+        'photo': await MultipartFile.fromFile(
+          _borrowPhotoFile!.path,
+          filename: 'pinjam_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        ),
       };
       if (_manualMode) {
-        payload['custom_item_name'] = _manualItemCtrl.text.trim();
+        formMap['custom_item_name'] = _manualItemCtrl.text.trim();
       } else {
-        payload['asset_id'] = _selectedAssetId;
+        formMap['asset_id'] = _selectedAssetId;
       }
 
-      await ApiClient.post('/siswa/sarpras/loans', data: payload);
+      await ApiClient.postForm('/siswa/sarpras/loans', FormData.fromMap(formMap));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pengajuan peminjaman berhasil dikirim!'), backgroundColor: AppColors.emerald600),
+          const SnackBar(content: Text('Pengajuan peminjaman beserta foto berhasil dikirim!'), backgroundColor: AppColors.emerald600),
         );
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal: $e'), backgroundColor: AppColors.red600),
+          SnackBar(content: Text('Gagal: ${ApiClient.extractError(e)}'), backgroundColor: AppColors.red600),
         );
       }
     } finally {
@@ -676,9 +787,56 @@ class _BorrowAssetModalState extends State<_BorrowAssetModal> {
             if (_loading)
               const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
             else ...[
-              // Mode selector: Pilih dari Daftar vs Ketik Manual
+              if (widget.scannedQrCode != null && widget.scannedQrCode!.trim().isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppColors.emerald50,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.emerald200),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.qr_code_2_rounded, size: 18, color: AppColors.emerald700),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'QR Terbaca: ${widget.scannedQrCode}',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.emerald700),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              // Mode selector: Ketik Manual vs Pilih dari Daftar
               Row(
                 children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _manualMode = true),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: _manualMode ? AppColors.violet600 : AppColors.gray100,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Ketik Sendiri',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _manualMode ? Colors.white : AppColors.gray700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: InkWell(
                       onTap: () => setState(() => _manualMode = false),
@@ -696,29 +854,6 @@ class _BorrowAssetModalState extends State<_BorrowAssetModal> {
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: !_manualMode ? Colors.white : AppColors.gray700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => setState(() => _manualMode = true),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          color: _manualMode ? AppColors.violet600 : AppColors.gray100,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'Ketik Manual',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: _manualMode ? Colors.white : AppColors.gray700,
                           ),
                         ),
                       ),
@@ -809,6 +944,72 @@ class _BorrowAssetModalState extends State<_BorrowAssetModal> {
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),
+              const SizedBox(height: 12),
+
+              // Foto Barang Langsung dari Kamera HP (Wajib)
+              const Text(
+                'Foto Barang yang Dipinjam (Kamera Langsung) *',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.gray700),
+              ),
+              const SizedBox(height: 6),
+              if (_borrowPhotoFile != null)
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.file(
+                        _borrowPhotoFile!,
+                        height: 160,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: ElevatedButton.icon(
+                        onPressed: _captureBorrowPhoto,
+                        icon: const Icon(Icons.camera_alt_rounded, size: 15),
+                        label: const Text('Foto Ulang', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.black.withValues(alpha: 0.72),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                InkWell(
+                  onTap: _captureBorrowPhoto,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.violet50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.violet600.withValues(alpha: 0.4)),
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.camera_alt_rounded, color: AppColors.violet600, size: 28),
+                        SizedBox(height: 6),
+                        Text(
+                          'Ambil Foto Barang dari Kamera HP',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.violet600),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Foto langsung kondisi barang saat diambil',
+                          style: TextStyle(fontSize: 10.5, color: AppColors.gray500),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
@@ -824,6 +1025,220 @@ class _BorrowAssetModalState extends State<_BorrowAssetModal> {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Modal Kembalikan Barang (Wajib Foto Kamera Langsung) ───────────────────
+class _ReturnAssetModal extends StatefulWidget {
+  final Map<String, dynamic> loan;
+  const _ReturnAssetModal({required this.loan});
+
+  @override
+  State<_ReturnAssetModal> createState() => _ReturnAssetModalState();
+}
+
+class _ReturnAssetModalState extends State<_ReturnAssetModal> {
+  final _picker = ImagePicker();
+  final _notesCtrl = TextEditingController();
+  File? _returnPhotoFile;
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _captureReturnPhoto() async {
+    final picked = await _picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 75,
+      maxWidth: 1280,
+    );
+    if (picked != null && mounted) {
+      setState(() => _returnPhotoFile = File(picked.path));
+    }
+  }
+
+  Future<void> _submitReturn() async {
+    if (_returnPhotoFile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ambil foto barang saat dikembalikan langsung dari kamera HP'),
+          backgroundColor: AppColors.orange600,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    try {
+      final formData = FormData.fromMap({
+        'return_photo': await MultipartFile.fromFile(
+          _returnPhotoFile!.path,
+          filename: 'kembali_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        ),
+        if (_notesCtrl.text.trim().isNotEmpty) 'return_notes': _notesCtrl.text.trim(),
+      });
+      await ApiClient.postForm('/siswa/sarpras/loans/${widget.loan['id']}/return', formData);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Barang berhasil dikembalikan beserta foto bukti!'),
+            backgroundColor: AppColors.emerald600,
+          ),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal: ${ApiClient.extractError(e)}'), backgroundColor: AppColors.red600),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Pengembalian Barang', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                ),
+                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+              ],
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.gray50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.gray200),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.loan['asset_name'] ?? 'Barang',
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.gray900),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Pinjam: ${widget.loan['loan_date']} · Rencana kembali: ${widget.loan['return_date']}',
+                    style: const TextStyle(fontSize: 11, color: AppColors.gray500),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Foto Pengembalian (Kamera Langsung) *',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.gray700),
+            ),
+            const SizedBox(height: 6),
+            if (_returnPhotoFile != null)
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.file(
+                      _returnPhotoFile!,
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: ElevatedButton.icon(
+                      onPressed: _captureReturnPhoto,
+                      icon: const Icon(Icons.camera_alt_rounded, size: 15),
+                      label: const Text('Foto Ulang', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.black.withValues(alpha: 0.72),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              InkWell(
+                onTap: _captureReturnPhoto,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.emerald50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.emerald600.withValues(alpha: 0.45)),
+                  ),
+                  child: const Column(
+                    children: [
+                      Icon(Icons.camera_alt_rounded, color: AppColors.emerald700, size: 30),
+                      SizedBox(height: 6),
+                      Text(
+                        'Ambil Foto Pengembalian (Kamera HP)',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.emerald700),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Foto langsung barang yang dikembalikan ke sarpras',
+                        style: TextStyle(fontSize: 10.5, color: AppColors.gray500),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _notesCtrl,
+              decoration: InputDecoration(
+                labelText: 'Catatan Kondisi Pengembalian (Opsional)',
+                hintText: 'Contoh: Barang lengkap dan berfungsi baik',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.emerald600,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: _submitting ? null : _submitReturn,
+                icon: _submitting
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.assignment_return_rounded, size: 18),
+                label: Text(_submitting ? 'Mengirim...' : 'KONFIRMASI PENGEMBALIAN'),
+              ),
+            ),
           ],
         ),
       ),

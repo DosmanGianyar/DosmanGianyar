@@ -699,19 +699,46 @@ class GuruService {
   }
 
   static Future<String> storeLoan({
-    required int assetId,
+    int? assetId,
+    String? customItemName,
+    String? qrCode,
     required String startDate,
     required String endDate,
     required String purpose,
+    String? photoPath,
   }) async {
-    final body = await ApiClient.post(
-      '/guru/sarpras/loans',
-      data: {'asset_id': assetId, 'start_date': startDate, 'end_date': endDate, 'purpose': purpose},
-    );
+    final fields = <String, dynamic>{
+      'start_date': startDate,
+      'end_date': endDate,
+      'purpose': purpose,
+      if (assetId != null) 'asset_id': assetId,
+      if (customItemName != null && customItemName.trim().isNotEmpty)
+        'custom_item_name': customItemName.trim(),
+      if (qrCode != null && qrCode.trim().isNotEmpty) 'qr_code': qrCode.trim(),
+    };
+    if (photoPath != null && photoPath.isNotEmpty) {
+      fields['photo'] = await MultipartFile.fromFile(
+        photoPath,
+        filename: 'borrow_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
+      final body = await ApiClient.postForm('/guru/sarpras/loans', FormData.fromMap(fields));
+      return body['message'] as String;
+    }
+    final body = await ApiClient.post('/guru/sarpras/loans', data: fields);
     return body['message'] as String;
   }
 
-  static Future<String> returnLoan(int id) async {
+  static Future<String> returnLoan(int id, {String? returnPhotoPath}) async {
+    if (returnPhotoPath != null && returnPhotoPath.isNotEmpty) {
+      final formData = FormData.fromMap({
+        'return_photo': await MultipartFile.fromFile(
+          returnPhotoPath,
+          filename: 'return_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        ),
+      });
+      final body = await ApiClient.postForm('/guru/sarpras/loans/$id/return', formData);
+      return body['message'] as String;
+    }
     final body = await ApiClient.patch('/guru/sarpras/loans/$id/return', data: {});
     return body['message'] as String;
   }

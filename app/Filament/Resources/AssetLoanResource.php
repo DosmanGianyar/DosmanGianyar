@@ -12,6 +12,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -21,6 +22,7 @@ use Filament\Resources\Resource;
 use App\Filament\Support\AdminAccess;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -112,6 +114,22 @@ class AssetLoanResource extends Resource
                     ->required()
                     ->maxLength(500)
                     ->columnSpanFull(),
+
+                FileUpload::make('borrow_photo')
+                    ->label('Foto Barang Saat Dipinjam')
+                    ->disk('public')
+                    ->directory('asset-loans/borrow')
+                    ->image()
+                    ->openable()
+                    ->downloadable(),
+
+                FileUpload::make('return_photo')
+                    ->label('Foto Barang Saat Dikembalikan')
+                    ->disk('public')
+                    ->directory('asset-loans/return')
+                    ->image()
+                    ->openable()
+                    ->downloadable(),
             ])->columns(2),
 
             Section::make('Status')->schema([
@@ -174,6 +192,20 @@ class AssetLoanResource extends Resource
                 TextColumn::make('end_date')
                     ->label('Sampai')
                     ->date('d M Y'),
+
+                ImageColumn::make('borrow_photo')
+                    ->label('Foto Pinjam')
+                    ->disk('public')
+                    ->height(44)
+                    ->square()
+                    ->placeholder('—'),
+
+                ImageColumn::make('return_photo')
+                    ->label('Foto Kembali')
+                    ->disk('public')
+                    ->height(44)
+                    ->square()
+                    ->placeholder('—'),
 
                 TextColumn::make('status')
                     ->label('Status')

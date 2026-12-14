@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Asset;
 use App\Models\AssetLoan;
 use App\Models\DamageReport;
+use App\Services\ImageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -174,19 +175,23 @@ class GuruSarprasApiController extends Controller
 
         return response()->json([
             'data' => collect($paginated->items())->map(fn ($l) => [
-                'id'             => $l->id,
-                'asset_id'       => $l->asset_id,
-                'asset_name'     => $l->asset?->name,
-                'asset_category' => $l->asset?->category,
-                'borrower_name'  => $l->user?->name,
-                'approver_name'  => $l->approver?->name,
-                'purpose'        => $l->purpose,
-                'start_date'     => $l->start_date?->format('Y-m-d'),
-                'end_date'       => $l->end_date?->format('Y-m-d'),
-                'status'         => $l->status,
-                'status_label'   => $l->statusLabel(),
-                'rejection_note' => $l->rejection_note,
-                'created_at'     => $l->created_at?->format('Y-m-d'),
+                'id'               => $l->id,
+                'asset_id'         => $l->asset_id,
+                'asset_name'       => $l->itemName(),
+                'is_custom'        => blank($l->asset_id),
+                'asset_category'   => $l->asset?->category ?? 'manual',
+                'borrower_name'    => $l->user?->name,
+                'approver_name'    => $l->approver?->name,
+                'purpose'          => $l->purpose,
+                'start_date'       => $l->start_date?->format('Y-m-d'),
+                'end_date'         => $l->end_date?->format('Y-m-d'),
+                'returned_at'      => $l->returned_at?->format('Y-m-d H:i'),
+                'borrow_photo_url' => $l->borrow_photo_url,
+                'return_photo_url' => $l->return_photo_url,
+                'status'           => $l->status,
+                'status_label'     => $l->statusLabel(),
+                'rejection_note'   => $l->rejection_note,
+                'created_at'       => $l->created_at?->format('Y-m-d'),
             ]),
             'current_page' => $paginated->currentPage(),
             'last_page'    => $paginated->lastPage(),
@@ -198,26 +203,40 @@ class GuruSarprasApiController extends Controller
     public function storeLoan(Request $request): JsonResponse
     {
         $request->validate([
-            'asset_id'   => 'required|exists:assets,id',
-            'start_date' => 'required|date|after_or_equal:today',
-            'end_date'   => 'required|date|after_or_equal:start_date',
-            'purpose'    => 'required|string|max:500',
+            'asset_id'         => 'nullable|required_without:custom_item_name|exists:assets,id',
+            'custom_item_name' => 'nullable|required_without:asset_id|string|max:255',
+            'qr_code'          => 'nullable|string|max:191',
+            'start_date'       => 'required|date',
+            'end_date'         => 'required|date|after_or_equal:start_date',
+            'purpose'          => 'required|string|max:500',
+            'photo'            => 'nullable|image|max:5120',
         ]);
 
+        $assetId = $request->filled('asset_id') ? (int) $request->asset_id : null;
+        $customItemName = $assetId ? null : trim((string) $request->custom_item_name);
+
+        $borrowPhotoPath = null;
+        if ($request->hasFile('photo')) {
+            $borrowPhotoPath = ImageService::compressAndStore($request->file('photo'), 'asset-loans/borrow', 1200, 80);
+        }
+
         AssetLoan::create([
-            'asset_id'   => $request->asset_id,
-            'user_id'    => Auth::id(),
-            'start_date' => $request->start_date,
-            'end_date'   => $request->end_date,
-            'purpose'    => $request->purpose,
-            'status'     => 'pending',
+            'asset_id'         => $assetId,
+            'custom_item_name' => $customItemName,
+            'qr_code'          => $request->filled('qr_code') ? trim((string) $request->qr_code) : null,
+            'user_id'          => Auth::id(),
+            'start_date'       => $request->start_date,
+            'end_date'         => $request->end_date,
+            'purpose'          => $request->purpose,
+            'borrow_photo'     => $borrowPhotoPath,
+            'status'           => 'pending',
         ]);
 
         return response()->json(['message' => 'Permintaan peminjaman berhasil dikirim.'], 201);
     }
 
-    // PATCH /api/v1/guru/sarpras/loans/{id}/return
-    public function returnLoan(int $id): JsonResponse
+    // PATCH or POST /api/v1/guru/sarpras/loans/{id}/return
+    public function returnLoan(Request $request, int $id): JsonResponse
     {
         $loan = AssetLoan::findOrFail($id);
 
@@ -225,11 +244,29 @@ class GuruSarprasApiController extends Controller
             return response()->json(['message' => 'Tidak diizinkan.'], 403);
         }
 
-        if (!in_array($loan->status, ['approved', 'active'])) {
+        if (!in_array($loan->status, ['pending', 'approved', 'active'])) {
             return response()->json(['message' => 'Status peminjaman tidak valid.'], 422);
         }
 
-        $loan->update(['status' => 'returned']);
+        $request->validate([
+            'return_photo' => 'nullable|image|max:5120',
+        ]);
+
+        $updateData = [
+            'status'      => 'returned',
+            'returned_at' => now(),
+        ];
+
+        if ($request->hasFile('return_photo')) {
+            $updateData['return_photo'] = ImageService::compressAndStore(
+                $request->file('return_photo'),
+                'asset-loans/return',
+                1200,
+                80
+            );
+        }
+
+        $loan->update($updateData);
 
         return response()->json(['message' => 'Peminjaman berhasil dikembalikan.']);
     }

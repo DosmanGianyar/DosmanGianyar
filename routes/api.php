@@ -142,8 +142,9 @@ Route::prefix('v1')->group(function () {
             // Sarpras Siswa
             Route::get('/siswa/sarpras/summary',        [SiswaSarprasApiController::class, 'summary']);
             Route::get('/siswa/sarpras/catalog',        [SiswaSarprasApiController::class, 'catalog']);
-            Route::get('/siswa/sarpras/loans',          [SiswaSarprasApiController::class, 'myLoans']);
-            Route::post('/siswa/sarpras/loans',         [SiswaSarprasApiController::class, 'storeLoan']);
+            Route::get('/siswa/sarpras/loans',              [SiswaSarprasApiController::class, 'myLoans']);
+            Route::post('/siswa/sarpras/loans',             [SiswaSarprasApiController::class, 'storeLoan']);
+            Route::post('/siswa/sarpras/loans/{id}/return', [SiswaSarprasApiController::class, 'returnLoan']);
             Route::get('/siswa/sarpras/damage-reports', [SiswaSarprasApiController::class, 'myDamageReports']);
             Route::post('/siswa/sarpras/damage-reports',[SiswaSarprasApiController::class, 'storeDamageReport']);
 
@@ -268,6 +269,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/guru/sarpras/loans',                     [GuruSarprasApiController::class, 'loans']);
                 Route::post('/guru/sarpras/loans',                    [GuruSarprasApiController::class, 'storeLoan']);
                 Route::patch('/guru/sarpras/loans/{id}/return',       [GuruSarprasApiController::class, 'returnLoan']);
+                Route::post('/guru/sarpras/loans/{id}/return',        [GuruSarprasApiController::class, 'returnLoan']);
             });
 
             // Kesiswaan Summary
