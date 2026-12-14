@@ -32,13 +32,16 @@ class WebArticleAdminPage extends Page
 
     public static function getSelectedTeacherIds(): array
     {
-        $raw = (string) AppSetting::get(self::SETTING_KEY, '[]');
-        $decoded = json_decode($raw, true);
-        if (! is_array($decoded)) {
+        $raw = AppSetting::get(self::SETTING_KEY, []);
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : [];
+        }
+        if (! is_array($raw)) {
             return [];
         }
 
-        return array_values(array_unique(array_filter(array_map('intval', $decoded), fn (int $id) => $id > 0)));
+        return array_values(array_unique(array_filter(array_map('intval', $raw), fn (int $id) => $id > 0)));
     }
 
     public function mount(): void
@@ -85,7 +88,7 @@ class WebArticleAdminPage extends Page
             fn (int $id) => $id > 0
         )));
 
-        AppSetting::set(self::SETTING_KEY, json_encode($ids));
+        AppSetting::set(self::SETTING_KEY, $ids);
 
         Notification::make()
             ->title('Daftar Guru Admin Artikel Web berhasil disimpan (' . count($ids) . ' guru).')
