@@ -15,7 +15,7 @@ return new class extends Migration
         Schema::create('homeroom_legers', function (Blueprint $table) {
             $table->id();
             $table->foreignId('teacher_id')->constrained('users')->cascadeOnDelete();
-            $table->foreignId('school_class_id')->nullable()->constrained('school_classes')->nullOnDelete();
+            $table->unsignedBigInteger('school_class_id')->nullable();
             $table->string('class_name', 80);
             $table->string('academic_year', 40)->nullable();
             $table->string('semester', 30)->nullable();
