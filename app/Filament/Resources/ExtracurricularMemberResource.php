@@ -349,7 +349,11 @@ class ExtracurricularMemberResource extends Resource
                         }),
                 ]),
             ])
-            ->defaultSort('created_at', 'desc')
+            ->modifyQueryUsing(fn (Builder $query) => $query
+                ->orderByRaw("CASE WHEN status IN ('pending_join', 'pending_leave', 'pending') THEN 0 ELSE 1 END ASC")
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+            )
             ->paginationPageOptions([10, 25, 50, 100])
             ->defaultPaginationPageOption(25);
     }
