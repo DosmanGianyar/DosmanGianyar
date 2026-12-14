@@ -51,10 +51,13 @@ class WebDosmanIntegrationController extends Controller
         }
 
         $managedExtras = $this->managedExtracurriculars($user);
-        if (empty($managedExtras)) {
+        $isArticleAdmin = $user->role === 'guru'
+            && in_array((int) $user->id, \App\Filament\Pages\WebArticleAdminPage::getSelectedTeacherIds(), true);
+
+        if (empty($managedExtras) && ! $isArticleAdmin) {
             return response()->json([
                 'valid' => false,
-                'message' => 'Akun belum ditunjuk sebagai Ketua, Pengelola Konten, atau Pembina unit aktif di SIMAK.',
+                'message' => 'Akun belum ditunjuk sebagai Ketua, Pengelola Konten, Pembina, atau Admin Artikel Web aktif di SIMAK.',
             ], 403);
         }
 
@@ -65,6 +68,7 @@ class WebDosmanIntegrationController extends Controller
             'username' => $this->usernameFor($user),
             'role' => $user->role,
             'is_active' => true,
+            'is_article_admin' => $isArticleAdmin,
             'extracurriculars' => $managedExtras,
         ]);
     }

@@ -328,6 +328,6 @@ class Extracurricular extends Model
             }
         }
 
-        WebDosmanSyncNotifier::trigger();
+        WebDosmanSyncNotifier::triggerAfterResponse(['reason' => 'extracurricular_managers_updated']);
     }
 }

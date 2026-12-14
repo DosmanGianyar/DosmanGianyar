@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Support\AdminAccess;
 use App\Models\AppSetting;
 use App\Models\User;
+use App\Services\WebDosmanSyncNotifier;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -89,10 +90,15 @@ class WebArticleAdminPage extends Page
         )));
 
         AppSetting::set(self::SETTING_KEY, $ids);
+        $synced = WebDosmanSyncNotifier::trigger(['reason' => 'article_admins_updated']);
 
         Notification::make()
             ->title('Daftar Guru Admin Artikel Web berhasil disimpan (' . count($ids) . ' guru).')
-            ->body('Silakan jalankan Sinkronisasi SIMAK → "Akun Pengelola, Pembina & Ketua" di Website DOSMAN untuk menerapkan perubahan.')
+            ->body(
+                $synced
+                    ? 'Perubahan hak akses telah otomatis disinkronkan ke Website DOSMAN.'
+                    : 'Tersimpan di SIMAK. Jika belum aktif di Web DOSMAN, jalankan Sinkronisasi SIMAK secara manual.'
+            )
             ->success()
             ->send();
     }

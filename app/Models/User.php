@@ -130,6 +130,19 @@ class User extends Authenticatable implements FilamentUser
                     }
                 }
             }
+
+            if (! $user->wasRecentlyCreated && in_array($user->role, ['siswa', 'pengelola', 'guru', 'pegawai', 'admin_kesiswaan', 'admin_humas'], true)) {
+                if ($user->wasChanged('password')) {
+                    \App\Services\WebDosmanSyncNotifier::triggerAfterResponse([
+                        'revoke_external_id' => (string) $user->id,
+                        'reason' => 'password_changed',
+                    ]);
+                } elseif ($user->wasChanged(['name', 'nip', 'nisn', 'nis', 'email'])) {
+                    \App\Services\WebDosmanSyncNotifier::triggerAfterResponse([
+                        'reason' => 'user_identity_updated',
+                    ]);
+                }
+            }
         });
     }
 
