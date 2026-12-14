@@ -223,9 +223,29 @@ class WebDosmanIntegrationController extends Controller
             ];
         });
 
+        $articleAdminIds = \App\Filament\Pages\WebArticleAdminPage::getSelectedTeacherIds();
+        $articleAdmins = empty($articleAdminIds)
+            ? collect()
+            : User::query()
+                ->where('role', 'guru')
+                ->whereIn('id', $articleAdminIds)
+                ->orderBy('name')
+                ->get(['id', 'name', 'nip', 'email'])
+                ->map(fn (User $teacher): array => [
+                    'external_id' => (string) $teacher->id,
+                    'name' => $teacher->name,
+                    'nip' => $teacher->nip,
+                    'email' => $teacher->email,
+                    'role' => 'admin_artikel',
+                    'can_manage_content' => true,
+                    'is_active' => true,
+                ])
+                ->values();
+
         return response()->json([
             'synced_at' => now()->toIso8601String(),
             'extracurriculars' => $payload,
+            'article_admins' => $articleAdmins,
         ]);
     }
 
