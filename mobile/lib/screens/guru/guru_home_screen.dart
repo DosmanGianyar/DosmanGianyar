@@ -14,6 +14,7 @@ import 'guru_qr_scanner_screen.dart';
 import 'guru_input_nilai_screen.dart';
 import 'guru_permit_screen.dart';
 import 'guru_sarpras_screen.dart';
+import 'guru_leger_screen.dart';
 import 'guru_homeroom_consultation_screen.dart';
 import '../kesiswaan/school_regulation_screen.dart';
 import 'guru_teaching_session_screen.dart';
@@ -872,6 +873,14 @@ class _GuruHomeScreenState extends State<GuruHomeScreen> {
         'color': const Color(0xFF2563EB),
         'bg': const Color(0xFFDBEAFE),
         'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarEventsScreen())),
+      },
+      {
+        'title': 'Laporan Wali Kelas',
+        'subtitle': 'Leger & Ranking PDF',
+        'icon': Icons.leaderboard_rounded,
+        'color': const Color(0xFF059669),
+        'bg': const Color(0xFFD1FAE5),
+        'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuruLegerScreen())),
       },
     ];
 

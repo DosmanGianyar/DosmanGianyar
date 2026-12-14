@@ -44,6 +44,7 @@ use App\Http\Controllers\Siswa\PrasaranaController as SiswaPrasarana;
 use App\Http\Controllers\Siswa\NotificationController as SiswaNotification;
 use App\Http\Controllers\Siswa\HomeroomConsultationController as SiswaHomeroomConsultation;
 use App\Http\Controllers\Guru\HomeroomConsultationController as GuruHomeroomConsultation;
+use App\Http\Controllers\Guru\HomeroomLegerController as GuruHomeroomLeger;
 use App\Http\Controllers\Siswa\BkConsultationController as SiswaBkConsultation;
 use App\Http\Controllers\Guru\BkConsultationController as GuruBkConsultation;
 use App\Http\Controllers\Siswa\ForgotAttendanceController as SiswaForgotAttendance;
@@ -165,6 +166,11 @@ Route::get('/signed/extracurricular/{extracurricular}/members/pdf', [\App\Http\C
 Route::get('/signed/extracurricular/{extracurricular}/grades/pdf', [\App\Http\Controllers\Guru\ExtracurricularExportController::class, 'gradesPdfSigned'])
     ->middleware('signed:relative')
     ->name('extracurricular.grades.pdf.signed');
+
+// Signed download PDF ranking leger wali kelas (untuk akses dari aplikasi mobile)
+Route::get('/signed/homeroom-leger/{leger}/pdf', [GuruHomeroomLeger::class, 'exportPdfSigned'])
+    ->middleware('signed:relative')
+    ->name('homeroom.leger.pdf.signed');
 Route::middleware(['auth', 'role:admin,admin_kesiswaan,guru'])->get('/extracurricular/{extracurricular}/grades/pdf', [\App\Http\Controllers\Guru\ExtracurricularExportController::class, 'gradesPdf'])
     ->name('extracurricular.grades.pdf');
 
@@ -334,6 +340,14 @@ Route::middleware(['auth', 'role:guru,admin,pegawai'])->prefix('guru')->name('gu
         Route::patch('/{consultation}/cancel', [GuruHomeroomConsultation::class, 'cancel'])->name('cancel');
         Route::get('/export/pdf', [GuruHomeroomConsultation::class, 'exportPdf'])->name('export-pdf');
         Route::get('/export/excel', [GuruHomeroomConsultation::class, 'exportExcel'])->name('export-excel');
+    });
+
+    // Laporan Wali Kelas: Upload Leger e-Rapor, Perangkingan Otomatis & Export PDF
+    Route::prefix('laporan-wali-kelas')->name('homeroom-leger.')->group(function () {
+        Route::get('/', [GuruHomeroomLeger::class, 'index'])->name('index');
+        Route::post('/upload', [GuruHomeroomLeger::class, 'upload'])->name('upload');
+        Route::get('/{leger}/pdf', [GuruHomeroomLeger::class, 'exportPdf'])->name('pdf');
+        Route::delete('/{leger}', [GuruHomeroomLeger::class, 'destroy'])->name('destroy');
     });
 
     // Export Laporan

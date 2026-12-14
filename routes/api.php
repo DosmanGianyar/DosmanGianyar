@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\ExtracurricularController;
 use App\Http\Controllers\Api\ForgotAttendanceController;
 use App\Http\Controllers\Api\GradeController;
 use App\Http\Controllers\Api\GuruExtracurricularController;
+use App\Http\Controllers\Api\GuruLegerApiController;
 use App\Http\Controllers\Api\HomeroomConsultationController;
 use App\Http\Controllers\Api\KesiswaanController;
 use App\Http\Controllers\Api\NotificationController;
@@ -271,6 +272,12 @@ Route::prefix('v1')->group(function () {
                 Route::post('/guru/sarpras/loans',                    [GuruSarprasApiController::class, 'storeLoan']);
                 Route::patch('/guru/sarpras/loans/{id}/return',       [GuruSarprasApiController::class, 'returnLoan']);
                 Route::post('/guru/sarpras/loans/{id}/return',        [GuruSarprasApiController::class, 'returnLoan']);
+
+                // Laporan Wali Kelas — Upload Leger e-Rapor & Ranking Otomatis
+                Route::get('/guru/leger',                             [GuruLegerApiController::class, 'index']);
+                Route::post('/guru/leger/upload',                     [GuruLegerApiController::class, 'upload']);
+                Route::get('/guru/leger/{leger}',                     [GuruLegerApiController::class, 'show']);
+                Route::delete('/guru/leger/{leger}',                  [GuruLegerApiController::class, 'destroy']);
             });
 
             // Kesiswaan Summary
