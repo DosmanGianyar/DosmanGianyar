@@ -337,6 +337,11 @@ class ExtracurricularResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         $query = parent::getEloquentQuery()
+            ->where(function (Builder $q) {
+                $q->whereNull('unit_type')
+                    ->orWhere('unit_type', '!=', 'organisasi');
+            })
+            ->whereRaw("LOWER(TRIM(name)) NOT IN ('osis', 'mpk')")
             ->with(['pembina:id,name', 'teachers:id,name', 'activeMembers.user:id,name', 'students:id,name']);
         $user  = Auth::user();
 

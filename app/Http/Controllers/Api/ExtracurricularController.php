@@ -24,6 +24,11 @@ class ExtracurricularController extends Controller
         /** @var \App\Models\User $user */
         $user    = $request->user();
         $extras  = Extracurricular::active()
+            ->where(function ($q) {
+                $q->whereNull('unit_type')
+                    ->orWhere('unit_type', '!=', 'organisasi');
+            })
+            ->whereRaw("LOWER(TRIM(name)) NOT IN ('osis', 'mpk')")
             ->with(['pembina:id,name', 'teachers:id,name'])
             ->withCount('activeMembers')
             ->orderBy('name')

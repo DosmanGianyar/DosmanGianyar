@@ -42,7 +42,13 @@ class ExtracurricularMemberResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $query = static::getModel()::whereIn('status', ['pending_join', 'pending_leave']);
+        $query = static::getModel()::whereIn('status', ['pending_join', 'pending_leave'])
+            ->whereHas('extracurricular', function (Builder $q) {
+                $q->where(function (Builder $sub) {
+                    $sub->whereNull('unit_type')
+                        ->orWhere('unit_type', '!=', 'organisasi');
+                })->whereRaw("LOWER(TRIM(name)) NOT IN ('osis', 'mpk')");
+            });
         $user  = Auth::user();
 
         if ($user?->isGuru() && ! AdminAccess::can('Prestasi & Ekskul')) {
@@ -360,7 +366,13 @@ class ExtracurricularMemberResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        $query = parent::getEloquentQuery()
+            ->whereHas('extracurricular', function (Builder $q) {
+                $q->where(function (Builder $sub) {
+                    $sub->whereNull('unit_type')
+                        ->orWhere('unit_type', '!=', 'organisasi');
+                })->whereRaw("LOWER(TRIM(name)) NOT IN ('osis', 'mpk')");
+            });
         $user  = Auth::user();
 
         if ($user?->isGuru() && ! AdminAccess::can('Prestasi & Ekskul')) {

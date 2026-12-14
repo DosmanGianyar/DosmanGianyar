@@ -5,9 +5,13 @@ namespace App\Filament\Resources\OsisMpkResource\Pages;
 use App\Filament\Resources\OsisMpkResource;
 use App\Http\Controllers\Admin\OsisCertificateController;
 use App\Models\AppSetting;
+use App\Models\Extracurricular;
 use App\Models\ExtracurricularMember;
+use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -18,6 +22,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class ListOsisMpkMembers extends ListRecords
@@ -233,6 +238,147 @@ class ListOsisMpkMembers extends ListRecords
                     return view('filament.modals.osis-pembina-list', [
                         'pembinas' => $pembinas,
                     ]);
+                }),
+
+            Action::make('atur_organisasi')
+                ->label('Atur Pembina & Pengelola Web')
+                ->icon('heroicon-o-cog-6-tooth')
+                ->color('gray')
+                ->modalHeading('Pengaturan Unit Organisasi (OSIS / MPK)')
+                ->modalDescription('Kelola guru pembina, pengelola konten web, dan deskripsi OSIS atau MPK tanpa bercampur dengan data ekstrakurikuler.')
+                ->modalWidth('2xl')
+                ->fillForm(function (): array {
+                    $preferred = $this->activeTab === 'mpk' ? 'mpk' : 'osis';
+                    $unit = Extracurricular::query()
+                        ->whereRaw('LOWER(TRIM(name)) = ?', [$preferred])
+                        ->first()
+                        ?? Extracurricular::query()
+                            ->where('unit_type', 'organisasi')
+                            ->orderBy('name')
+                            ->first();
+
+                    if (! $unit) {
+                        return [];
+                    }
+
+                    return [
+                        'unit_id'             => $unit->id,
+                        'teacher_ids'         => $unit->teachers()->pluck('users.id')->all(),
+                        'content_manager_ids' => $unit->content_manager_ids,
+                        'description'         => $unit->description,
+                    ];
+                })
+                ->form([
+                    Select::make('unit_id')
+                        ->label('Unit Organisasi')
+                        ->required()
+                        ->live()
+                        ->options(fn (): array => Extracurricular::query()
+                            ->where(function (Builder $q) {
+                                $q->where('unit_type', 'organisasi')
+                                    ->orWhereRaw("LOWER(TRIM(name)) IN ('osis', 'mpk')");
+                            })
+                            ->orderBy('name')
+                            ->pluck('name', 'id')
+                            ->all())
+                        ->afterStateUpdated(function ($state, callable $set): void {
+                            $unit = $state ? Extracurricular::find((int) $state) : null;
+                            if (! $unit) {
+                                return;
+                            }
+                            $set('teacher_ids', $unit->teachers()->pluck('users.id')->all());
+                            $set('content_manager_ids', $unit->content_manager_ids);
+                            $set('description', $unit->description);
+                        }),
+
+                    Select::make('teacher_ids')
+                        ->label('Guru Pembina (Bisa lebih dari 1)')
+                        ->multiple()
+                        ->searchable()
+                        ->preload()
+                        ->options(fn (): array => User::query()
+                            ->where('role', 'guru')
+                            ->orderBy('name')
+                            ->pluck('name', 'id')
+                            ->all()),
+
+                    Select::make('content_manager_ids')
+                        ->label('Pengelola Konten Web (Maks. 3 Siswa termasuk Ketua)')
+                        ->multiple()
+                        ->maxItems(Extracurricular::MAX_CONTENT_MANAGERS)
+                        ->searchable()
+                        ->options(function (callable $get): array {
+                            $unitId = $get('unit_id');
+                            $unit = $unitId ? Extracurricular::find((int) $unitId) : null;
+                            if (! $unit) {
+                                return [];
+                            }
+                            return $unit->activeMembers()
+                                ->with('user.schoolClass')
+                                ->get()
+                                ->filter(fn ($m) => $m->user)
+                                ->mapWithKeys(fn ($m) => [
+                                    $m->user->id => $m->user->name . ' (' . ($m->user->schoolClass?->name ?? $m->user->nis ?? $m->user->id) . ')',
+                                ])
+                                ->all();
+                        })
+                        ->getSearchResultsUsing(fn (string $search): array => User::query()
+                            ->with('schoolClass:id,name')
+                            ->whereIn('role', ['siswa', 'pengelola'])
+                            ->where(function ($q) use ($search) {
+                                $q->where('name', 'like', "%{$search}%")
+                                    ->orWhere('nis', 'like', "%{$search}%")
+                                    ->orWhere('nisn', 'like', "%{$search}%");
+                            })
+                            ->orderBy('name')
+                            ->limit(30)
+                            ->get()
+                            ->mapWithKeys(fn (User $u) => [
+                                $u->id => $u->name . ' (' . ($u->schoolClass?->name ?? $u->nisn ?? $u->nis ?? $u->id) . ')',
+                            ])
+                            ->all())
+                        ->getOptionLabelsUsing(fn (array $values): array => empty($values) ? [] : User::query()
+                            ->with('schoolClass:id,name')
+                            ->whereIn('id', $values)
+                            ->get()
+                            ->mapWithKeys(fn (User $u) => [
+                                $u->id => $u->name . ' (' . ($u->schoolClass?->name ?? $u->nisn ?? $u->nis ?? $u->id) . ')',
+                            ])
+                            ->all()),
+
+                    Textarea::make('description')
+                        ->label('Deskripsi Singkat')
+                        ->rows(3)
+                        ->nullable(),
+                ])
+                ->action(function (array $data): void {
+                    $unit = Extracurricular::findOrFail((int) $data['unit_id']);
+                    $teacherIds = array_values(array_unique(array_map('intval', $data['teacher_ids'] ?? [])));
+
+                    // Jaga metadata pivot (position/division/period) guru pembina yang sudah ada
+                    $existingTeacherIds = $unit->teachers()->pluck('users.id')->map(fn ($id) => (int) $id)->all();
+                    $toDetach = array_diff($existingTeacherIds, $teacherIds);
+                    $toAttach = array_diff($teacherIds, $existingTeacherIds);
+                    if (! empty($toDetach)) {
+                        $unit->teachers()->detach($toDetach);
+                    }
+                    if (! empty($toAttach)) {
+                        $unit->teachers()->attach($toAttach);
+                    }
+
+                    $unit->update([
+                        'unit_type'   => 'organisasi',
+                        'pembina_id'  => $teacherIds[0] ?? null,
+                        'description' => $data['description'] ?? $unit->description,
+                    ]);
+
+                    $managerIds = is_array($data['content_manager_ids'] ?? null) ? $data['content_manager_ids'] : [];
+                    $unit->syncLeadershipAndContentManagers($unit->ketua_user_id, $managerIds, Auth::id());
+
+                    Notification::make()
+                        ->title("Pengaturan unit {$unit->name} berhasil diperbarui.")
+                        ->success()
+                        ->send();
                 }),
 
             CreateAction::make()
