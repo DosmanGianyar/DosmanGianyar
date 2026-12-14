@@ -757,46 +757,49 @@ class ViewStudentAchievement extends ViewRecord
                 ->tooltip('Setujui & Masukkan ke Rekap Prestasi Sekolah')
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
-                ->requiresConfirmation()
                 ->modalHeading('Setujui & Sahkan Prestasi')
                 ->modalDescription(function (StudentAchievement $record): string {
                     if ($record->isBeregu()) {
                         $count = $record->team_members->count();
-                        return "Prestasi beregu ini akan disetujui untuk SELURUH tim ({$count} siswa). Data akan langsung masuk ke Rekapitulasi Sekolah (dihitung 1 Prestasi Sekolah).";
+                        return "Prestasi beregu ini akan disetujui untuk SELURUH tim ({$count} siswa) dan disematkan otomatis ke Website SMAN 1 Gianyar.";
                     }
-                    return 'Prestasi siswa ini akan disetujui & disahkan ke Rekapitulasi Prestasi Sekolah.';
+                    return 'Prestasi siswa ini akan disetujui, masuk Rekapitulasi Sekolah, dan disematkan otomatis ke Website SMAN 1 Gianyar.';
                 })
-                ->action(function (StudentAchievement $record): void {
+                ->modalSubmitActionLabel('Setujui & Sahkan')
+                ->fillForm(fn (StudentAchievement $record): array => [
+                    'is_curated' => $record->curation_status === 'curated' || (bool) $record->is_curation,
+                ])
+                ->form([
+                    Toggle::make('is_curated')
+                        ->label('Lomba Terkurasi Puspresnas / Kemendikdasmen')
+                        ->helperText('Aktifkan bila lomba ini berstatus Kurasi Puspresnas. Di Website SMAN 1 Gianyar akan tampil dengan tampilan kartu eksklusif & tag "Terkurasi Puspresnas".')
+                        ->onColor('warning')
+                        ->offColor('gray'),
+                ])
+                ->action(function (StudentAchievement $record, array $data): void {
+                    $isCurated = (bool) ($data['is_curated'] ?? false);
+                    $updatePayload = [
+                        'status'          => 'approved',
+                        'is_curation'     => $isCurated,
+                        'curation_status' => $isCurated ? 'curated' : 'not_curatable',
+                        'curation_note'   => null,
+                        'verified_by'     => auth()->id(),
+                        'verified_at'     => now(),
+                    ];
+
                     if ($record->isBeregu() && ! empty($record->team_code)) {
-                        $affected = StudentAchievement::where('team_code', $record->team_code)->update([
-                            'status'          => 'approved',
-                            'curation_status' => $record->is_curation ? 'curated' : 'not_curatable',
-                            'curation_note'   => null,
-                            'verified_by'     => auth()->id(),
-                            'verified_at'     => now(),
-                        ]);
+                        $affected = StudentAchievement::where('team_code', $record->team_code)->update($updatePayload);
                     } elseif ($record->isBeregu()) {
                         $affected = StudentAchievement::where('participation_type', 'beregu')
                             ->where('title', $record->title)
                             ->where('achievement_date', $record->achievement_date)
-                            ->update([
-                                'status'          => 'approved',
-                                'curation_status' => $record->is_curation ? 'curated' : 'not_curatable',
-                                'curation_note'   => null,
-                                'verified_by'     => auth()->id(),
-                                'verified_at'     => now(),
-                            ]);
+                            ->update($updatePayload);
                     } else {
-                        $record->update([
-                            'status'          => 'approved',
-                            'curation_status' => $record->is_curation ? 'curated' : 'not_curatable',
-                            'curation_note'   => null,
-                            'verified_by'     => auth()->id(),
-                            'verified_at'     => now(),
-                        ]);
+                        $record->update($updatePayload);
                         $affected = 1;
                     }
-                    Notification::make()->title("Prestasi Disetujui ({$affected} Siswa)")->success()->send();
+                    $badgeInfo = $isCurated ? ' • Terkurasi Puspresnas' : ' • Non-Kurasi';
+                    Notification::make()->title("Prestasi Disetujui ({$affected} Siswa{$badgeInfo})")->success()->send();
                     $this->redirect(StudentAchievementResource::getUrl('index'));
                 })
                 ->successRedirectUrl(StudentAchievementResource::getUrl('index')),

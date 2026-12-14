@@ -564,7 +564,12 @@ class WebDosmanIntegrationController extends Controller
                     'students_map' => [],
                     'photo_key' => null,
                     'photo_keys' => [],
+                    'is_curated' => false,
                 ];
+            }
+
+            if ($row->curation_status === 'curated') {
+                $grouped[$groupKey]['is_curated'] = true;
             }
 
             if ($row->student && trim((string) $row->student->name) !== '') {
@@ -643,6 +648,10 @@ class WebDosmanIntegrationController extends Controller
                 'photo_url' => $photoUrl,
                 'photos' => $photosList,
                 'photo_urls' => $photoUrlsList,
+                'is_curated' => (bool) ($group['is_curated'] ?? false),
+                'curation_status' => ($group['is_curated'] ?? false)
+                    ? 'curated'
+                    : (string) ($primary->curation_status ?? 'not_curatable'),
             ];
         }
 
