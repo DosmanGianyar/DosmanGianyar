@@ -174,14 +174,20 @@ body {
 <body>
 
 {{-- Tombol Cetak / Kembali (No Print) --}}
-<div class="no-print" style="position:fixed; top:15px; right:15px; z-index:9999; display:flex; gap:10px;">
-    <button onclick="window.print()" style="padding:8px 16px; background:#10b981; color:#fff; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">
+<div class="no-print" style="position:fixed; top:15px; right:15px; z-index:9999; display:flex; gap:10px; flex-wrap:wrap;">
+    <button type="button" onclick="handleSmartPrint()" style="padding:8px 16px; background:#10b981; color:#fff; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">
         🖨️ Cetak Rekap Absen Bulanan (PDF)
     </button>
-    <button onclick="window.close()" style="padding:8px 16px; background:#64748b; color:#fff; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">
+    <button type="button" id="btn-toggle-edit-mode" onclick="togglePrintEditMode()" class="btn-edit-mode">
+        ✏️ Edit Kehadiran (Cetak Saja)
+    </button>
+    <button type="button" onclick="window.close()" style="padding:8px 16px; background:#64748b; color:#fff; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">
         Tutup
     </button>
 </div>
+
+<div class="no-print" style="margin-top:44px;"></div>
+@include('guru.journal.partials.print-attendance-editor', ['editorMode' => 'matrix'])
 
 {{-- ─── Kop Surat ───────────────────────────────────────────────────────── --}}
 @include('partials.kop-surat-pdf')
@@ -245,15 +251,15 @@ body {
                 $st = $row['days'][$day['date_str']] ?? '—';
                 $cellBg = $day['is_sunday'] ? '#fef2f2' : ($day['is_holiday'] ? '#f8fafc' : '');
             @endphp
-            <td class="center" style="{{ $cellBg ? 'background:'.$cellBg.';' : '' }}">
+            <td class="center" data-day-cell="1" data-status="{{ $st }}" onclick="onMatrixCellClick(this)" style="{{ $cellBg ? 'background:'.$cellBg.';' : '' }}">
                 <span class="badge-st st-{{ $st }}">{{ $st }}</span>
             </td>
             @endforeach
 
-            <td class="center font-bold" style="background:#fffbeb;">{{ $row['sakit'] ?: '-' }}</td>
-            <td class="center font-bold" style="background:#f0f9ff;">{{ $row['izin'] ?: '-' }}</td>
-            <td class="center font-bold" style="background:#fef2f2;">{{ $row['alpa'] ?: '-' }}</td>
-            <td class="center font-bold" style="background:#f0fdfa;">{{ $row['dispen'] ?: '-' }}</td>
+            <td class="center font-bold" data-stat-col="S" style="background:#fffbeb;">{{ $row['sakit'] ?: '-' }}</td>
+            <td class="center font-bold" data-stat-col="I" style="background:#f0f9ff;">{{ $row['izin'] ?: '-' }}</td>
+            <td class="center font-bold" data-stat-col="A" style="background:#fef2f2;">{{ $row['alpa'] ?: '-' }}</td>
+            <td class="center font-bold" data-stat-col="D" style="background:#f0fdfa;">{{ $row['dispen'] ?: '-' }}</td>
             <td class="center font-bold" style="background:#f8fafc;color:#64748b;">{{ $row['libur'] ?: '-' }}</td>
         </tr>
         @endforeach

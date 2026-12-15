@@ -255,13 +255,18 @@ body {
 
 {{-- Toolbar Cetak (No Print) --}}
 <div class="print-toolbar no-print">
-    <button onclick="window.print()" class="btn-action btn-print">
+    <button type="button" onclick="handleSmartPrint()" class="btn-action btn-print">
         🖨️ Cetak / Simpan PDF (A4 Landscape)
     </button>
-    <button onclick="window.close()" class="btn-action btn-close">
+    <button type="button" id="btn-toggle-edit-mode" onclick="togglePrintEditMode()" class="btn-edit-mode">
+        ✏️ Edit Kehadiran (Cetak Saja)
+    </button>
+    <button type="button" onclick="window.close()" class="btn-action btn-close">
         Tutup
     </button>
 </div>
+
+@include('guru.journal.partials.print-attendance-editor', ['editorMode' => 'journal'])
 
 {{-- Filter Bar (No Print) --}}
 <div class="filter-bar no-print">
@@ -446,7 +451,18 @@ body {
                                 default                => '?',
                             };
                         @endphp
-                        <span class="absen-badge {{ $cls }}">{{ $lbl }}</span> {{ $abs->student?->name ?? '—' }}<br>
+                        <span class="absen-entry" data-status="{{ $lbl }}">
+                            <span class="absen-badge {{ $cls }}">{{ $lbl }}</span> {{ $abs->student?->name ?? '—' }}
+                            <span class="absen-edit-controls no-print">
+                                <button type="button" class="mini-edit-btn hadir" onclick="markAbsenceAsHadir(this)" title="Ubah jadi Hadir untuk cetak ini">→ Hadir</button>
+                                <select class="mini-edit-select" onchange="changeAbsenceStatus(this)" title="Ubah status ketidakhadiran">
+                                    <option value="A" {{ $lbl === 'A' ? 'selected' : '' }}>A</option>
+                                    <option value="I" {{ $lbl === 'I' ? 'selected' : '' }}>I</option>
+                                    <option value="S" {{ $lbl === 'S' ? 'selected' : '' }}>S</option>
+                                    <option value="D" {{ $lbl === 'D' ? 'selected' : '' }}>D</option>
+                                </select>
+                            </span>
+                        </span><br>
                         @endforeach
                     @endif
                 </td>
@@ -471,7 +487,7 @@ body {
 
     <div class="summary-bar">
         <div class="summary-item">Total Pertemuan: <strong>{{ $totalPertemuan }}</strong></div>
-        <div class="summary-item">Total Absen Siswa: <strong>{{ $totalAbsen }}</strong></div>
+        <div class="summary-item">Total Absen Siswa: <strong id="print-total-absen">{{ $totalAbsen }}</strong></div>
     </div>
 @endif
 

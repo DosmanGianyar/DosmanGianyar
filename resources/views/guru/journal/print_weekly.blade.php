@@ -241,15 +241,20 @@ body {
 
 {{-- ─── Toolbar (hanya layar) ─────────────────────────────────────── --}}
 <div class="print-toolbar">
-    <button class="btn-cetak" onclick="window.print()">
+    <button type="button" class="btn-cetak" onclick="handleSmartPrint()">
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round"
                 d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
         </svg>
         Cetak / Simpan PDF
     </button>
-    <button class="btn-tutup" onclick="window.close()">Tutup</button>
+    <button type="button" id="btn-toggle-edit-mode" onclick="togglePrintEditMode()" class="btn-edit-mode">
+        ✏️ Edit Kehadiran (Cetak Saja)
+    </button>
+    <button type="button" class="btn-tutup" onclick="window.close()">Tutup</button>
 </div>
+
+@include('guru.journal.partials.print-attendance-editor', ['editorMode' => 'journal'])
 
 {{-- ─── Filter Bar (hanya layar) ─────────────────────────────────── --}}
 <div class="filter-bar">
@@ -406,7 +411,18 @@ body {
                             default               => '?',
                         };
                     @endphp
-                    <span class="absen-badge {{ $cls }}">{{ $lbl }}</span> {{ $abs->student?->name ?? '—' }}<br>
+                    <span class="absen-entry" data-status="{{ $lbl }}">
+                        <span class="absen-badge {{ $cls }}">{{ $lbl }}</span> {{ $abs->student?->name ?? '—' }}
+                        <span class="absen-edit-controls no-print">
+                            <button type="button" class="mini-edit-btn hadir" onclick="markAbsenceAsHadir(this)" title="Ubah jadi Hadir untuk cetak ini">→ Hadir</button>
+                            <select class="mini-edit-select" onchange="changeAbsenceStatus(this)" title="Ubah status ketidakhadiran">
+                                <option value="A" {{ $lbl === 'A' ? 'selected' : '' }}>A</option>
+                                <option value="I" {{ $lbl === 'I' ? 'selected' : '' }}>I</option>
+                                <option value="S" {{ $lbl === 'S' ? 'selected' : '' }}>S</option>
+                                <option value="D" {{ $lbl === 'D' ? 'selected' : '' }}>D</option>
+                            </select>
+                        </span>
+                    </span><br>
                     @endforeach
                 @endif
             </td>
