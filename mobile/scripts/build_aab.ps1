@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Build Android App Bundle (.aab) release sekaligus mendaftarkan versi terbaru ke
   config/sims.php agar langsung muncul di dropdown menu Versi Aplikasi Filament.

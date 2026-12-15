@@ -24,16 +24,23 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>https</string>
+		<string>http</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Aplikasi memerlukan akses kamera untuk mengambil foto selfie presensi dan memindai kode QR.</string>
+	<string>Aplikasi memerlukan akses kamera untuk mengambil foto selfie presensi, memindai kode QR, serta mendokumentasikan kegiatan pembelajaran dan peminjaman sarana sekolah.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Aplikasi memerlukan akses lokasi untuk verifikasi presensi sekolah.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Aplikasi memerlukan akses lokasi untuk memverifikasi posisi Anda saat melakukan presensi di zona sekolah.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Aplikasi memerlukan akses ke galeri foto untuk memilih gambar bukti lampiran.</string>
+	<string>Aplikasi memerlukan akses ke galeri foto untuk memilih gambar bukti lampiran prestasi, kegiatan, dan jurnal pembelajaran.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

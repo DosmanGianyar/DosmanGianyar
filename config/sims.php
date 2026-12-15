@@ -26,6 +26,7 @@ return [
 
     // Daftar riwayat rilis awal (akan digabung otomatis dengan pubspec.yaml & riwayat build di DB)
     'known_versions' => [
+        '1.6.5' => 'v1.6.5 (Build 2047 • AAB)',
         '1.6.4' => 'v1.6.4 (Build 2046)',
         '1.6.3' => 'v1.6.3',
         '1.6.2' => 'v1.6.2',
