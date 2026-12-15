@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api_client.dart';
@@ -9,6 +11,7 @@ class VersionCheckResult {
   final String updateUrl;
   final String currentVersion;
   final String minRequiredVersion;
+  final String platform;
 
   VersionCheckResult({
     required this.needsForceUpdate,
@@ -17,24 +20,36 @@ class VersionCheckResult {
     required this.updateUrl,
     required this.currentVersion,
     required this.minRequiredVersion,
+    this.platform = 'android',
   });
 }
 
 class VersionService {
   VersionService._();
 
-  /// Periksa apakah versi aplikasi saat ini memenuhi versi minimal server
+  static String get _platformParam {
+    if (kIsWeb) return 'web';
+    if (Platform.isIOS) return 'ios';
+    return 'android';
+  }
+
+  /// Periksa apakah versi aplikasi saat ini memenuhi versi minimal server sesuai platform (Android / iOS)
   static Future<VersionCheckResult?> checkVersion() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      final currentVersion = info.version; // e.g. "1.3.2"
+      final currentVersion = info.version; // e.g. "1.6.4"
+      final platform = _platformParam;
+      final isIos = platform == 'ios';
 
-      final data = await ApiClient.get('/app/version');
+      final data = await ApiClient.get('/app/version?platform=$platform');
       final minRequired = data['min_required_version'] as String? ?? '1.0.0';
       final forceUpdate  = data['force_update'] as bool? ?? false;
       final updateUrl    = data['update_url'] as String? ?? '';
       final title        = data['title'] as String? ?? 'Pembaruan Aplikasi Diperlukan';
-      final message      = data['message'] as String? ?? 'Silakan perbarui aplikasi Anda di Play Store untuk melanjutkan.';
+      final message      = data['message'] as String? ??
+          (isIos
+              ? 'Silakan perbarui aplikasi Anda di App Store untuk melanjutkan.'
+              : 'Silakan perbarui aplikasi Anda di Play Store untuk melanjutkan.');
 
       final isOutdated = _isVersionLower(currentVersion, minRequired);
 
@@ -45,6 +60,7 @@ class VersionService {
         updateUrl: updateUrl,
         currentVersion: currentVersion,
         minRequiredVersion: minRequired,
+        platform: platform,
       );
     } catch (_) {
       // Jika offline / error network, abaikan dulu agar aplikasi tetap berfungsi saat offline
@@ -70,7 +86,7 @@ class VersionService {
     }
   }
 
-  /// Buka link Play Store
+  /// Buka link Play Store / App Store
   static Future<void> launchPlayStore(String url) async {
     if (url.isEmpty) return;
     final uri = Uri.parse(url);

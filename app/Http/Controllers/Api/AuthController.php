@@ -695,16 +695,41 @@ class AuthController extends Controller
     }
 
     /** Cek versi aplikasi mobile & status force update. */
-    public function appVersion(): JsonResponse
+    public function appVersion(Request $request): JsonResponse
     {
-        $minVersion    = (string) \App\Models\AppSetting::get('min_mobile_version', config('sims.min_mobile_version', '1.6.3'));
-        $latestVersion = (string) \App\Models\AppSetting::get('latest_mobile_version', config('sims.latest_mobile_version', '1.6.4'));
-        $forceUpdate   = (bool) \App\Models\AppSetting::get('force_mobile_update', config('sims.force_mobile_update', true));
-        $updateUrl     = (string) \App\Models\AppSetting::get('play_store_url', config('sims.play_store_url', 'https://play.google.com/store/apps/details?id=com.sman1gianyar.sims_mobile'));
-        $title         = (string) \App\Models\AppSetting::get('mobile_update_title', 'Pembaruan Aplikasi Wajib');
-        $message       = (string) \App\Models\AppSetting::get('mobile_update_message', 'Versi baru aplikasi SIMAK DOSMAN telah tersedia. Anda wajib memperbarui aplikasi ke versi terbaru untuk dapat melanjutkan penggunaan aplikasi.');
+        $rawPlatform = strtolower(trim((string) ($request->query('platform') ?? $request->header('X-App-Platform', ''))));
+        if (! in_array($rawPlatform, ['android', 'ios'], true)) {
+            $ua = strtolower((string) $request->userAgent());
+            $rawPlatform = (str_contains($ua, 'iphone') || str_contains($ua, 'ipad') || str_contains($ua, 'cfnetwork') || str_contains($ua, 'darwin') || str_contains($ua, 'ios'))
+                ? 'ios'
+                : 'android';
+        }
+
+        $isIos = $rawPlatform === 'ios';
+
+        if ($isIos) {
+            $minVersion    = (string) \App\Models\AppSetting::get('min_ios_version', config('sims.min_ios_version', '1.6.0'));
+            $latestVersion = (string) \App\Models\AppSetting::get('latest_ios_version', config('sims.latest_ios_version', '1.6.4'));
+            $forceUpdate   = (bool) \App\Models\AppSetting::get('force_ios_update', config('sims.force_ios_update', false));
+            $updateUrl     = (string) \App\Models\AppSetting::get('app_store_url', config('sims.app_store_url', 'https://apps.apple.com/'));
+            $defaultMsg    = 'Versi baru aplikasi SIMAK DOSMAN telah tersedia di App Store. Silakan perbarui aplikasi untuk melanjutkan.';
+        } else {
+            $legacyMin     = (string) \App\Models\AppSetting::get('min_mobile_version', config('sims.min_android_version', '1.6.3'));
+            $legacyLatest  = (string) \App\Models\AppSetting::get('latest_mobile_version', config('sims.latest_android_version', '1.6.4'));
+            $legacyForce   = (bool) \App\Models\AppSetting::get('force_mobile_update', config('sims.force_android_update', true));
+
+            $minVersion    = (string) \App\Models\AppSetting::get('min_android_version', $legacyMin);
+            $latestVersion = (string) \App\Models\AppSetting::get('latest_android_version', $legacyLatest);
+            $forceUpdate   = (bool) \App\Models\AppSetting::get('force_android_update', $legacyForce);
+            $updateUrl     = (string) \App\Models\AppSetting::get('play_store_url', config('sims.play_store_url', 'https://play.google.com/store/apps/details?id=com.sman1gianyar.sims_mobile'));
+            $defaultMsg    = 'Versi baru aplikasi SIMAK DOSMAN telah tersedia di Play Store. Anda wajib memperbarui aplikasi ke versi terbaru untuk dapat melanjutkan penggunaan aplikasi.';
+        }
+
+        $title   = (string) \App\Models\AppSetting::get('mobile_update_title', 'Pembaruan Aplikasi Wajib');
+        $message = (string) \App\Models\AppSetting::get('mobile_update_message', $defaultMsg);
 
         return response()->json([
+            'platform'             => $rawPlatform,
             'latest_version'       => $latestVersion,
             'min_required_version' => $minVersion,
             'force_update'         => $forceUpdate,
