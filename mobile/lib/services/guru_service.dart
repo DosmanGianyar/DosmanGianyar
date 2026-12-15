@@ -1091,4 +1091,17 @@ class GuruService {
     );
     return body['url'] as String;
   }
+
+  // ─── Daftar Ekstrakurikuler Siswa Kelas Wali ─────────────────────────────
+
+  static Future<Map<String, dynamic>> getHomeroomExtracurriculars({
+    int? classId,
+  }) async {
+    return ApiClient.get(
+      '/guru/homeroom/extracurriculars',
+      params: {
+        if (classId != null) 'class_id': classId,
+      },
+    );
+  }
 }

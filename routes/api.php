@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ForgotAttendanceController;
 use App\Http\Controllers\Api\GradeController;
 use App\Http\Controllers\Api\GuruExtracurricularController;
 use App\Http\Controllers\Api\GuruLegerApiController;
+use App\Http\Controllers\Api\GuruHomeroomExtracurricularController;
 use App\Http\Controllers\Api\HomeroomConsultationController;
 use App\Http\Controllers\Api\KesiswaanController;
 use App\Http\Controllers\Api\NotificationController;
@@ -54,6 +55,9 @@ Route::prefix('v1')->group(function () {
     Route::get('/app/version',           [AuthController::class, 'appVersion']);
     Route::post('/auth/login',           [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:6,1');
+    Route::get('/guru/homeroom/extracurriculars/{class}/pdf', [GuruHomeroomExtracurricularController::class, 'pdf'])
+        ->name('api.guru.homeroom-extracurriculars.pdf')
+        ->middleware('signed');
 
     // ── Protected ─────────────────────────────────────────────────────────
     Route::middleware('auth:sanctum')->group(function () {
@@ -284,6 +288,9 @@ Route::prefix('v1')->group(function () {
                 Route::post('/guru/leger/upload',                     [GuruLegerApiController::class, 'upload']);
                 Route::get('/guru/leger/{leger}',                     [GuruLegerApiController::class, 'show']);
                 Route::delete('/guru/leger/{leger}',                  [GuruLegerApiController::class, 'destroy']);
+
+                // Daftar Ekstrakurikuler Siswa Kelas Wali
+                Route::get('/guru/homeroom/extracurriculars',         [GuruHomeroomExtracurricularController::class, 'index']);
             });
 
             // Kesiswaan Summary
