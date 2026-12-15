@@ -62,6 +62,9 @@ Route::prefix('v1')->group(function () {
     Route::get('/guru/homeroom/parent-logins/{class}/pdf', [GuruHomeroomParentLoginController::class, 'pdf'])
         ->name('api.guru.homeroom-parent-logins.pdf')
         ->middleware('signed');
+    Route::get('/guru/teaching-sessions/activity-recap/pdf', [GuruTeachingSessionController::class, 'activityRecapPdf'])
+        ->name('api.guru.teaching-sessions.activity-recap.pdf')
+        ->middleware('signed');
 
     // ── Protected ─────────────────────────────────────────────────────────
     Route::middleware('auth:sanctum')->group(function () {
@@ -223,6 +226,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/guru/teaching-sessions/occupied-periods',       [GuruTeachingSessionController::class, 'occupiedPeriods']);
                 Route::post('/guru/teaching-sessions',                        [GuruTeachingSessionController::class, 'store']);
                 Route::get('/guru/teaching-sessions/export',                  [GuruTeachingSessionController::class, 'export']);
+                Route::get('/guru/teaching-sessions/activity-recap',          [GuruTeachingSessionController::class, 'activityRecap']);
                 Route::get('/guru/teaching-sessions/class-students/{classId}',[GuruTeachingSessionController::class, 'classStudents']);
                 Route::post('/guru/teaching-sessions/delete-session',         [GuruTeachingSessionController::class, 'destroyPost']);
                 Route::get('/guru/teaching-sessions/{id}',                    [GuruTeachingSessionController::class, 'show'])->where('id', '[0-9]+');

@@ -11,6 +11,7 @@ import '../../services/guru_service.dart';
 import '../../theme/app_colors.dart';
 import 'widgets/guru_widgets.dart';
 import 'guru_tp_screen.dart';
+import 'guru_class_activity_recap_screen.dart';
 
 class GuruTeachingSessionScreen extends StatefulWidget {
   final int? initialClassId;
@@ -52,6 +53,24 @@ class _GuruTeachingSessionScreenState extends State<GuruTeachingSessionScreen>
       backgroundColor: AppColors.slate100,
       appBar: AppBar(
         title: const Text('Jurnal & Absensi Mengajar'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => GuruClassActivityRecapScreen(
+                  initialClassId: widget.initialClassId,
+                  initialSubjectId: widget.initialSubjectId,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.fact_check_outlined, size: 18, color: Colors.white),
+            label: const Text(
+              'Rekap ✓/✗',
+              style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabCtrl,
           tabs: const [
@@ -329,8 +348,10 @@ class _CreateSessionTabState extends State<_CreateSessionTab> {
         date:        dateStr,
         periods:     sortedPeriods,
         attendances: _students.map((s) => {
-          'student_id': s.studentId,
-          'status':     s.status,
+          'student_id':       s.studentId,
+          'status':           s.status,
+          'active_marks':     s.activeMarks,
+          'disruptive_marks': s.disruptiveMarks,
         }).toList(),
       );
 
@@ -486,6 +507,8 @@ class _CreateSessionTabState extends State<_CreateSessionTab> {
                 itemBuilder: (_, i) => _StudentAttRow(
                   student: _students[i],
                   onStatusChanged: (s) => setState(() => _students[i].status = s),
+                  onActiveChanged: (v) => setState(() => _students[i].activeMarks = v),
+                  onDisruptiveChanged: (v) => setState(() => _students[i].disruptiveMarks = v),
                 ),
               ),
             ),
@@ -1525,6 +1548,10 @@ class _SessionCard extends StatelessWidget {
                 _StatusPill(label: '${session.sakit} Sakit',            color: AppColors.purple500, bg: AppColors.violet100),
               if (session.dispen > 0)
                 _StatusPill(label: '${session.dispen} Dispen',          color: AppColors.teal600,   bg: const Color(0xFFCCFBF1)),
+              if (session.totalActiveMarks > 0)
+                _StatusPill(label: '✓ ${session.totalActiveMarks} Aktif', color: AppColors.emerald700, bg: AppColors.emerald50),
+              if (session.totalDisruptiveMarks > 0)
+                _StatusPill(label: '✗ ${session.totalDisruptiveMarks} Silang', color: AppColors.red500, bg: AppColors.red100),
               _StatusPill(label: '${session.total} Siswa',              color: AppColors.gray600,   bg: AppColors.gray100),
             ],
           ),
@@ -1604,8 +1631,15 @@ class _SessionCard extends StatelessWidget {
 class _StudentAttRow extends StatelessWidget {
   final SessionStudentRow student;
   final void Function(String) onStatusChanged;
+  final void Function(int)? onActiveChanged;
+  final void Function(int)? onDisruptiveChanged;
 
-  const _StudentAttRow({required this.student, required this.onStatusChanged});
+  const _StudentAttRow({
+    required this.student,
+    required this.onStatusChanged,
+    this.onActiveChanged,
+    this.onDisruptiveChanged,
+  });
 
   static const _statuses = [
     ('hadir',        'H',  AppColors.green600,  AppColors.green100),
@@ -1694,6 +1728,52 @@ class _StudentAttRow extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (onActiveChanged != null)
+                      GestureDetector(
+                        onTap: () => onActiveChanged!((student.activeMarks + 1).clamp(0, 20)),
+                        onLongPress: () => onActiveChanged!((student.activeMarks - 1).clamp(0, 20)),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: student.activeMarks > 0 ? AppColors.emerald50 : AppColors.gray50,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: student.activeMarks > 0 ? AppColors.emerald500 : AppColors.gray200,
+                            ),
+                          ),
+                          child: Text(
+                            student.activeMarks > 0 ? '✓${student.activeMarks}' : '✓',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: student.activeMarks > 0 ? AppColors.emerald700 : AppColors.gray400,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (onDisruptiveChanged != null)
+                      GestureDetector(
+                        onTap: () => onDisruptiveChanged!((student.disruptiveMarks + 1).clamp(0, 20)),
+                        onLongPress: () => onDisruptiveChanged!((student.disruptiveMarks - 1).clamp(0, 20)),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: student.disruptiveMarks > 0 ? const Color(0xFFFEE2E2) : AppColors.gray50,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: student.disruptiveMarks > 0 ? AppColors.red500 : AppColors.gray200,
+                            ),
+                          ),
+                          child: Text(
+                            student.disruptiveMarks > 0 ? '✗${student.disruptiveMarks}' : '✗',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: student.disruptiveMarks > 0 ? const Color(0xFFB91C1C) : AppColors.gray400,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ],
@@ -1985,8 +2065,10 @@ class _EditSessionBottomSheetState extends State<_EditSessionBottomSheet> {
     setState(() => _saving = true);
     try {
       final attendancesPayload = _students.map((s) => {
-        'student_id': s.studentId,
-        'status': s.status,
+        'student_id':       s.studentId,
+        'status':           s.status,
+        'active_marks':     s.activeMarks,
+        'disruptive_marks': s.disruptiveMarks,
         if (s.note != null) 'note': s.note,
       }).toList();
 
@@ -2087,6 +2169,12 @@ class _EditSessionBottomSheetState extends State<_EditSessionBottomSheet> {
                                   student: st,
                                   onStatusChanged: (newStatus) {
                                     setState(() => st.status = newStatus);
+                                  },
+                                  onActiveChanged: (v) {
+                                    setState(() => st.activeMarks = v);
+                                  },
+                                  onDisruptiveChanged: (v) {
+                                    setState(() => st.disruptiveMarks = v);
                                   },
                                 );
                               },

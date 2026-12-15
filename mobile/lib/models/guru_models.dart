@@ -490,6 +490,8 @@ class TeachingSession {
   final int     izin;
   final int     sakit;
   final int     dispen;
+  final int     totalActiveMarks;
+  final int     totalDisruptiveMarks;
   final int?    journalId;
   final List<Map<String, String>> photos;
   final List<String> photoUrls;
@@ -517,6 +519,8 @@ class TeachingSession {
     this.izin = 0,
     this.sakit = 0,
     this.dispen = 0,
+    this.totalActiveMarks = 0,
+    this.totalDisruptiveMarks = 0,
     this.journalId,
     this.photos = const [],
     this.photoUrls = const [],
@@ -545,6 +549,8 @@ class TeachingSession {
     izin:          json['izin'] as int? ?? 0,
     sakit:         json['sakit'] as int? ?? 0,
     dispen:        json['dispen'] as int? ?? 0,
+    totalActiveMarks:     json['total_active_marks'] as int? ?? 0,
+    totalDisruptiveMarks: json['total_disruptive_marks'] as int? ?? 0,
     journalId:     json['journal_id'] as int?,
     photos:        (json['photos'] as List<dynamic>? ?? [])
         .whereType<Map>()
@@ -584,6 +590,8 @@ class SessionStudentRow {
   String? morningStatus;
   String? morningStatusLabel;
   bool viaLupaAbsen;
+  int activeMarks;
+  int disruptiveMarks;
 
   String get studentName => name;
 
@@ -596,6 +604,8 @@ class SessionStudentRow {
     this.morningStatus,
     this.morningStatusLabel,
     this.viaLupaAbsen = false,
+    this.activeMarks = 0,
+    this.disruptiveMarks = 0,
   });
 
   factory SessionStudentRow.fromJson(Map<String, dynamic> json) => SessionStudentRow(
@@ -607,6 +617,8 @@ class SessionStudentRow {
     morningStatus:      json['morning_status'] as String?,
     morningStatusLabel: json['morning_status_label'] as String?,
     viaLupaAbsen:       json['via_lupa_absen'] as bool? ?? false,
+    activeMarks:        json['active_marks'] as int? ?? 0,
+    disruptiveMarks:    json['disruptive_marks'] as int? ?? 0,
   );
 }
 

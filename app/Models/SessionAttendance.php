@@ -9,11 +9,13 @@ class SessionAttendance extends Model
 {
     protected $fillable = [
         'teacher_attendance_id', 'student_id', 'class_id', 'subject_id',
-        'date', 'period', 'status', 'note',
+        'date', 'period', 'status', 'note', 'active_marks', 'disruptive_marks',
     ];
 
     protected $casts = [
-        'date' => 'date',
+        'date'             => 'date',
+        'active_marks'     => 'integer',
+        'disruptive_marks' => 'integer',
     ];
 
     public function teacherAttendance(): BelongsTo

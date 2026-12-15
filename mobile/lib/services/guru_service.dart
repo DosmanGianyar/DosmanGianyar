@@ -1117,4 +1117,31 @@ class GuruService {
       },
     );
   }
+
+  // ─── Rekap Keaktifan Kelas (Checklist ✓ & Silang ✗) ──────────────────────
+
+  static Future<Map<String, dynamic>> getClassActivityRecap({
+    int? classId,
+    int? subjectId,
+    int? month,
+    int? year,
+    int baseScore = 75,
+    int activeWeight = 2,
+    int disruptiveWeight = 3,
+    bool withScore = false,
+  }) async {
+    return ApiClient.get(
+      '/guru/teaching-sessions/activity-recap',
+      params: {
+        if (classId != null) 'class_id': classId,
+        if (subjectId != null) 'subject_id': subjectId,
+        if (month != null) 'month': month,
+        if (year != null) 'year': year,
+        'base_score': baseScore,
+        'active_weight': activeWeight,
+        'disruptive_weight': disruptiveWeight,
+        'with_score': withScore ? 1 : 0,
+      },
+    );
+  }
 }

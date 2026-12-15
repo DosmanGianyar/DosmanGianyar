@@ -6,16 +6,20 @@ use App\Http\Controllers\Controller;
 use App\Models\Schedule;
 use App\Models\SchoolClass;
 use App\Models\SessionAttendance;
+use App\Models\Subject;
 use App\Models\TeacherAttendance;
 use App\Models\TeacherJournal;
 use App\Models\User;
 use App\Services\NotificationService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 class GuruTeachingSessionController extends Controller
 {
@@ -149,18 +153,22 @@ class GuruTeachingSessionController extends Controller
                 'photos'         => $matchedJournal ? $matchedJournal->photoItems() : [],
                 'photo_urls'     => $matchedJournal ? $matchedJournal->photoUrls() : [],
                 'photos_count'   => $matchedJournal ? count($matchedJournal->photoPaths()) : 0,
-                'total'          => $total,
-                'hadir'          => $hadir,
-                'alpha'          => $alpha,
-                'izin'           => $izin,
-                'sakit'          => $sakit,
-                'dispen'         => $dispen,
-                'students'       => $group['attendances']->map(fn ($att) => [
-                    'student_id'   => $att->student_id,
-                    'name'         => $att->student?->name ?? 'Siswa',
-                    'nis'          => $att->student?->nis ?? '—',
-                    'status'       => $att->status,
-                    'note'         => $att->note,
+                'total'                 => $total,
+                'hadir'                 => $hadir,
+                'alpha'                 => $alpha,
+                'izin'                  => $izin,
+                'sakit'                 => $sakit,
+                'dispen'                => $dispen,
+                'total_active_marks'    => (int) $group['attendances']->sum('active_marks'),
+                'total_disruptive_marks'=> (int) $group['attendances']->sum('disruptive_marks'),
+                'students'              => $group['attendances']->map(fn ($att) => [
+                    'student_id'       => $att->student_id,
+                    'name'             => $att->student?->name ?? 'Siswa',
+                    'nis'              => $att->student?->nis ?? '—',
+                    'status'           => $att->status,
+                    'note'             => $att->note,
+                    'active_marks'     => (int) ($att->active_marks ?? 0),
+                    'disruptive_marks' => (int) ($att->disruptive_marks ?? 0),
                 ])->values(),
             ];
         })->values();
@@ -228,8 +236,10 @@ class GuruTeachingSessionController extends Controller
             'end_time'   => 'nullable|date_format:H:i',
             'note'       => 'nullable|string|max:255',
             'attendances'=> 'required|array|min:1',
-            'attendances.*.student_id' => 'required|exists:users,id',
-            'attendances.*.status'     => 'required|in:hadir,tidak_hadir,izin,sakit,dispensasi,alpa',
+            'attendances.*.student_id'       => 'required|exists:users,id',
+            'attendances.*.status'           => 'required|in:hadir,tidak_hadir,izin,sakit,dispensasi,alpa',
+            'attendances.*.active_marks'     => 'nullable|integer|min:0|max:20',
+            'attendances.*.disruptive_marks' => 'nullable|integer|min:0|max:20',
         ]);
 
         $teacher = Auth::user();
@@ -263,7 +273,8 @@ class GuruTeachingSessionController extends Controller
         try {
             $createdIds = [];
 
-            foreach ($periods as $p) {
+            foreach ($periods as $pIdx => $p) {
+                $isFirstPeriod = ($pIdx === 0);
                 $session = TeacherAttendance::updateOrCreate(
                     [
                         'teacher_id' => $teacher->id,
@@ -282,6 +293,9 @@ class GuruTeachingSessionController extends Controller
 
                 foreach ($request->attendances as $att) {
                     $status = in_array($att['status'], ['alpa', 'tidak_hadir']) ? 'tidak_hadir' : $att['status'];
+                    $activeMarks = $isFirstPeriod ? max(0, min(20, (int) ($att['active_marks'] ?? 0))) : 0;
+                    $disruptiveMarks = $isFirstPeriod ? max(0, min(20, (int) ($att['disruptive_marks'] ?? 0))) : 0;
+
                     $record = SessionAttendance::where('student_id', $att['student_id'])
                         ->whereDate('date', $request->date)
                         ->where('period', $p)
@@ -294,6 +308,8 @@ class GuruTeachingSessionController extends Controller
                             'subject_id'            => $request->subject_id,
                             'status'                => $status,
                             'note'                  => $att['note'] ?? null,
+                            'active_marks'          => $activeMarks,
+                            'disruptive_marks'      => $disruptiveMarks,
                         ]);
                     } else {
                         SessionAttendance::create([
@@ -305,6 +321,8 @@ class GuruTeachingSessionController extends Controller
                             'subject_id'            => $request->subject_id,
                             'status'                => $status,
                             'note'                  => $att['note'] ?? null,
+                            'active_marks'          => $activeMarks,
+                            'disruptive_marks'      => $disruptiveMarks,
                         ]);
                     }
                 }
@@ -375,9 +393,11 @@ class GuruTeachingSessionController extends Controller
             'note'                     => 'nullable|string',
             'tp_id'                    => 'nullable|integer|exists:tujuan_pembelajaran,id',
             'attendances'              => 'nullable|array',
-            'attendances.*.student_id' => 'required_with:attendances|integer|exists:users,id',
-            'attendances.*.status'     => 'required_with:attendances|string|in:hadir,sakit,izin,dispensasi,tidak_hadir,alpa',
-            'attendances.*.note'       => 'nullable|string',
+            'attendances.*.student_id'       => 'required_with:attendances|integer|exists:users,id',
+            'attendances.*.status'           => 'required_with:attendances|string|in:hadir,sakit,izin,dispensasi,tidak_hadir,alpa',
+            'attendances.*.note'             => 'nullable|string',
+            'attendances.*.active_marks'     => 'nullable|integer|min:0|max:20',
+            'attendances.*.disruptive_marks' => 'nullable|integer|min:0|max:20',
         ]);
 
         DB::beginTransaction();
@@ -412,6 +432,12 @@ class GuruTeachingSessionController extends Controller
                             'subject_id'            => $session->subject_id,
                             'status'                => $finalStatus,
                             'note'                  => $att['note'] ?? null,
+                            'active_marks'          => array_key_exists('active_marks', $att)
+                                ? max(0, min(20, (int) $att['active_marks']))
+                                : (int) ($record->active_marks ?? 0),
+                            'disruptive_marks'      => array_key_exists('disruptive_marks', $att)
+                                ? max(0, min(20, (int) $att['disruptive_marks']))
+                                : (int) ($record->disruptive_marks ?? 0),
                         ]);
                     } else {
                         SessionAttendance::create([
@@ -423,6 +449,8 @@ class GuruTeachingSessionController extends Controller
                             'subject_id'            => $session->subject_id,
                             'status'                => $finalStatus,
                             'note'                  => $att['note'] ?? null,
+                            'active_marks'          => max(0, min(20, (int) ($att['active_marks'] ?? 0))),
+                            'disruptive_marks'      => max(0, min(20, (int) ($att['disruptive_marks'] ?? 0))),
                         ]);
                     }
                 }
@@ -689,21 +717,25 @@ class GuruTeachingSessionController extends Controller
             'photos'       => $matchedJournal ? $matchedJournal->photoItems() : [],
             'photo_urls'   => $matchedJournal ? $matchedJournal->photoUrls() : [],
             'photos_count' => $matchedJournal ? count($matchedJournal->photoPaths()) : 0,
-            'total'        => $total,
-            'hadir'        => $hadir,
-            'alpha'        => $alpha,
-            'izin'         => $izin,
-            'sakit'        => $sakit,
-            'dispen'       => $dispen,
+            'total'                 => $total,
+            'hadir'                 => $hadir,
+            'alpha'                 => $alpha,
+            'izin'                  => $izin,
+            'sakit'                 => $sakit,
+            'dispen'                => $dispen,
+            'total_active_marks'    => (int) $s->sessionAttendances->sum('active_marks'),
+            'total_disruptive_marks'=> (int) $s->sessionAttendances->sum('disruptive_marks'),
         ];
 
         if ($withStudents) {
             $data['students'] = $s->sessionAttendances->map(fn ($att) => [
-                'student_id'   => $att->student_id,
-                'name'         => $att->student?->name ?? '—',
-                'nis'          => $att->student?->nis ?? '—',
-                'status'       => $att->status,
-                'note'         => $att->note,
+                'student_id'       => $att->student_id,
+                'name'             => $att->student?->name ?? '—',
+                'nis'              => $att->student?->nis ?? '—',
+                'status'           => $att->status,
+                'note'             => $att->note,
+                'active_marks'     => (int) ($att->active_marks ?? 0),
+                'disruptive_marks' => (int) ($att->disruptive_marks ?? 0),
             ])->values();
         }
 
@@ -834,5 +866,208 @@ class GuruTeachingSessionController extends Controller
             'activity'   => 'Pelaksanaan kegiatan belajar mengajar',
             'notes'      => $session->note,
         ]);
+    }
+
+    // GET /api/v1/guru/teaching-sessions/activity-recap?class_id=&subject_id=&month=&year=&base_score=75&active_weight=2&disruptive_weight=3&with_score=0
+    public function activityRecap(Request $request): JsonResponse
+    {
+        $teacher = Auth::user();
+        $classId = $request->filled('class_id') ? $request->integer('class_id') : null;
+        $subjectId = $request->filled('subject_id') ? $request->integer('subject_id') : null;
+        $month = $request->filled('month') ? $request->integer('month') : null;
+        $year = $request->filled('year') ? $request->integer('year') : (int) now()->year;
+        $baseScore = max(0, min(100, (int) $request->input('base_score', 75)));
+        $activeWeight = max(0, min(20, (int) $request->input('active_weight', 2)));
+        $disruptiveWeight = max(0, min(20, (int) $request->input('disruptive_weight', 3)));
+        $withScore = $request->boolean('with_score', false);
+
+        if (! $classId) {
+            $firstSchedule = Schedule::where('teacher_id', $teacher->id)->first();
+            $classId = $firstSchedule?->class_id ?: $teacher->homeroomClass?->id ?: SchoolClass::orderBy('name')->value('id');
+        }
+
+        if (! $classId) {
+            return response()->json([
+                'class'    => null,
+                'summary'  => ['total_students' => 0, 'total_active' => 0, 'total_disruptive' => 0],
+                'students' => [],
+                'pdf_url'  => null,
+            ]);
+        }
+
+        $payload = $this->buildActivityRecapData(
+            $teacher,
+            $classId,
+            $subjectId,
+            $month,
+            $year,
+            $baseScore,
+            $activeWeight,
+            $disruptiveWeight
+        );
+
+        $pdfUrl = URL::temporarySignedRoute(
+            'api.guru.teaching-sessions.activity-recap.pdf',
+            now()->addMinutes(30),
+            array_filter([
+                'teacher_id'        => $teacher->id,
+                'class_id'          => $classId,
+                'subject_id'        => $subjectId,
+                'month'             => $month,
+                'year'              => $year,
+                'base_score'        => $baseScore,
+                'active_weight'     => $activeWeight,
+                'disruptive_weight' => $disruptiveWeight,
+                'with_score'        => $withScore ? 1 : 0,
+            ], static fn ($v) => $v !== null)
+        );
+
+        return response()->json([
+            'class'            => $payload['class'],
+            'subject'          => $payload['subject'],
+            'period_label'     => $payload['period_label'],
+            'summary'          => $payload['summary'],
+            'students'         => $payload['students'],
+            'pdf_url'          => $pdfUrl,
+        ]);
+    }
+
+    // GET /api/v1/guru/teaching-sessions/activity-recap/pdf (signed)
+    public function activityRecapPdf(Request $request): Response
+    {
+        $teacher = User::findOrFail($request->integer('teacher_id'));
+        $classId = $request->integer('class_id');
+        $subjectId = $request->filled('subject_id') ? $request->integer('subject_id') : null;
+        $month = $request->filled('month') ? $request->integer('month') : null;
+        $year = $request->filled('year') ? $request->integer('year') : (int) now()->year;
+        $baseScore = max(0, min(100, (int) $request->input('base_score', 75)));
+        $activeWeight = max(0, min(20, (int) $request->input('active_weight', 2)));
+        $disruptiveWeight = max(0, min(20, (int) $request->input('disruptive_weight', 3)));
+        $withScore = $request->boolean('with_score', false);
+
+        $payload = $this->buildActivityRecapData(
+            $teacher,
+            $classId,
+            $subjectId,
+            $month,
+            $year,
+            $baseScore,
+            $activeWeight,
+            $disruptiveWeight
+        );
+
+        $pdf = Pdf::loadView('exports.class-activity-recap-pdf', [
+            'teacher'          => $teacher,
+            'schoolClass'      => $payload['class'],
+            'subject'          => $payload['subject'],
+            'periodLabel'      => $payload['period_label'],
+            'summary'          => $payload['summary'],
+            'students'         => $payload['students'],
+            'withScore'        => $withScore,
+            'baseScore'        => $baseScore,
+            'activeWeight'     => $activeWeight,
+            'disruptiveWeight' => $disruptiveWeight,
+            'printedAt'        => now()->isoFormat('D MMMM Y'),
+        ])->setPaper('a4', 'portrait');
+
+        $safeClass = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($payload['class']['name'] ?? 'Kelas'));
+        return $pdf->stream("Rekap_Keaktifan_{$safeClass}.pdf");
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildActivityRecapData(
+        User $teacher,
+        int $classId,
+        ?int $subjectId,
+        ?int $month,
+        int $year,
+        int $baseScore,
+        int $activeWeight,
+        int $disruptiveWeight
+    ): array {
+        $class = SchoolClass::find($classId);
+        $subject = $subjectId ? Subject::find($subjectId) : null;
+
+        $students = User::whereIn('role', ['siswa', 'pengelola'])
+            ->where('class_id', $classId)
+            ->orderBy('name')
+            ->get(['id', 'name', 'nis']);
+
+        $sessionQuery = TeacherAttendance::where('teacher_id', $teacher->id)
+            ->where('class_id', $classId)
+            ->whereYear('date', $year);
+
+        if ($subjectId) {
+            $sessionQuery->where('subject_id', $subjectId);
+        }
+        if ($month && $month >= 1 && $month <= 12) {
+            $sessionQuery->whereMonth('date', $month);
+        }
+
+        $sessionIds = $sessionQuery->pluck('id')->all();
+
+        $aggByStudent = [];
+        if (! empty($sessionIds)) {
+            $rows = SessionAttendance::whereIn('teacher_attendance_id', $sessionIds)
+                ->selectRaw('student_id, SUM(active_marks) as total_active, SUM(disruptive_marks) as total_disruptive, SUM(CASE WHEN active_marks > 0 OR disruptive_marks > 0 THEN 1 ELSE 0 END) as sessions_marked')
+                ->groupBy('student_id')
+                ->get();
+
+            foreach ($rows as $row) {
+                $aggByStudent[(int) $row->student_id] = [
+                    'total_active'     => (int) $row->total_active,
+                    'total_disruptive' => (int) $row->total_disruptive,
+                    'sessions_marked'  => (int) $row->sessions_marked,
+                ];
+            }
+        }
+
+        $sumActive = 0;
+        $sumDisruptive = 0;
+        $formatted = [];
+
+        foreach ($students as $s) {
+            $agg = $aggByStudent[(int) $s->id] ?? ['total_active' => 0, 'total_disruptive' => 0, 'sessions_marked' => 0];
+            $act = $agg['total_active'];
+            $dis = $agg['total_disruptive'];
+            $sumActive += $act;
+            $sumDisruptive += $dis;
+
+            $converted = max(0, min(100, $baseScore + ($act * $activeWeight) - ($dis * $disruptiveWeight)));
+
+            $formatted[] = [
+                'student_id'       => (int) $s->id,
+                'name'             => (string) $s->name,
+                'nis'              => (string) ($s->nis ?? '—'),
+                'total_active'     => $act,
+                'total_disruptive' => $dis,
+                'net_score'        => $act - $dis,
+                'sessions_marked'  => $agg['sessions_marked'],
+                'converted_score'  => $converted,
+            ];
+        }
+
+        $monthNames = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $periodLabel = ($month && isset($monthNames[$month]))
+            ? "Bulan {$monthNames[$month]} {$year}"
+            : "Tahun {$year} (Semua Bulan)";
+
+        return [
+            'class'        => $class ? ['id' => $class->id, 'name' => $class->name] : null,
+            'subject'      => $subject ? ['id' => $subject->id, 'name' => $subject->name] : null,
+            'period_label' => $periodLabel,
+            'summary'      => [
+                'total_students'   => count($formatted),
+                'total_active'     => $sumActive,
+                'total_disruptive' => $sumDisruptive,
+            ],
+            'students'     => $formatted,
+        ];
     }
 }
