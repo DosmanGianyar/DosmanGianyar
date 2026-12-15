@@ -129,6 +129,9 @@ body {
 .jurnal-table .col-akt    { width: auto; }
 .jurnal-table .col-cat    { width: 85px; }
 .jurnal-table .col-absen  { width: 110px; }
+.jurnal-table .col-foto   { width: 120px; text-align: center; }
+.foto-strip { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.foto-strip img { width: 108px; height: 74px; object-fit: cover; border: 1px solid #cbd5e1; border-radius: 4px; display: block; }
 
 /* Badges */
 .tp-kode {
@@ -316,6 +319,14 @@ body {
             </select>
         </div>
 
+        <div>
+            <label>Foto Pembelajaran</label>
+            <select name="include_photos" onchange="this.form.submit()">
+                <option value="0" {{ empty($includePhotos) ? 'selected' : '' }}>Tanpa Foto</option>
+                <option value="1" {{ !empty($includePhotos) ? 'selected' : '' }}>Lampirkan Foto</option>
+            </select>
+        </div>
+
         <button type="submit" class="btn-action btn-print" style="padding: 6px 12px; font-size: 12px;">Filter</button>
     </form>
 </div>
@@ -377,6 +388,9 @@ body {
                 <th class="col-akt">Kegiatan Pembelajaran</th>
                 <th class="col-cat">Catatan</th>
                 <th class="col-absen">Siswa Tidak Hadir</th>
+                @if(!empty($includePhotos))
+                <th class="col-foto">Dokumentasi Foto</th>
+                @endif
             </tr>
         </thead>
         <tbody>
@@ -436,6 +450,20 @@ body {
                         @endforeach
                     @endif
                 </td>
+                @if(!empty($includePhotos))
+                <td class="center">
+                    @php $photoUrls = $journal->photoUrls(); @endphp
+                    @if(count($photoUrls) > 0)
+                        <div class="foto-strip">
+                            @foreach($photoUrls as $pUrl)
+                                <img src="{{ $pUrl }}" alt="Foto Pembelajaran">
+                            @endforeach
+                        </div>
+                    @else
+                        <span style="color:#888;font-style:italic;font-size:7.5pt;">—</span>
+                    @endif
+                </td>
+                @endif
             </tr>
             @endforeach
         </tbody>

@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class GuruJournalController extends Controller
 {
@@ -62,9 +63,20 @@ class GuruJournalController extends Controller
             'absent_students'      => 'nullable|array',
             'absent_students.*.student_id' => 'required|exists:users,id',
             'absent_students.*.status'     => 'required|string|in:tidak_hadir,izin,sakit,dispensasi,alpa',
+            'photos'               => 'nullable|array|max:' . TeacherJournal::MAX_PHOTOS,
+            'photos.*'             => 'image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         $teacher = Auth::user();
+
+        $storedPhotos = [];
+        if ($request->hasFile('photos')) {
+            foreach (array_slice($request->file('photos'), 0, TeacherJournal::MAX_PHOTOS) as $file) {
+                if ($file && $file->isValid()) {
+                    $storedPhotos[] = $file->store('journal-photos/' . now()->format('Y/m'), 'public');
+                }
+            }
+        }
 
         // Resolve learning_objectives dari TP jika tp_id disediakan
         $lo = $request->learning_objectives;
@@ -90,6 +102,7 @@ class GuruJournalController extends Controller
                 'material'            => $request->material,
                 'activity'            => $request->activity,
                 'notes'               => $request->notes,
+                'photos'              => ! empty($storedPhotos) ? $storedPhotos : null,
             ]);
 
             foreach ($request->absent_students ?? [] as $abs) {
@@ -103,8 +116,11 @@ class GuruJournalController extends Controller
             DB::commit();
 
             return response()->json([
-                'message' => 'Jurnal berhasil disimpan.',
-                'id'      => $journal->id,
+                'message'      => 'Jurnal berhasil disimpan.',
+                'id'           => $journal->id,
+                'photos'       => $journal->photoItems(),
+                'photo_urls'   => $journal->photoUrls(),
+                'photos_count' => count($journal->photoPaths()),
             ], 201);
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -142,13 +158,48 @@ class GuruJournalController extends Controller
             'absent_students'      => 'nullable|array',
             'absent_students.*.student_id' => 'required|exists:users,id',
             'absent_students.*.status'     => 'required|string|in:tidak_hadir,izin,sakit,dispensasi,alpa',
+            'remove_photos'        => 'nullable|array',
+            'remove_photos.*'      => 'string',
+            'photos'               => 'nullable|array|max:' . TeacherJournal::MAX_PHOTOS,
+            'photos.*'             => 'image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         DB::beginTransaction();
         try {
-            $journal->update($request->only([
+            $currentPhotos = $journal->photoPaths();
+            $toRemove = array_map('strval', (array) $request->input('remove_photos', []));
+            if (! empty($toRemove)) {
+                $kept = [];
+                foreach ($currentPhotos as $p) {
+                    $url = asset('storage/' . ltrim($p, '/'));
+                    if (in_array($p, $toRemove, true) || in_array($url, $toRemove, true)) {
+                        if (! str_starts_with($p, 'http')) {
+                            Storage::disk('public')->delete($p);
+                        }
+                    } else {
+                        $kept[] = $p;
+                    }
+                }
+                $currentPhotos = $kept;
+            }
+
+            if ($request->hasFile('photos')) {
+                $remainingSlots = max(0, TeacherJournal::MAX_PHOTOS - count($currentPhotos));
+                foreach (array_slice($request->file('photos'), 0, $remainingSlots) as $file) {
+                    if ($file && $file->isValid()) {
+                        $currentPhotos[] = $file->store('journal-photos/' . now()->format('Y/m'), 'public');
+                    }
+                }
+            }
+
+            $updateData = $request->only([
                 'learning_objectives', 'material', 'activity', 'notes',
-            ]));
+            ]);
+            if ($request->hasFile('photos') || ! empty($toRemove)) {
+                $updateData['photos'] = ! empty($currentPhotos) ? array_values($currentPhotos) : null;
+            }
+
+            $journal->update($updateData);
 
             if ($request->has('absent_students')) {
                 $journal->absences()->delete();
@@ -165,11 +216,91 @@ class GuruJournalController extends Controller
             }
 
             DB::commit();
-            return response()->json(['message' => 'Jurnal berhasil diperbarui.']);
+            $journal->refresh();
+            return response()->json([
+                'message'      => 'Jurnal berhasil diperbarui.',
+                'photos'       => $journal->photoItems(),
+                'photo_urls'   => $journal->photoUrls(),
+                'photos_count' => count($journal->photoPaths()),
+            ]);
         } catch (\Throwable $e) {
             DB::rollBack();
             return response()->json(['message' => 'Gagal memperbarui: ' . $e->getMessage()], 500);
         }
+    }
+
+    // POST /api/v1/guru/journals/{id}/photos — tambah foto setelah jurnal disimpan (maks 2 foto)
+    public function uploadPhotos(Request $request, int $id): JsonResponse
+    {
+        $teacher = Auth::user();
+        $journal = TeacherJournal::where('teacher_id', $teacher->id)->findOrFail($id);
+
+        $request->validate([
+            'photos'   => 'required|array|min:1|max:' . TeacherJournal::MAX_PHOTOS,
+            'photos.*' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        $current = $journal->photoPaths();
+        $remaining = TeacherJournal::MAX_PHOTOS - count($current);
+        if ($remaining <= 0) {
+            return response()->json([
+                'message' => 'Maksimal ' . TeacherJournal::MAX_PHOTOS . ' foto pembelajaran per jurnal. Hapus foto lama terlebih dahulu jika ingin mengganti.',
+            ], 422);
+        }
+
+        foreach (array_slice($request->file('photos'), 0, $remaining) as $file) {
+            if ($file && $file->isValid()) {
+                $current[] = $file->store('journal-photos/' . now()->format('Y/m'), 'public');
+            }
+        }
+
+        $journal->update(['photos' => array_values($current)]);
+        $journal->refresh();
+
+        return response()->json([
+            'message'      => 'Foto pembelajaran berhasil ditambahkan.',
+            'photos'       => $journal->photoItems(),
+            'photo_urls'   => $journal->photoUrls(),
+            'photos_count' => count($journal->photoPaths()),
+        ]);
+    }
+
+    // DELETE/POST /api/v1/guru/journals/{id}/photos — hapus 1 foto berdasarkan path atau index
+    public function deletePhoto(Request $request, int $id): JsonResponse
+    {
+        $teacher = Auth::user();
+        $journal = TeacherJournal::where('teacher_id', $teacher->id)->findOrFail($id);
+
+        $targetPath = trim((string) $request->input('path', ''));
+        $targetIndex = $request->filled('index') ? (int) $request->input('index') : null;
+
+        $current = $journal->photoPaths();
+        $kept = [];
+        $deleted = false;
+
+        foreach ($current as $idx => $p) {
+            $url = asset('storage/' . ltrim($p, '/'));
+            $matchByPath = $targetPath !== '' && ($p === $targetPath || $url === $targetPath);
+            $matchByIdx  = $targetIndex !== null && $idx === $targetIndex;
+            if (! $deleted && ($matchByPath || $matchByIdx)) {
+                if (! str_starts_with($p, 'http')) {
+                    Storage::disk('public')->delete($p);
+                }
+                $deleted = true;
+            } else {
+                $kept[] = $p;
+            }
+        }
+
+        $journal->update(['photos' => ! empty($kept) ? array_values($kept) : null]);
+        $journal->refresh();
+
+        return response()->json([
+            'message'      => $deleted ? 'Foto pembelajaran berhasil dihapus.' : 'Foto tidak ditemukan.',
+            'photos'       => $journal->photoItems(),
+            'photo_urls'   => $journal->photoUrls(),
+            'photos_count' => count($journal->photoPaths()),
+        ]);
     }
 
     // DELETE /api/v1/guru/journals/{id}
@@ -303,6 +434,9 @@ class GuruJournalController extends Controller
             'activity'             => $j->activity,
             'notes'                => $j->notes,
             'absences_count'       => $j->absences_count ?? $j->absences->count(),
+            'photos'               => $j->photoItems(),
+            'photo_urls'           => $j->photoUrls(),
+            'photos_count'         => count($j->photoPaths()),
         ];
 
         if ($withAbsences) {

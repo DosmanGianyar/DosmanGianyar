@@ -220,6 +220,9 @@ Route::prefix('v1')->group(function () {
                 Route::get('/guru/teaching-sessions/{id}',                    [GuruTeachingSessionController::class, 'show'])->where('id', '[0-9]+');
                 Route::post('/guru/teaching-sessions/{id}/update',            [GuruTeachingSessionController::class, 'update'])->where('id', '[0-9]+');
                 Route::put('/guru/teaching-sessions/{id}',                    [GuruTeachingSessionController::class, 'update'])->where('id', '[0-9]+');
+                Route::post('/guru/teaching-sessions/{id}/photos',            [GuruTeachingSessionController::class, 'uploadPhotos'])->where('id', '[0-9]+');
+                Route::match(['delete', 'post'], '/guru/teaching-sessions/{id}/photos/delete', [GuruTeachingSessionController::class, 'deletePhoto'])->where('id', '[0-9]+');
+                Route::delete('/guru/teaching-sessions/{id}/photos',          [GuruTeachingSessionController::class, 'deletePhoto'])->where('id', '[0-9]+');
                 Route::match(['delete', 'post'], '/guru/teaching-sessions/{id}/delete', [GuruTeachingSessionController::class, 'destroy'])->where('id', '[0-9]+');
                 Route::match(['delete', 'post'], '/guru/teaching-sessions/{id}',        [GuruTeachingSessionController::class, 'destroy'])->where('id', '[0-9]+');
 
@@ -238,6 +241,9 @@ Route::prefix('v1')->group(function () {
                 Route::get('/guru/journals/{id}',                             [GuruJournalController::class, 'show'])->where('id', '[0-9]+');
                 Route::put('/guru/journals/{id}',                             [GuruJournalController::class, 'update'])->where('id', '[0-9]+');
                 Route::post('/guru/journals/{id}/update',                     [GuruJournalController::class, 'update'])->where('id', '[0-9]+');
+                Route::post('/guru/journals/{id}/photos',                     [GuruJournalController::class, 'uploadPhotos'])->where('id', '[0-9]+');
+                Route::match(['delete', 'post'], '/guru/journals/{id}/photos/delete', [GuruJournalController::class, 'deletePhoto'])->where('id', '[0-9]+');
+                Route::delete('/guru/journals/{id}/photos',                   [GuruJournalController::class, 'deletePhoto'])->where('id', '[0-9]+');
                 Route::match(['delete', 'post'], '/guru/journals/{id}/delete',[GuruJournalController::class, 'destroy'])->where('id', '[0-9]+');
                 Route::match(['delete', 'post'], '/guru/journals/{id}',       [GuruJournalController::class, 'destroy'])->where('id', '[0-9]+');
 

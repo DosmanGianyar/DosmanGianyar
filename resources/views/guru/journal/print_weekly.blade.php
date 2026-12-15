@@ -126,6 +126,9 @@ body {
 .jurnal-table .materi-col   { width: auto; }
 .jurnal-table .aktivitas-col { width: auto; }
 .jurnal-table .absen-col    { width: 90px; }
+.jurnal-table .foto-col     { width: 118px; text-align: center; }
+.foto-strip { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.foto-strip img { width: 106px; height: 72px; object-fit: cover; border: 1px solid #cbd5e1; border-radius: 4px; display: block; }
 
 .tp-kode {
     display: inline-block;
@@ -274,6 +277,13 @@ body {
                 @endforeach
             </select>
         </div>
+        <div>
+            <label>Foto Pembelajaran</label>
+            <select name="include_photos" onchange="this.form.submit()">
+                <option value="0" {{ empty($includePhotos) ? 'selected' : '' }}>Tanpa Foto</option>
+                <option value="1" {{ !empty($includePhotos) ? 'selected' : '' }}>Lampirkan Foto</option>
+            </select>
+        </div>
     </form>
 </div>
 
@@ -337,6 +347,9 @@ body {
             <th class="materi-col">Materi Pokok</th>
             <th class="aktivitas-col">Aktivitas & Catatan</th>
             <th class="absen-col">Siswa Tidak Hadir</th>
+            @if(!empty($includePhotos))
+            <th class="foto-col">Dokumentasi Foto</th>
+            @endif
         </tr>
     </thead>
     <tbody>
@@ -397,6 +410,20 @@ body {
                     @endforeach
                 @endif
             </td>
+            @if(!empty($includePhotos))
+            <td class="center">
+                @php $photoUrls = $journal->photoUrls(); @endphp
+                @if(count($photoUrls) > 0)
+                    <div class="foto-strip">
+                        @foreach($photoUrls as $pUrl)
+                            <img src="{{ $pUrl }}" alt="Foto Pembelajaran">
+                        @endforeach
+                    </div>
+                @else
+                    <span style="color:#888;font-style:italic;font-size:7.5pt;">—</span>
+                @endif
+            </td>
+            @endif
         </tr>
         @endforeach
     </tbody>

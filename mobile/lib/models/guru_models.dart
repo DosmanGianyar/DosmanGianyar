@@ -490,6 +490,9 @@ class TeachingSession {
   final int     izin;
   final int     sakit;
   final int     dispen;
+  final int?    journalId;
+  final List<Map<String, String>> photos;
+  final List<String> photoUrls;
   final List<SessionStudentRow> students;
 
   const TeachingSession({
@@ -514,6 +517,9 @@ class TeachingSession {
     this.izin = 0,
     this.sakit = 0,
     this.dispen = 0,
+    this.journalId,
+    this.photos = const [],
+    this.photoUrls = const [],
     this.students = const [],
   });
 
@@ -539,6 +545,19 @@ class TeachingSession {
     izin:          json['izin'] as int? ?? 0,
     sakit:         json['sakit'] as int? ?? 0,
     dispen:        json['dispen'] as int? ?? 0,
+    journalId:     json['journal_id'] as int?,
+    photos:        (json['photos'] as List<dynamic>? ?? [])
+        .whereType<Map>()
+        .map((e) => {
+              'path': e['path']?.toString() ?? '',
+              'url':  e['url']?.toString() ?? '',
+            })
+        .where((e) => e['url']!.isNotEmpty)
+        .toList(),
+    photoUrls:     (json['photo_urls'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .where((e) => e.isNotEmpty)
+        .toList(),
     students:      (json['students'] as List<dynamic>? ?? [])
         .map((e) => SessionStudentRow.fromJson(e as Map<String, dynamic>))
         .toList(),

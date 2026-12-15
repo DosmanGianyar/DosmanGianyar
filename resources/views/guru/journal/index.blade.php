@@ -238,6 +238,28 @@
                 </div>
                 @endif
 
+                {{-- Foto Pembelajaran --}}
+                @php $jPhotos = $journal->photoUrls(); @endphp
+                <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @foreach($jPhotos as $pIdx => $pUrl)
+                        <a href="{{ $pUrl }}" target="_blank" title="Lihat Foto Pembelajaran {{ $pIdx + 1 }}"
+                            class="block w-20 h-14 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 hover:ring-2 hover:ring-blue-400 transition-all">
+                            <img src="{{ $pUrl }}" alt="Foto Pembelajaran {{ $pIdx + 1 }}" class="w-full h-full object-cover">
+                        </a>
+                        @endforeach
+                        @if(count($jPhotos) === 0)
+                        <span class="text-[11px] text-slate-400 italic">Belum ada foto pembelajaran</span>
+                        @endif
+                    </div>
+                    @if(count($jPhotos) < \App\Models\TeacherJournal::MAX_PHOTOS)
+                    <a href="{{ route('guru.journal.edit', $journal) }}"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-semibold transition-colors">
+                        <span>📷 {{ count($jPhotos) > 0 ? 'Tambah Foto ('.count($jPhotos).'/2)' : 'Tambah Foto (0/2)' }}</span>
+                    </a>
+                    @endif
+                </div>
+
                 {{-- Siswa Tidak Hadir --}}
                 @if($journal->absences->count() > 0)
                 <div class="pt-2 border-t border-slate-100">

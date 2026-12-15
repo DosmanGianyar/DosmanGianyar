@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/guru_models.dart';
@@ -115,6 +117,27 @@ class _CreateSessionTabState extends State<_CreateSessionTab> {
   final _materiCtrl = TextEditingController();
   final _aktivCtrl  = TextEditingController();
   final _notesCtrl  = TextEditingController();
+  final List<XFile> _selectedPhotos = [];
+  final ImagePicker _photoPicker = ImagePicker();
+
+  Future<void> _pickCreatePhoto(ImageSource source) async {
+    if (_selectedPhotos.length >= 2) {
+      _showSnack('Maksimal 2 foto pembelajaran per jurnal', AppColors.orange500);
+      return;
+    }
+    try {
+      final picked = await _photoPicker.pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1600,
+      );
+      if (picked != null && mounted) {
+        setState(() => _selectedPhotos.add(picked));
+      }
+    } catch (e) {
+      if (mounted) _showSnack('Gagal mengambil foto: $e', AppColors.red500);
+    }
+  }
 
   List<SessionStudentRow> _students = [];
   bool _loadingStudents = false;
@@ -332,6 +355,7 @@ class _CreateSessionTabState extends State<_CreateSessionTab> {
         activity:           _aktivCtrl.text.trim(),
         notes:              _notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : null,
         absentStudents:     absentList.isNotEmpty ? absentList : null,
+        photoPaths:         _selectedPhotos.isNotEmpty ? _selectedPhotos.map((e) => e.path).toList() : null,
       );
 
       if (mounted) {
@@ -341,6 +365,7 @@ class _CreateSessionTabState extends State<_CreateSessionTab> {
           _materiCtrl.clear();
           _aktivCtrl.clear();
           _notesCtrl.clear();
+          _selectedPhotos.clear();
           _selectedTp = null;
         });
         _loadOccupiedPeriods();
@@ -558,6 +583,120 @@ class _CreateSessionTabState extends State<_CreateSessionTab> {
 
           // Tombol Simpan
           if (_students.isNotEmpty) ...[
+            // ── Foto Pembelajaran (Maks. 2 Foto, Opsional)
+            Container(
+              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.gray200),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.photo_camera_rounded, size: 16, color: AppColors.blue600),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: Text(
+                          'Foto Pembelajaran (Opsional, Maks. 2)',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.gray800),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.blue50,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          '${_selectedPhotos.length}/2',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.blue600),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Lampirkan bukti foto kegiatan mengajar di kelas. Foto juga bisa ditambahkan menyusul di tab Riwayat.',
+                    style: TextStyle(fontSize: 11.5, color: AppColors.gray500),
+                  ),
+                  if (_selectedPhotos.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: List.generate(_selectedPhotos.length, (idx) {
+                        final xfile = _selectedPhotos[idx];
+                        return Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: idx == 0 && _selectedPhotos.length == 2 ? 8 : 0),
+                            child: Stack(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.file(
+                                    File(xfile.path),
+                                    height: 110,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 6,
+                                  right: 6,
+                                  child: GestureDetector(
+                                    onTap: () => setState(() => _selectedPhotos.removeAt(idx)),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: const BoxDecoration(
+                                        color: Colors.black54,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ],
+                  if (_selectedPhotos.length < 2) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _submitting ? null : () => _pickCreatePhoto(ImageSource.camera),
+                            icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                            label: const Text('Kamera', style: TextStyle(fontSize: 12)),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _submitting ? null : () => _pickCreatePhoto(ImageSource.gallery),
+                            icon: const Icon(Icons.photo_library_outlined, size: 16),
+                            label: const Text('Galeri', style: TextStyle(fontSize: 12)),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -932,6 +1071,194 @@ class _HistoryTabState extends State<_HistoryTab> {
             session: _sessions[i],
             onEdit: () => _openEditBottomSheet(_sessions[i]),
             onDelete: () => _confirmDeleteSession(_sessions[i]),
+            onManagePhotos: () => _openPhotosBottomSheet(_sessions[i]),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openPhotosBottomSheet(TeachingSession session) async {
+    final picker = ImagePicker();
+    List<Map<String, String>> currentPhotos = List<Map<String, String>>.from(session.photos);
+    bool busy = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          Future<void> addPhoto(ImageSource source) async {
+            if (busy || currentPhotos.length >= 2) return;
+            final picked = await picker.pickImage(
+              source: source,
+              imageQuality: 80,
+              maxWidth: 1600,
+            );
+            if (picked == null) return;
+            setSheetState(() => busy = true);
+            try {
+              final res = await GuruService.uploadTeachingSessionPhotos(session.id, [picked.path]);
+              final updated = (res['photos'] as List<dynamic>? ?? [])
+                  .whereType<Map>()
+                  .map((e) => {'path': e['path']?.toString() ?? '', 'url': e['url']?.toString() ?? ''})
+                  .where((e) => e['url']!.isNotEmpty)
+                  .toList();
+              setSheetState(() => currentPhotos = updated);
+              _load(reset: true);
+            } catch (e) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(ApiClient.extractError(e)), backgroundColor: AppColors.red500),
+                );
+              }
+            } finally {
+              setSheetState(() => busy = false);
+            }
+          }
+
+          Future<void> removePhoto(String path) async {
+            if (busy) return;
+            setSheetState(() => busy = true);
+            try {
+              final res = await GuruService.deleteTeachingSessionPhoto(session.id, path);
+              final updated = (res['photos'] as List<dynamic>? ?? [])
+                  .whereType<Map>()
+                  .map((e) => {'path': e['path']?.toString() ?? '', 'url': e['url']?.toString() ?? ''})
+                  .where((e) => e['url']!.isNotEmpty)
+                  .toList();
+              setSheetState(() => currentPhotos = updated);
+              _load(reset: true);
+            } catch (e) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(ApiClient.extractError(e)), backgroundColor: AppColors.red500),
+                );
+              }
+            } finally {
+              setSheetState(() => busy = false);
+            }
+          }
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.photo_camera_rounded, color: AppColors.blue600, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Foto Pembelajaran (${currentPhotos.length}/2)',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.gray800),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                Text(
+                  '${session.className} • ${session.subjectName} (${session.displayPeriodLabel})',
+                  style: const TextStyle(fontSize: 12, color: AppColors.gray500),
+                ),
+                const SizedBox(height: 14),
+                if (busy)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: LinearProgressIndicator(minHeight: 3),
+                  ),
+                if (currentPhotos.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: AppColors.gray50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.gray200),
+                    ),
+                    child: const Text(
+                      'Belum ada foto pembelajaran. Tambahkan maksimal 2 foto sebagai bukti kegiatan mengajar.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: AppColors.gray500),
+                    ),
+                  )
+                else
+                  Row(
+                    children: List.generate(currentPhotos.length, (idx) {
+                      final item = currentPhotos[idx];
+                      return Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(right: idx == 0 && currentPhotos.length == 2 ? 10 : 0),
+                          child: Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.network(
+                                  item['url']!,
+                                  height: 130,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    height: 130,
+                                    color: AppColors.gray100,
+                                    child: const Icon(Icons.broken_image_outlined, color: AppColors.gray400),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: 6,
+                                right: 6,
+                                child: GestureDetector(
+                                  onTap: busy ? null : () => removePhoto(item['path']!),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(5),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(Icons.delete_outline_rounded, size: 15, color: Colors.white),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                if (currentPhotos.length < 2) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: busy ? null : () => addPhoto(ImageSource.camera),
+                          icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                          label: const Text('Ambil Kamera'),
+                          style: FilledButton.styleFrom(backgroundColor: AppColors.blue600),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: busy ? null : () => addPhoto(ImageSource.gallery),
+                          icon: const Icon(Icons.photo_library_outlined, size: 16),
+                          label: const Text('Pilih Galeri'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
           );
         },
       ),
@@ -995,11 +1322,13 @@ class _SessionCard extends StatelessWidget {
   final TeachingSession session;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onManagePhotos;
 
   const _SessionCard({
     required this.session,
     required this.onEdit,
     required this.onDelete,
+    required this.onManagePhotos,
   });
 
   Future<void> _copyWaReport(BuildContext context) async {
@@ -1197,6 +1526,71 @@ class _SessionCard extends StatelessWidget {
               if (session.dispen > 0)
                 _StatusPill(label: '${session.dispen} Dispen',          color: AppColors.teal600,   bg: const Color(0xFFCCFBF1)),
               _StatusPill(label: '${session.total} Siswa',              color: AppColors.gray600,   bg: AppColors.gray100),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              if (session.photoUrls.isNotEmpty)
+                ...session.photoUrls.take(2).map(
+                  (url) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: GestureDetector(
+                      onTap: onManagePhotos,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          url,
+                          width: 48,
+                          height: 36,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 48,
+                            height: 36,
+                            color: AppColors.gray100,
+                            child: const Icon(Icons.photo_outlined, size: 16, color: AppColors.gray400),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              const Spacer(),
+              InkWell(
+                onTap: onManagePhotos,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: session.photoUrls.length >= 2 ? AppColors.emerald50 : AppColors.blue50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: session.photoUrls.length >= 2 ? AppColors.emerald200 : AppColors.blue200,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.photo_camera_outlined,
+                        size: 13,
+                        color: session.photoUrls.length >= 2 ? AppColors.emerald700 : AppColors.blue600,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        session.photoUrls.isEmpty
+                            ? 'Tambah Foto (0/2)'
+                            : 'Foto (${session.photoUrls.length}/2)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: session.photoUrls.length >= 2 ? AppColors.emerald700 : AppColors.blue600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         ],

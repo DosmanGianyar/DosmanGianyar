@@ -3,16 +3,63 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class TeacherJournal extends Model
 {
+    public const MAX_PHOTOS = 2;
+
     protected $fillable = [
         'teacher_id', 'class_id', 'subject_id', 'tp_id',
         'date', 'period', 'period_end', 'learning_objectives',
-        'material', 'activity', 'notes',
+        'material', 'activity', 'notes', 'photos',
     ];
 
-    protected $casts = ['date' => 'date'];
+    protected $casts = [
+        'date'   => 'date',
+        'photos' => 'array',
+    ];
+
+    /**
+     * @return array<int, string>
+     */
+    public function photoPaths(): array
+    {
+        $raw = $this->photos;
+        if (! is_array($raw)) {
+            return [];
+        }
+        return array_values(array_slice(array_filter(array_map('strval', $raw)), 0, self::MAX_PHOTOS));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function photoUrls(): array
+    {
+        return array_map(
+            static fn (string $path): string => str_starts_with($path, 'http')
+                ? $path
+                : asset('storage/' . ltrim($path, '/')),
+            $this->photoPaths()
+        );
+    }
+
+    /**
+     * @return array<int, array{path: string, url: string}>
+     */
+    public function photoItems(): array
+    {
+        return array_map(
+            static fn (string $path): array => [
+                'path' => $path,
+                'url'  => str_starts_with($path, 'http')
+                    ? $path
+                    : asset('storage/' . ltrim($path, '/')),
+            ],
+            $this->photoPaths()
+        );
+    }
 
     public function teacher(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
@@ -42,6 +89,15 @@ class TeacherJournal extends Model
     protected static function booted(): void
     {
         static::deleting(function (TeacherJournal $journal) {
+            // 0. Clean up stored teaching photos
+            foreach ($journal->photoPaths() as $path) {
+                try {
+                    if (! str_starts_with($path, 'http')) {
+                        Storage::disk('public')->delete($path);
+                    }
+                } catch (\Throwable $e) {}
+            }
+
             // 1. Delete absences
             try {
                 $journal->absences()->delete();

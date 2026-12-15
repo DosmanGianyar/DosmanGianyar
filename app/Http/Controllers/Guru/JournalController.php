@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 use App\Models\Schedule;
@@ -114,9 +115,20 @@ class JournalController extends Controller
             'absent_students'              => 'nullable|array',
             'absent_students.*.student_id' => 'required|exists:users,id',
             'absent_students.*.status'     => 'required|string|in:tidak_hadir,izin,sakit,dispensasi,alpa',
+            'photos'                       => 'nullable|array|max:' . TeacherJournal::MAX_PHOTOS,
+            'photos.*'                     => 'image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         $teacher = Auth::user();
+
+        $storedPhotos = [];
+        if ($request->hasFile('photos')) {
+            foreach (array_slice($request->file('photos'), 0, TeacherJournal::MAX_PHOTOS) as $file) {
+                if ($file && $file->isValid()) {
+                    $storedPhotos[] = $file->store('journal-photos/' . now()->format('Y/m'), 'public');
+                }
+            }
+        }
 
         $lo = null;
         if ($request->filled('tp_id')) {
@@ -147,6 +159,7 @@ class JournalController extends Controller
                 'material'            => $request->material,
                 'activity'            => $request->activity,
                 'notes'               => $request->notes ?: null,
+                'photos'              => ! empty($storedPhotos) ? $storedPhotos : null,
             ]);
 
             foreach ($request->input('absent_students', []) as $abs) {
@@ -222,6 +235,10 @@ class JournalController extends Controller
             'absent_students'              => 'nullable|array',
             'absent_students.*.student_id' => 'required|exists:users,id',
             'absent_students.*.status'     => 'required|string|in:tidak_hadir,izin,sakit,dispensasi,alpa',
+            'remove_photos'                => 'nullable|array',
+            'remove_photos.*'              => 'string',
+            'photos'                       => 'nullable|array|max:' . TeacherJournal::MAX_PHOTOS,
+            'photos.*'                     => 'image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         $teacher = Auth::user();
@@ -243,6 +260,31 @@ class JournalController extends Controller
 
         DB::beginTransaction();
         try {
+            $currentPhotos = $journal->photoPaths();
+            $toRemove = array_map('strval', (array) $request->input('remove_photos', []));
+            if (! empty($toRemove)) {
+                $kept = [];
+                foreach ($currentPhotos as $p) {
+                    if (in_array($p, $toRemove, true)) {
+                        if (! str_starts_with($p, 'http')) {
+                            Storage::disk('public')->delete($p);
+                        }
+                    } else {
+                        $kept[] = $p;
+                    }
+                }
+                $currentPhotos = $kept;
+            }
+
+            if ($request->hasFile('photos')) {
+                $remainingSlots = max(0, TeacherJournal::MAX_PHOTOS - count($currentPhotos));
+                foreach (array_slice($request->file('photos'), 0, $remainingSlots) as $file) {
+                    if ($file && $file->isValid()) {
+                        $currentPhotos[] = $file->store('journal-photos/' . now()->format('Y/m'), 'public');
+                    }
+                }
+            }
+
             $journal->update([
                 'class_id'            => $request->class_id,
                 'subject_id'          => $request->subject_id ?: null,
@@ -254,6 +296,7 @@ class JournalController extends Controller
                 'material'            => $request->material,
                 'activity'            => $request->activity,
                 'notes'               => $request->notes ?: null,
+                'photos'              => ! empty($currentPhotos) ? array_values($currentPhotos) : null,
             ]);
 
             $journal->absences()->delete();
@@ -331,14 +374,15 @@ class JournalController extends Controller
             $query->where('class_id', $classId);
         }
 
-        $journals  = $query->get();
-        $classes   = SchoolClass::orderBy('name')->get();
-        $teachers  = User::where('role', 'guru')->orderBy('name')->get(['id', 'name']);
-        $className = $classId ? SchoolClass::find($classId)?->name : null;
+        $journals      = $query->get();
+        $classes       = SchoolClass::orderBy('name')->get();
+        $teachers      = User::where('role', 'guru')->orderBy('name')->get(['id', 'name']);
+        $className     = $classId ? SchoolClass::find($classId)?->name : null;
+        $includePhotos = $request->boolean('include_photos', false);
 
         return view('guru.journal.print', compact(
             'teacher', 'journals', 'classes', 'teachers', 'classId', 'className',
-            'periodLabel', 'startDate', 'endDate', 'month', 'year'
+            'periodLabel', 'startDate', 'endDate', 'month', 'year', 'includePhotos'
         ));
     }
 
@@ -364,14 +408,15 @@ class JournalController extends Controller
             $query->where('class_id', $classId);
         }
 
-        $journals  = $query->get();
-        $classes   = SchoolClass::orderBy('name')->get();
-        $teachers  = User::where('role', 'guru')->orderBy('name')->get(['id', 'name']);
-        $className = $classId ? SchoolClass::find($classId)?->name : null;
+        $journals      = $query->get();
+        $classes       = SchoolClass::orderBy('name')->get();
+        $teachers      = User::where('role', 'guru')->orderBy('name')->get(['id', 'name']);
+        $className     = $classId ? SchoolClass::find($classId)?->name : null;
+        $includePhotos = $request->boolean('include_photos', false);
 
         return view('guru.journal.print_weekly', compact(
             'teacher', 'journals', 'classes', 'teachers', 'classId', 'className',
-            'startOfWeek', 'endOfWeek', 'weekDate'
+            'startOfWeek', 'endOfWeek', 'weekDate', 'includePhotos'
         ));
     }
 

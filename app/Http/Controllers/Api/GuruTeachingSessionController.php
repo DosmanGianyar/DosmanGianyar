@@ -7,6 +7,7 @@ use App\Models\Schedule;
 use App\Models\SchoolClass;
 use App\Models\SessionAttendance;
 use App\Models\TeacherAttendance;
+use App\Models\TeacherJournal;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class GuruTeachingSessionController extends Controller
 {
@@ -126,9 +128,11 @@ class GuruTeachingSessionController extends Controller
             $izin   = $group['attendances']->where('status', 'izin')->count();
             $sakit  = $group['attendances']->where('status', 'sakit')->count();
             $dispen = $group['attendances']->whereIn('status', ['dispensasi', 'dispen'])->count();
+            $matchedJournal = $this->findMatchingJournal($primary, $minPeriod, $maxPeriod);
 
             return [
                 'id'             => $primary->id,
+                'journal_id'     => $matchedJournal?->id,
                 'session_ids'    => $group['session_ids'],
                 'class_id'       => $primary->class_id,
                 'class_name'     => $primary->schoolClass?->name ?? '—',
@@ -142,6 +146,9 @@ class GuruTeachingSessionController extends Controller
                 'end_time'       => $primary->end_time,
                 'status'         => $primary->status,
                 'note'           => $primary->note,
+                'photos'         => $matchedJournal ? $matchedJournal->photoItems() : [],
+                'photo_urls'     => $matchedJournal ? $matchedJournal->photoUrls() : [],
+                'photos_count'   => $matchedJournal ? count($matchedJournal->photoPaths()) : 0,
                 'total'          => $total,
                 'hadir'          => $hadir,
                 'alpha'          => $alpha,
@@ -664,8 +671,11 @@ class GuruTeachingSessionController extends Controller
         $sakit  = $s->sessionAttendances->where('status', 'sakit')->count();
         $dispen = $s->sessionAttendances->where('status', 'dispensasi')->count();
 
+        $matchedJournal = $this->findMatchingJournal($s, (int) $s->period, (int) $s->period);
+
         $data = [
             'id'           => $s->id,
+            'journal_id'   => $matchedJournal?->id,
             'class_id'     => $s->class_id,
             'class_name'   => $s->schoolClass?->name ?? '—',
             'subject_id'   => $s->subject_id,
@@ -676,6 +686,9 @@ class GuruTeachingSessionController extends Controller
             'end_time'     => $s->end_time,
             'status'       => $s->status,
             'note'         => $s->note,
+            'photos'       => $matchedJournal ? $matchedJournal->photoItems() : [],
+            'photo_urls'   => $matchedJournal ? $matchedJournal->photoUrls() : [],
+            'photos_count' => $matchedJournal ? count($matchedJournal->photoPaths()) : 0,
             'total'        => $total,
             'hadir'        => $hadir,
             'alpha'        => $alpha,
@@ -695,5 +708,131 @@ class GuruTeachingSessionController extends Controller
         }
 
         return $data;
+    }
+
+    // POST /api/v1/guru/teaching-sessions/{id}/photos — tambah foto pembelajaran ke jurnal terkait (maks 2)
+    public function uploadPhotos(Request $request, int $id): JsonResponse
+    {
+        $teacher = Auth::user();
+        $session = TeacherAttendance::where('teacher_id', $teacher->id)->findOrFail($id);
+
+        $request->validate([
+            'photos'   => 'required|array|min:1|max:' . TeacherJournal::MAX_PHOTOS,
+            'photos.*' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        $journal = $this->findOrCreateMatchingJournal($session);
+
+        $current = $journal->photoPaths();
+        $remaining = TeacherJournal::MAX_PHOTOS - count($current);
+        if ($remaining <= 0) {
+            return response()->json([
+                'message' => 'Maksimal ' . TeacherJournal::MAX_PHOTOS . ' foto pembelajaran per jurnal. Hapus foto lama terlebih dahulu jika ingin mengganti.',
+            ], 422);
+        }
+
+        foreach (array_slice($request->file('photos'), 0, $remaining) as $file) {
+            if ($file && $file->isValid()) {
+                $current[] = $file->store('journal-photos/' . now()->format('Y/m'), 'public');
+            }
+        }
+
+        $journal->update(['photos' => array_values($current)]);
+        $journal->refresh();
+
+        return response()->json([
+            'message'      => 'Foto pembelajaran berhasil ditambahkan.',
+            'journal_id'   => $journal->id,
+            'photos'       => $journal->photoItems(),
+            'photo_urls'   => $journal->photoUrls(),
+            'photos_count' => count($journal->photoPaths()),
+        ]);
+    }
+
+    // DELETE/POST /api/v1/guru/teaching-sessions/{id}/photos — hapus 1 foto pembelajaran
+    public function deletePhoto(Request $request, int $id): JsonResponse
+    {
+        $teacher = Auth::user();
+        $session = TeacherAttendance::where('teacher_id', $teacher->id)->findOrFail($id);
+
+        $journal = $this->findMatchingJournal($session, (int) $session->period, (int) $session->period);
+        if (! $journal) {
+            return response()->json([
+                'message'      => 'Foto tidak ditemukan.',
+                'photos'       => [],
+                'photo_urls'   => [],
+                'photos_count' => 0,
+            ]);
+        }
+
+        $targetPath = trim((string) $request->input('path', ''));
+        $targetIndex = $request->filled('index') ? (int) $request->input('index') : null;
+
+        $current = $journal->photoPaths();
+        $kept = [];
+        $deleted = false;
+
+        foreach ($current as $idx => $p) {
+            $url = asset('storage/' . ltrim($p, '/'));
+            $matchByPath = $targetPath !== '' && ($p === $targetPath || $url === $targetPath);
+            $matchByIdx  = $targetIndex !== null && $idx === $targetIndex;
+            if (! $deleted && ($matchByPath || $matchByIdx)) {
+                if (! str_starts_with($p, 'http')) {
+                    Storage::disk('public')->delete($p);
+                }
+                $deleted = true;
+            } else {
+                $kept[] = $p;
+            }
+        }
+
+        $journal->update(['photos' => ! empty($kept) ? array_values($kept) : null]);
+        $journal->refresh();
+
+        return response()->json([
+            'message'      => $deleted ? 'Foto pembelajaran berhasil dihapus.' : 'Foto tidak ditemukan.',
+            'journal_id'   => $journal->id,
+            'photos'       => $journal->photoItems(),
+            'photo_urls'   => $journal->photoUrls(),
+            'photos_count' => count($journal->photoPaths()),
+        ]);
+    }
+
+    private function findMatchingJournal(TeacherAttendance $session, int $minPeriod, int $maxPeriod): ?TeacherJournal
+    {
+        if (! $session->date || ! $session->class_id) {
+            return null;
+        }
+        return TeacherJournal::where('teacher_id', $session->teacher_id)
+            ->where('class_id', $session->class_id)
+            ->whereDate('date', $session->date->format('Y-m-d'))
+            ->where(function ($q) use ($minPeriod, $maxPeriod) {
+                $q->whereBetween('period', [$minPeriod, $maxPeriod])
+                  ->orWhere(function ($q2) use ($minPeriod) {
+                      $q2->where('period', '<=', $minPeriod)
+                         ->where('period_end', '>=', $minPeriod);
+                  });
+            })
+            ->latest('id')
+            ->first();
+    }
+
+    private function findOrCreateMatchingJournal(TeacherAttendance $session): TeacherJournal
+    {
+        $existing = $this->findMatchingJournal($session, (int) $session->period, (int) $session->period);
+        if ($existing) {
+            return $existing;
+        }
+        return TeacherJournal::create([
+            'teacher_id' => $session->teacher_id,
+            'class_id'   => $session->class_id,
+            'subject_id' => $session->subject_id,
+            'date'       => $session->date,
+            'period'     => $session->period,
+            'period_end' => $session->period,
+            'material'   => $session->note ?: 'Pembelajaran di kelas',
+            'activity'   => 'Pelaksanaan kegiatan belajar mengajar',
+            'notes'      => $session->note,
+        ]);
     }
 }

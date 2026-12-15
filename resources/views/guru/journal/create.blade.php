@@ -5,7 +5,7 @@
 @section('content')
 <div class="space-y-4 max-w-2xl">
 
-    <form method="POST" action="{{ route('guru.journal.store') }}" id="journal-form">
+    <form method="POST" action="{{ route('guru.journal.store') }}" id="journal-form" enctype="multipart/form-data">
         @csrf
 
         {{-- ─── Tanggal --}}
@@ -148,6 +148,48 @@
                     class="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none">{{ old('notes') }}</textarea>
             </div>
         </div>
+
+        {{-- ─── Foto Pembelajaran (Maks 2 Foto) --}}
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-3 mt-3">
+            <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Foto Pembelajaran <span class="font-normal text-gray-400">(opsional, maks. 2 foto)</span></p>
+                <span id="photo-count-badge" class="text-[11px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">0 / 2</span>
+            </div>
+            <p class="text-xs text-gray-500">Lampirkan bukti foto kegiatan mengajar di kelas (JPG/PNG/WEBP, maks. 5 MB per foto). Foto juga bisa ditambahkan menyusul setelah jurnal disimpan.</p>
+            <input type="file" name="photos[]" id="journal-photos-input" accept="image/*" multiple
+                onchange="previewJournalPhotos(this, 2)"
+                class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+            @error('photos')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+            @error('photos.*')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+            <div id="journal-photos-preview" class="grid grid-cols-2 gap-3 empty:hidden"></div>
+        </div>
+
+        <script>
+        function previewJournalPhotos(input, maxAllowed) {
+            const preview = document.getElementById('journal-photos-preview');
+            const badge = document.getElementById('photo-count-badge');
+            preview.innerHTML = '';
+            const files = Array.from(input.files || []);
+            if (files.length > maxAllowed) {
+                alert('Maksimal ' + maxAllowed + ' foto pembelajaran. Hanya ' + maxAllowed + ' foto pertama yang akan dipakai.');
+                const dt = new DataTransfer();
+                files.slice(0, maxAllowed).forEach(f => dt.items.add(f));
+                input.files = dt.files;
+            }
+            const chosen = Array.from(input.files || []);
+            if (badge) badge.textContent = chosen.length + ' / ' + maxAllowed;
+            chosen.forEach((file, idx) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const div = document.createElement('div');
+                    div.className = 'relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50 aspect-[4/3]';
+                    div.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover" alt="Foto ${idx+1}"><span class="absolute bottom-1.5 left-1.5 bg-black/60 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">Foto ${idx+1}</span>`;
+                    preview.appendChild(div);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        </script>
 
         {{-- ─── Buttons --}}
         <div class="flex gap-3 mt-4 pb-8">

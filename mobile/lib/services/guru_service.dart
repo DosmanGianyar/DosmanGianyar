@@ -452,6 +452,7 @@ class GuruService {
     required String activity,
     String? notes,
     List<Map<String, dynamic>>? absentStudents,
+    List<String>? photoPaths,
   }) async {
     final body = await ApiClient.post(
       '/guru/journals',
@@ -469,7 +470,49 @@ class GuruService {
         if (absentStudents != null) 'absent_students': absentStudents,
       },
     );
+    final createdId = body['id'] as int?;
+    if (createdId != null && photoPaths != null && photoPaths.isNotEmpty) {
+      await uploadJournalPhotos(createdId, photoPaths);
+    }
     return body['message'] as String;
+  }
+
+  static Future<Map<String, dynamic>> uploadJournalPhotos(
+    int journalId,
+    List<String> filePaths,
+  ) async {
+    final formData = FormData();
+    for (final path in filePaths.take(2)) {
+      formData.files.add(MapEntry(
+        'photos[]',
+        await MultipartFile.fromFile(path, filename: path.split(Platform.pathSeparator).last),
+      ));
+    }
+    return ApiClient.postForm('/guru/journals/$journalId/photos', formData);
+  }
+
+  static Future<Map<String, dynamic>> uploadTeachingSessionPhotos(
+    int sessionId,
+    List<String> filePaths,
+  ) async {
+    final formData = FormData();
+    for (final path in filePaths.take(2)) {
+      formData.files.add(MapEntry(
+        'photos[]',
+        await MultipartFile.fromFile(path, filename: path.split(Platform.pathSeparator).last),
+      ));
+    }
+    return ApiClient.postForm('/guru/teaching-sessions/$sessionId/photos', formData);
+  }
+
+  static Future<Map<String, dynamic>> deleteTeachingSessionPhoto(
+    int sessionId,
+    String photoPath,
+  ) async {
+    return ApiClient.post(
+      '/guru/teaching-sessions/$sessionId/photos/delete',
+      data: {'path': photoPath},
+    );
   }
 
   static Future<String> deleteJournal(int id) async {
