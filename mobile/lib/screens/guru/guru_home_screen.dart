@@ -16,6 +16,7 @@ import 'guru_permit_screen.dart';
 import 'guru_sarpras_screen.dart';
 import 'guru_leger_screen.dart';
 import 'guru_homeroom_extracurricular_screen.dart';
+import 'guru_homeroom_parent_login_screen.dart';
 import 'guru_homeroom_consultation_screen.dart';
 import '../kesiswaan/school_regulation_screen.dart';
 import 'guru_teaching_session_screen.dart';
@@ -890,6 +891,14 @@ class _GuruHomeScreenState extends State<GuruHomeScreen> {
         'color': const Color(0xFF2563EB),
         'bg': const Color(0xFFDBEAFE),
         'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuruHomeroomExtracurricularScreen())),
+      },
+      {
+        'title': 'Login Ortu Kelas',
+        'subtitle': 'Pantau Akun Orang Tua',
+        'icon': Icons.family_restroom_rounded,
+        'color': const Color(0xFF7C3AED),
+        'bg': const Color(0xFFEDE9FE),
+        'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuruHomeroomParentLoginScreen())),
       },
     ];
 

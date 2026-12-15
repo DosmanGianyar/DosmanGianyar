@@ -1104,4 +1104,17 @@ class GuruService {
       },
     );
   }
+
+  // ─── Status Login Akun Orang Tua Kelas Wali ──────────────────────────────
+
+  static Future<Map<String, dynamic>> getHomeroomParentLogins({
+    int? classId,
+  }) async {
+    return ApiClient.get(
+      '/guru/homeroom/parent-logins',
+      params: {
+        if (classId != null) 'class_id': classId,
+      },
+    );
+  }
 }

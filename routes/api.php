@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\GradeController;
 use App\Http\Controllers\Api\GuruExtracurricularController;
 use App\Http\Controllers\Api\GuruLegerApiController;
 use App\Http\Controllers\Api\GuruHomeroomExtracurricularController;
+use App\Http\Controllers\Api\GuruHomeroomParentLoginController;
 use App\Http\Controllers\Api\HomeroomConsultationController;
 use App\Http\Controllers\Api\KesiswaanController;
 use App\Http\Controllers\Api\NotificationController;
@@ -57,6 +58,9 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:6,1');
     Route::get('/guru/homeroom/extracurriculars/{class}/pdf', [GuruHomeroomExtracurricularController::class, 'pdf'])
         ->name('api.guru.homeroom-extracurriculars.pdf')
+        ->middleware('signed');
+    Route::get('/guru/homeroom/parent-logins/{class}/pdf', [GuruHomeroomParentLoginController::class, 'pdf'])
+        ->name('api.guru.homeroom-parent-logins.pdf')
         ->middleware('signed');
 
     // ── Protected ─────────────────────────────────────────────────────────
@@ -291,6 +295,8 @@ Route::prefix('v1')->group(function () {
 
                 // Daftar Ekstrakurikuler Siswa Kelas Wali
                 Route::get('/guru/homeroom/extracurriculars',         [GuruHomeroomExtracurricularController::class, 'index']);
+                // Status Login Akun Orang Tua Kelas Wali
+                Route::get('/guru/homeroom/parent-logins',            [GuruHomeroomParentLoginController::class, 'index']);
             });
 
             // Kesiswaan Summary
