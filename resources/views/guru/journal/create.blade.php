@@ -336,10 +336,6 @@ function renderAbsentInputs() {
             <input type="hidden" name="absent_students[${i}][student_id]" value="${sid}">
             <input type="hidden" name="absent_students[${i}][status]" value="${status}">`;
     });
-        container.innerHTML += `
-            <input type="hidden" name="absent_students[${i}][student_id]" value="${sid}">
-            <input type="hidden" name="absent_students[${i}][status]" value="${status}">`;
-    });
     if (entries.length > 0) {
         badge.textContent = entries.length + ' siswa';
         badge.classList.remove('hidden');
