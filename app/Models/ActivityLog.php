@@ -116,9 +116,15 @@ class ActivityLog extends Model
         return $labels[$this->action] ?? ucwords(str_replace('_', ' ', (string) $this->action));
     }
 
+    private function changesData(): array
+    {
+        $raw = $this->getAttribute('changes');
+        return is_array($raw) ? $raw : [];
+    }
+
     public function actorDisplayName(): string
     {
-        $changes = is_array($this->changes) ? $this->changes : [];
+        $changes = $this->changesData();
         if (! empty($changes['piket_teacher_name'])) {
             return "{$changes['piket_teacher_name']} (Piket)";
         }
@@ -128,7 +134,7 @@ class ActivityLog extends Model
 
     public function channelKey(): string
     {
-        $changes = is_array($this->changes) ? $this->changes : [];
+        $changes = $this->changesData();
         if (! empty($changes['channel'])) {
             return (string) $changes['channel'];
         }
@@ -152,7 +158,7 @@ class ActivityLog extends Model
 
     public function summaryText(): string
     {
-        $changes = is_array($this->changes) ? $this->changes : [];
+        $changes = $this->changesData();
         if (! empty($changes['summary'])) {
             return (string) $changes['summary'];
         }
