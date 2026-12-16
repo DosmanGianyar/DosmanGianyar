@@ -94,7 +94,10 @@
                        class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 transition">
                         <span>Download PDF (Kop &amp; TTD)</span>
                     </a>
-                    <form action="{{ route('guru.homeroom-leger.destroy', $activeLeger) }}" method="POST" onsubmit="return confirm('Hapus arsip leger ini?')">
+                    <form action="{{ route('guru.homeroom-leger.destroy', $activeLeger) }}" method="POST"
+                        data-confirm="Hapus arsip leger ini?"
+                        data-confirm-title="Hapus Arsip Leger"
+                        data-confirm-button="Ya, Hapus">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-3 py-2 transition">

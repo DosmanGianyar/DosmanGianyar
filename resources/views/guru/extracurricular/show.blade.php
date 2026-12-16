@@ -196,7 +196,9 @@
                                 </a>
                                 <form method="POST"
                                       action="{{ route('guru.extracurricular.journals.destroy', $s) }}"
-                                      onsubmit="return confirm('Hapus jurnal & seluruh data absensi pada sesi ini?')">
+                                      data-confirm="Hapus jurnal & seluruh data absensi pada sesi ini?"
+                                      data-confirm-title="Hapus Jurnal"
+                                      data-confirm-button="Ya, Hapus">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit"

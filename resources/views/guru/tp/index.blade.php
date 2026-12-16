@@ -138,7 +138,9 @@
 
                         {{-- Hapus --}}
                         <form method="POST" action="{{ route('guru.tp.destroy', $tp) }}"
-                            onsubmit="return confirm('Hapus TP ini? Jurnal yang menggunakan TP ini tidak ikut terhapus.')">
+                            data-confirm="Hapus TP ini? Jurnal yang menggunakan TP ini tidak ikut terhapus."
+                            data-confirm-title="Hapus TP"
+                            data-confirm-button="Ya, Hapus">
                             @csrf @method('DELETE')
                             <button type="submit" title="Hapus TP"
                                 class="w-8 h-8 flex items-center justify-center rounded-xl bg-white border border-slate-200 hover:bg-rose-50 text-slate-400 hover:text-rose-600 hover:border-rose-300 transition-all shadow-2xs cursor-pointer">

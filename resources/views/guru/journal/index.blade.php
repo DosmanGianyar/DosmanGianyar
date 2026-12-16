@@ -188,7 +188,9 @@
 
                     {{-- Hapus --}}
                     <form method="POST" action="{{ route('guru.journal.destroy', $journal) }}"
-                        onsubmit="return confirm('Apakah Anda yakin ingin menghapus jurnal ini?')">
+                        data-confirm="Apakah Anda yakin ingin menghapus jurnal ini?"
+                        data-confirm-title="Hapus Jurnal"
+                        data-confirm-button="Ya, Hapus">
                         @csrf @method('DELETE')
                         <button type="submit" title="Hapus Jurnal"
                             class="w-8 h-8 flex items-center justify-center rounded-xl bg-white border border-slate-200 hover:bg-rose-50 text-slate-400 hover:text-rose-600 hover:border-rose-300 transition-all shadow-2xs cursor-pointer">

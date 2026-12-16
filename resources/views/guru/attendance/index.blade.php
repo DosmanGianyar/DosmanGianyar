@@ -150,7 +150,9 @@
                 {{-- TESTING ONLY — hapus tombol ini setelah tahap uji coba selesai --}}
                 @if(auth()->user()->role === 'admin' && $att)
                 <form method="POST" action="{{ route('guru.attendance.destroy', $att->id) }}"
-                    onsubmit="return confirm('Hapus data absensi {{ $student->name }} tanggal {{ $date }}? (mode testing)');">
+                    data-confirm="Hapus data absensi {{ $student->name }} tanggal {{ $date }}? (mode testing)"
+                    data-confirm-title="Hapus Absensi"
+                    data-confirm-button="Ya, Hapus">
                     @csrf
                     @method('DELETE')
                     <button type="submit"
@@ -263,7 +265,9 @@
                             {{-- TESTING ONLY — hapus tombol ini setelah tahap uji coba selesai --}}
                             @if(auth()->user()->role === 'admin' && $att)
                             <form method="POST" action="{{ route('guru.attendance.destroy', $att->id) }}"
-                                onsubmit="return confirm('Hapus data absensi {{ $student->name }} tanggal {{ $date }}? (mode testing)');">
+                                data-confirm="Hapus data absensi {{ $student->name }} tanggal {{ $date }}? (mode testing)"
+                                data-confirm-title="Hapus Absensi"
+                                data-confirm-button="Ya, Hapus">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit"

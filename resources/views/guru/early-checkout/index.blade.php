@@ -99,7 +99,12 @@
         <div class="space-y-2 mt-1" x-data="{ showReject: false }">
 
             {{-- Approve --}}
-            <form action="{{ route('guru.early-checkout.approve', $req) }}" method="POST">
+            <form action="{{ route('guru.early-checkout.approve', $req) }}" method="POST"
+                data-confirm="Setujui izin pulang lebih awal untuk {{ $req->student->name }}?"
+                data-confirm-title="Setujui Izin Pulang Awal"
+                data-confirm-icon="question"
+                data-confirm-color="#16a34a"
+                data-confirm-button="Ya, Setujui">
                 @csrf
                 @method('PATCH')
                 <div class="flex gap-2">
@@ -108,8 +113,7 @@
                         maxlength="255"
                         class="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400">
                     <button type="submit"
-                        onclick="return confirm('Setujui izin pulang lebih awal ini?')"
-                        class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold rounded-xl transition-colors shrink-0">
+                        class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold rounded-xl transition-colors shrink-0 cursor-pointer">
                         Setujui
                     </button>
                 </div>

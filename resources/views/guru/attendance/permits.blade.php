@@ -126,10 +126,15 @@
 
         @if($permit->status === 'pending')
         <div class="flex gap-2 mt-3">
-            <form action="{{ route('guru.attendance.permits.approve', $permit) }}" method="POST" class="flex-1">
+            <form action="{{ route('guru.attendance.permits.approve', $permit) }}" method="POST" class="flex-1"
+                data-confirm="Setujui pengajuan {{ $permit->typeLabel() }} untuk {{ $permit->student->name }}?"
+                data-confirm-title="Setujui Pengajuan"
+                data-confirm-icon="question"
+                data-confirm-color="#16a34a"
+                data-confirm-button="Ya, Setujui">
                 @csrf @method('PATCH')
                 <button type="submit"
-                    class="w-full py-2 bg-green-600 text-white rounded-xl text-xs font-semibold hover:bg-green-700 transition-colors">
+                    class="w-full py-2 bg-green-600 text-white rounded-xl text-xs font-semibold hover:bg-green-700 transition-colors cursor-pointer">
                     Setujui
                 </button>
             </form>

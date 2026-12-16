@@ -19,7 +19,7 @@ window.swalToast = (icon, title) => Swal.fire({
 });
 
 // ── Global data-confirm handler ────────────────────────────────────────────────
-// Add data-confirm="Pesan…" to any <form> to get a SweetAlert confirm before submit.
+// Add data-confirm="Pesan…" (plus optional data-confirm-title/icon/color/button) to any <form>.
 document.addEventListener('submit', function (e) {
     const msg = e.target.dataset.confirm;
     if (!msg) return;
@@ -28,13 +28,13 @@ document.addEventListener('submit', function (e) {
     const form = e.target;
 
     Swal.fire({
-        title: 'Konfirmasi',
+        title: form.dataset.confirmTitle || 'Konfirmasi',
         text: msg,
-        icon: 'warning',
+        icon: form.dataset.confirmIcon || 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#dc2626',
+        confirmButtonColor: form.dataset.confirmColor || '#dc2626',
         cancelButtonColor: '#6b7280',
-        confirmButtonText: 'Ya, lanjutkan',
+        confirmButtonText: form.dataset.confirmButton || 'Ya, lanjutkan',
         cancelButtonText: 'Batal',
         reverseButtons: true,
     }).then(result => {
