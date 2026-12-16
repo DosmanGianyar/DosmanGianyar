@@ -49,7 +49,7 @@ class JournalController extends Controller
         }
 
         $journals = $query->get();
-        $classes  = SchoolClass::orderBy('name')->get();
+        $classes  = $this->classesForTeacher($teacher, $classId ? [$classId] : []);
         $total    = $journals->count();
 
         return view('guru.journal.index', compact('journals', 'classes', 'month', 'year', 'classId', 'total'));
@@ -57,8 +57,13 @@ class JournalController extends Controller
 
     public function create(Request $request): View
     {
-        $teacher  = Auth::user();
-        $classes  = SchoolClass::orderBy('name')->get();
+        $teacher      = Auth::user();
+        $preClassId   = $request->input('class_id');
+        $preSubjectId = $request->input('subject_id');
+        $prePeriod    = $request->input('period');
+        $oldClassId   = $request->hasSession() ? old('class_id') : null;
+
+        $classes  = $this->classesForTeacher($teacher, array_filter([$preClassId, $oldClassId]));
         $subjects = Subject::orderBy('name')->get();
 
         $dayOfWeek = now()->dayOfWeek; // 0=Sun, 1=Mon...6=Sat
@@ -78,10 +83,6 @@ class JournalController extends Controller
                 ];
             }
         }
-
-        $preClassId   = $request->input('class_id');
-        $preSubjectId = $request->input('subject_id');
-        $prePeriod    = $request->input('period');
 
         $mySubjectIds = $teacher->subjects()->pluck('subjects.id')->toArray();
 
@@ -188,9 +189,10 @@ class JournalController extends Controller
     {
         abort_unless($journal->teacher_id === Auth::id(), 403, 'Akses ditolak.');
 
-        $teacher  = Auth::user();
-        $classes  = SchoolClass::orderBy('name')->get();
-        $subjects = Subject::orderBy('name')->get();
+        $teacher    = Auth::user();
+        $oldClassId = request()->hasSession() ? old('class_id') : null;
+        $classes    = $this->classesForTeacher($teacher, array_filter([$journal->class_id, $oldClassId]));
+        $subjects   = Subject::orderBy('name')->get();
 
         $mySubjectIds = $teacher->subjects()->pluck('subjects.id')->toArray();
 
@@ -375,7 +377,7 @@ class JournalController extends Controller
         }
 
         $journals      = $query->get();
-        $classes       = SchoolClass::orderBy('name')->get();
+        $classes       = $this->classesForTeacher($teacher, $classId ? [$classId] : []);
         $teachers      = User::where('role', 'guru')->orderBy('name')->get(['id', 'name']);
         $className     = $classId ? SchoolClass::find($classId)?->name : null;
         $includePhotos = $request->boolean('include_photos', false);
@@ -409,7 +411,7 @@ class JournalController extends Controller
         }
 
         $journals      = $query->get();
-        $classes       = SchoolClass::orderBy('name')->get();
+        $classes       = $this->classesForTeacher($teacher, $classId ? [$classId] : []);
         $teachers      = User::where('role', 'guru')->orderBy('name')->get(['id', 'name']);
         $className     = $classId ? SchoolClass::find($classId)?->name : null;
         $includePhotos = $request->boolean('include_photos', false);
@@ -425,7 +427,7 @@ class JournalController extends Controller
         $teacher = $request->filled('teacher_id')
             ? (User::where('role', 'guru')->find($request->input('teacher_id')) ?: Auth::user())
             : Auth::user();
-        $classes = SchoolClass::orderBy('name')->get();
+        $classes = $this->classesForTeacher($teacher, $request->filled('class_id') ? [$request->input('class_id')] : []);
         $classId = $request->input('class_id') ?: ($classes->first()?->id);
 
         $month = (int) $request->input('month', now()->month);
@@ -725,5 +727,26 @@ class JournalController extends Controller
                 );
             }
         }
+    }
+
+    private function classesForTeacher(User $teacher, array $extraClassIds = []): \Illuminate\Database\Eloquent\Collection
+    {
+        $scheduledClassIds = Schedule::where('teacher_id', $teacher->id)
+            ->whereNotNull('class_id')
+            ->distinct()
+            ->pluck('class_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if (empty($scheduledClassIds)) {
+            return SchoolClass::orderBy('name')->get();
+        }
+
+        $extraIds   = array_values(array_filter(array_map('intval', $extraClassIds)));
+        $allowedIds = array_values(array_unique(array_merge($scheduledClassIds, $extraIds)));
+
+        return SchoolClass::whereIn('id', $allowedIds)
+            ->orderBy('name')
+            ->get();
     }
 }
