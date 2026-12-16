@@ -29,6 +29,7 @@ use App\Http\Controllers\Guru\BkController as GuruBk;
 use App\Http\Controllers\Guru\GradeController as GuruGrade;
 use App\Http\Controllers\Guru\TpController as GuruTp;
 use App\Http\Controllers\Guru\JournalController as GuruJournal;
+use App\Http\Controllers\Guru\ExtracurricularController as GuruExtracurricular;
 use App\Http\Controllers\Guru\LayananController as GuruLayanan;
 use App\Http\Controllers\Guru\KopSuratController as GuruKopSurat;
 use App\Http\Controllers\Siswa\AnnouncementController as SiswaAnnouncement;
@@ -330,6 +331,22 @@ Route::middleware(['auth', 'role:guru,admin,pegawai'])->prefix('guru')->name('gu
         Route::get('/print-weekly-attendance', [GuruJournal::class, 'printWeeklyAttendance'])->name('print-weekly-attendance');
         Route::delete('/{journal}', [GuruJournal::class, 'destroy'])->name('destroy');
         Route::get('/api/students', [GuruJournal::class, 'studentsByClass'])->name('api.students');
+    });
+
+    // Ekstrakurikuler Pembina: Jurnal, Absen Kegiatan & Download Daftar Siswa
+    Route::prefix('ekstrakurikuler')->name('extracurricular.')->group(function () {
+        Route::get('/', [GuruExtracurricular::class, 'index'])->name('index');
+
+        // Route jurnal per sesi (didefinisikan di atas /{extracurricular} agar tidak bentrok)
+        Route::get('/jurnal/{session}/edit', [GuruExtracurricular::class, 'editJournal'])->whereNumber('session')->name('journals.edit');
+        Route::put('/jurnal/{session}', [GuruExtracurricular::class, 'updateJournal'])->whereNumber('session')->name('journals.update');
+        Route::delete('/jurnal/{session}', [GuruExtracurricular::class, 'destroyJournal'])->whereNumber('session')->name('journals.destroy');
+        Route::get('/jurnal/{session}/pdf', [GuruExtracurricular::class, 'sessionPdf'])->whereNumber('session')->name('journals.pdf');
+
+        Route::get('/{extracurricular}', [GuruExtracurricular::class, 'show'])->whereNumber('extracurricular')->name('show');
+        Route::get('/{extracurricular}/jurnal/create', [GuruExtracurricular::class, 'createJournal'])->whereNumber('extracurricular')->name('journals.create');
+        Route::post('/{extracurricular}/jurnal', [GuruExtracurricular::class, 'storeJournal'])->whereNumber('extracurricular')->name('journals.store');
+        Route::get('/{extracurricular}/members/csv', [GuruExtracurricular::class, 'exportMembersCsv'])->whereNumber('extracurricular')->name('members.csv');
     });
 
     // Jurnal Bimbingan Wali Kelas
