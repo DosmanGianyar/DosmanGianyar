@@ -14,15 +14,41 @@
     {{-- Filter status --}}
     <div class="flex flex-wrap gap-2">
         @foreach(['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'all' => 'Semua'] as $val => $label)
-        <a href="{{ route('guru.attendance.permits', ['status' => $val]) }}"
-            class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors
+        <a href="{{ route('guru.attendance.permits', array_filter(['status' => $val, 'class_id' => $classId, 'q' => $search !== '' ? $search : null])) }}"
+            class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-1.5
                 {{ $status === $val
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50' }}">
-            {{ $label }}
+            <span>{{ $label }}</span>
+            @if($val === 'pending' && ($pendingCount ?? 0) > 0)
+            <span class="px-1.5 py-0.5 text-[11px] rounded-full font-bold {{ $status === 'pending' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700' }}">
+                {{ $pendingCount }}
+            </span>
+            @endif
         </a>
         @endforeach
     </div>
+
+    {{-- Filter pencarian & kelas --}}
+    <form method="GET" action="{{ route('guru.attendance.permits') }}" class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 flex flex-wrap items-center gap-2">
+        <input type="hidden" name="status" value="{{ $status }}">
+        <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama / NIS / NISN siswa..."
+            class="flex-1 min-w-[200px] border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-400">
+        <select name="class_id" class="border border-gray-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-blue-400">
+            <option value="">Semua Kelas</option>
+            @foreach($classes as $cls)
+                <option value="{{ $cls->id }}" @selected((string) $classId === (string) $cls->id)>{{ $cls->name }}</option>
+            @endforeach
+        </select>
+        <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold transition-colors">
+            Filter
+        </button>
+        @if($classId || $search !== '')
+            <a href="{{ route('guru.attendance.permits', ['status' => $status]) }}" class="px-3 py-2 text-xs font-semibold text-gray-500 hover:text-gray-800">
+                Reset
+            </a>
+        @endif
+    </form>
 
     @forelse($permits as $permit)
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
@@ -138,7 +164,7 @@
     </div>
     @endforelse
 
-    {{ $permits->appends(['status' => $status])->links() }}
+    {{ $permits->links() }}
 </div>
 
 <script>

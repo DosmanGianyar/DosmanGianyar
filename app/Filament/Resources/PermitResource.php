@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\PermitResource\Pages;
+use App\Models\ActivityLog;
 use App\Models\Attendance;
 use App\Models\Permit;
 use App\Services\NotificationService;
@@ -162,9 +163,21 @@ class PermitResource extends Resource
                     ->modalHeading('Setujui Pengajuan')
                     ->modalDescription(fn (Permit $record) => "Setujui {$record->typeLabel()} siswa {$record->student?->name}?")
                     ->action(function (Permit $record): void {
+                        $record->loadMissing('student.schoolClass');
                         $record->update([
                             'status'      => 'approved',
                             'approved_by' => Auth::id(),
+                        ]);
+
+                        ActivityLog::record('permit_approve', $record, [
+                            'channel'      => 'admin',
+                            'student_id'   => $record->student_id,
+                            'student_name' => $record->student?->name,
+                            'class_name'   => $record->student?->schoolClass?->name,
+                            'type'         => $record->type,
+                            'start_date'   => $record->start_date?->toDateString(),
+                            'end_date'     => $record->end_date?->toDateString(),
+                            'summary'      => "Menyetujui {$record->typeLabel()} siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " tgl {$record->start_date?->format('d/m/Y')}",
                         ]);
 
                         // Sync absensi
@@ -213,10 +226,21 @@ class PermitResource extends Resource
                             ->rows(3),
                     ])
                     ->action(function (Permit $record, array $data): void {
+                        $record->loadMissing('student.schoolClass');
                         $record->update([
                             'status'         => 'rejected',
                             'approved_by'    => Auth::id(),
                             'rejection_note' => $data['rejection_note'],
+                        ]);
+
+                        ActivityLog::record('permit_reject', $record, [
+                            'channel'        => 'admin',
+                            'student_id'     => $record->student_id,
+                            'student_name'   => $record->student?->name,
+                            'class_name'     => $record->student?->schoolClass?->name,
+                            'type'           => $record->type,
+                            'rejection_note' => $data['rejection_note'],
+                            'summary'        => "Menolak {$record->typeLabel()} siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " — {$data['rejection_note']}",
                         ]);
 
                         NotificationService::send(
@@ -243,9 +267,20 @@ class PermitResource extends Resource
                             $approvedCount = 0;
                             foreach ($records as $record) {
                                 if ($record->isPending()) {
+                                    $record->loadMissing('student.schoolClass');
                                     $record->update([
                                         'status'      => 'approved',
                                         'approved_by' => Auth::id(),
+                                    ]);
+
+                                    ActivityLog::record('permit_approve', $record, [
+                                        'channel'      => 'admin',
+                                        'bulk'         => true,
+                                        'student_id'   => $record->student_id,
+                                        'student_name' => $record->student?->name,
+                                        'class_name'   => $record->student?->schoolClass?->name,
+                                        'type'         => $record->type,
+                                        'summary'      => "Menyetujui massal {$record->typeLabel()} siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " tgl {$record->start_date?->format('d/m/Y')}",
                                     ]);
 
                                     // Sync absensi
@@ -293,10 +328,22 @@ class PermitResource extends Resource
                             $rejectedCount = 0;
                             foreach ($records as $record) {
                                 if ($record->isPending()) {
+                                    $record->loadMissing('student.schoolClass');
                                     $record->update([
                                         'status'         => 'rejected',
                                         'approved_by'    => Auth::id(),
                                         'rejection_note' => $data['rejection_note'],
+                                    ]);
+
+                                    ActivityLog::record('permit_reject', $record, [
+                                        'channel'        => 'admin',
+                                        'bulk'           => true,
+                                        'student_id'     => $record->student_id,
+                                        'student_name'   => $record->student?->name,
+                                        'class_name'     => $record->student?->schoolClass?->name,
+                                        'type'           => $record->type,
+                                        'rejection_note' => $data['rejection_note'],
+                                        'summary'        => "Menolak massal {$record->typeLabel()} siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " — {$data['rejection_note']}",
                                     ]);
 
                                     NotificationService::send(

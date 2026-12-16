@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\ConductCategory;
 use App\Models\ConductLog;
 use App\Models\SchoolClass;
@@ -376,7 +377,17 @@ class ConductController extends Controller
         ]);
 
         $categoryName = $log->displayCategoryName();
+        $log->loadMissing('student.schoolClass');
         $student = $log->student;
+
+        ActivityLog::record('conduct_verify', $log, [
+            'channel'      => 'web_guru',
+            'student_id'   => $log->student_id,
+            'student_name' => $student?->name,
+            'class_name'   => $student?->schoolClass?->name,
+            'category'     => $categoryName,
+            'summary'      => "Memverifikasi disiplin ({$categoryName}) siswa {$student?->name}" . ($student?->schoolClass?->name ? " ({$student->schoolClass->name})" : ''),
+        ]);
         if ($student) {
             NotificationService::send(
                 $student->id,
@@ -409,7 +420,17 @@ class ConductController extends Controller
             'verified_at'    => now(),
         ]);
 
+        $log->loadMissing('student.schoolClass');
         $student = $log->student;
+
+        ActivityLog::record('conduct_reject', $log, [
+            'channel'        => 'web_guru',
+            'student_id'     => $log->student_id,
+            'student_name'   => $student?->name,
+            'class_name'     => $student?->schoolClass?->name,
+            'rejection_note' => $request->input('rejection_note'),
+            'summary'        => "Menolak pengajuan disiplin siswa {$student?->name}" . ($student?->schoolClass?->name ? " ({$student->schoolClass->name})" : '') . " — {$request->input('rejection_note')}",
+        ]);
         if ($student) {
             NotificationService::send(
                 $student->id,

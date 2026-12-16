@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\ForgotAttendanceResource\Pages;
+use App\Models\ActivityLog;
 use App\Models\Attendance;
 use App\Models\ForgotAttendanceRequest;
 use App\Services\NotificationService;
@@ -170,11 +171,23 @@ class ForgotAttendanceResource extends Resource
                         }
                         $att->save();
 
+                        $record->loadMissing('student.schoolClass');
                         $record->update([
                             'status'       => 'approved',
                             'reviewed_by'  => Auth::id(),
                             'reviewed_at'  => now(),
                             'teacher_note' => $data['teacher_note'] ?? null,
+                        ]);
+
+                        ActivityLog::record('forgot_attendance_approve', $record, [
+                            'channel'      => 'admin',
+                            'student_id'   => $record->student_id,
+                            'student_name' => $record->student?->name,
+                            'class_name'   => $record->student?->schoolClass?->name,
+                            'type'         => $type,
+                            'date'         => $record->date?->toDateString(),
+                            'teacher_note' => $data['teacher_note'] ?? null,
+                            'summary'      => "Menyetujui {$record->typeLabel()} siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " tgl {$record->date?->format('d/m/Y')}",
                         ]);
 
                         NotificationService::send(
@@ -202,11 +215,23 @@ class ForgotAttendanceResource extends Resource
                             ->rows(3),
                     ])
                     ->action(function (ForgotAttendanceRequest $record, array $data): void {
+                        $record->loadMissing('student.schoolClass');
                         $record->update([
                             'status'       => 'rejected',
                             'reviewed_by'  => Auth::id(),
                             'reviewed_at'  => now(),
                             'teacher_note' => $data['teacher_note'],
+                        ]);
+
+                        ActivityLog::record('forgot_attendance_reject', $record, [
+                            'channel'      => 'admin',
+                            'student_id'   => $record->student_id,
+                            'student_name' => $record->student?->name,
+                            'class_name'   => $record->student?->schoolClass?->name,
+                            'type'         => $record->type ?: 'masuk',
+                            'date'         => $record->date?->toDateString(),
+                            'teacher_note' => $data['teacher_note'],
+                            'summary'      => "Menolak {$record->typeLabel()} siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " — {$data['teacher_note']}",
                         ]);
 
                         NotificationService::send(
@@ -254,10 +279,22 @@ class ForgotAttendanceResource extends Resource
                                     }
                                     $att->save();
 
+                                    $record->loadMissing('student.schoolClass');
                                     $record->update([
                                         'status'      => 'approved',
                                         'reviewed_by' => Auth::id(),
                                         'reviewed_at' => now(),
+                                    ]);
+
+                                    ActivityLog::record('forgot_attendance_approve', $record, [
+                                        'channel'      => 'admin',
+                                        'bulk'         => true,
+                                        'student_id'   => $record->student_id,
+                                        'student_name' => $record->student?->name,
+                                        'class_name'   => $record->student?->schoolClass?->name,
+                                        'type'         => $type,
+                                        'date'         => $record->date?->toDateString(),
+                                        'summary'      => "Menyetujui massal {$record->typeLabel()} siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " tgl {$record->date?->format('d/m/Y')}",
                                     ]);
 
                                     NotificationService::send(
@@ -293,11 +330,24 @@ class ForgotAttendanceResource extends Resource
                             $rejectedCount = 0;
                             foreach ($records as $record) {
                                 if ($record->isPending()) {
+                                    $record->loadMissing('student.schoolClass');
                                     $record->update([
                                         'status'       => 'rejected',
                                         'reviewed_by'  => Auth::id(),
                                         'reviewed_at'  => now(),
                                         'teacher_note' => $data['teacher_note'],
+                                    ]);
+
+                                    ActivityLog::record('forgot_attendance_reject', $record, [
+                                        'channel'      => 'admin',
+                                        'bulk'         => true,
+                                        'student_id'   => $record->student_id,
+                                        'student_name' => $record->student?->name,
+                                        'class_name'   => $record->student?->schoolClass?->name,
+                                        'type'         => $record->type ?: 'masuk',
+                                        'date'         => $record->date?->toDateString(),
+                                        'teacher_note' => $data['teacher_note'],
+                                        'summary'      => "Menolak massal {$record->typeLabel()} siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " — {$data['teacher_note']}",
                                     ]);
 
                                     NotificationService::send(

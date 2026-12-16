@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Attendance;
 use App\Models\EarlyCheckoutRequest;
 use App\Models\Holiday;
 use App\Models\Permit;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\NotificationService;
 use App\Services\StudentAttendanceDetailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -214,28 +216,32 @@ class AttendanceController extends Controller
 
     public function permits(Request $request): View
     {
-        $guru   = Auth::user();
-        $status = $request->input('status', 'pending');
+        $status  = $request->input('status', 'pending');
+        $classId = $request->input('class_id');
+        $search  = trim((string) $request->input('q', ''));
 
         $permits = Permit::with(['student.schoolClass', 'approvedBy'])
             ->when($status !== 'all', fn($q) => $q->where('status', $status))
-            ->when(
-                ! $guru->isBk() && $guru->role !== 'admin' && $guru->homeroomClass,
-                fn($q) => $q->whereHas('student', fn($s) => $s->where('class_id', $guru->homeroomClass->id))
-            )
-            ->when(
-                ! $guru->isBk() && $guru->role !== 'admin' && ! $guru->homeroomClass,
-                fn($q) => $q->whereIn('status', ['approved', 'rejected'])
-            )
+            ->when($classId, fn($q) => $q->whereHas('student', fn($s) => $s->where('class_id', $classId)))
+            ->when($search !== '', fn($q) => $q->whereHas('student', function ($s) use ($search) {
+                $s->where('name', 'like', "%{$search}%")
+                    ->orWhere('nisn', 'like', "%{$search}%")
+                    ->orWhere('nis', 'like', "%{$search}%");
+            }))
             ->latest()
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('guru.attendance.permits', compact('permits', 'status'));
+        $classes      = SchoolClass::orderBy('name')->get(['id', 'name']);
+        $pendingCount = Permit::where('status', 'pending')->count();
+
+        return view('guru.attendance.permits', compact('permits', 'status', 'classes', 'classId', 'search', 'pendingCount'));
     }
 
     public function approvePermit(Permit $permit): RedirectResponse
     {
         $this->authorizePermitAction($permit);
+        $permit->loadMissing('student.schoolClass');
 
         $permit->update([
             'status'      => 'approved',
@@ -243,6 +249,17 @@ class AttendanceController extends Controller
         ]);
 
         $this->syncPermitAttendance($permit, 'approved');
+
+        ActivityLog::record('permit_approve', $permit, [
+            'channel'      => 'web_guru',
+            'student_id'   => $permit->student_id,
+            'student_name' => $permit->student?->name,
+            'class_name'   => $permit->student?->schoolClass?->name,
+            'type'         => $permit->type,
+            'start_date'   => $permit->start_date?->toDateString(),
+            'end_date'     => $permit->end_date?->toDateString(),
+            'summary'      => "Menyetujui {$permit->typeLabel()} siswa {$permit->student?->name}" . ($permit->student?->schoolClass?->name ? " ({$permit->student->schoolClass->name})" : '') . " tgl {$permit->start_date?->format('d/m/Y')}",
+        ]);
 
         NotificationService::send(
             $permit->student_id,
@@ -263,10 +280,22 @@ class AttendanceController extends Controller
             'rejection_note' => 'required|string|max:255',
         ]);
 
+        $permit->loadMissing('student.schoolClass');
+
         $permit->update([
             'status'          => 'rejected',
             'approved_by'     => Auth::id(),
             'rejection_note'  => $request->rejection_note,
+        ]);
+
+        ActivityLog::record('permit_reject', $permit, [
+            'channel'        => 'web_guru',
+            'student_id'     => $permit->student_id,
+            'student_name'   => $permit->student?->name,
+            'class_name'     => $permit->student?->schoolClass?->name,
+            'type'           => $permit->type,
+            'rejection_note' => $request->rejection_note,
+            'summary'        => "Menolak {$permit->typeLabel()} siswa {$permit->student?->name}" . ($permit->student?->schoolClass?->name ? " ({$permit->student->schoolClass->name})" : '') . " — {$request->rejection_note}",
         ]);
 
         NotificationService::send(
@@ -283,13 +312,6 @@ class AttendanceController extends Controller
     private function authorizePermitAction(Permit $permit): void
     {
         if (! $permit->isPending()) abort(403, 'Pengajuan ini sudah diproses.');
-
-        $guru = Auth::user();
-        if ($guru->role === 'admin' || $guru->isBk()) return;
-
-        $homeroomClass = $guru->homeroomClass;
-        if (! $homeroomClass) abort(403, 'Anda tidak berwenang menyetujui izin ini.');
-        if ($permit->student->class_id !== $homeroomClass->id) abort(403, 'Siswa bukan anggota kelas wali Anda.');
     }
 
     private function syncPermitAttendance(Permit $permit, string $action): void

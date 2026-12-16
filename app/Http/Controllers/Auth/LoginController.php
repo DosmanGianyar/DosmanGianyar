@@ -71,7 +71,10 @@ class LoginController extends Controller
         $user = Auth::user();
         EnforceSingleStudentWebSession::registerActiveSession((int) $user->id, $request->session()->getId());
         $request->session()->forget(EnforceSingleStudentWebSession::JUST_LOGGED_IN_KEY);
-        ActivityLog::record('login');
+        ActivityLog::record('login', null, [
+            'channel' => 'web',
+            'summary' => 'Login ke Portal Web (' . $user->role . ')',
+        ], $user->id);
 
         if ($user->isPiket()) {
             $request->session()->forget(['piket_teacher_id', 'piket_teacher_name', 'piket_session_id']);
@@ -112,9 +115,11 @@ class LoginController extends Controller
             }
         }
 
-        ActivityLog::record('logout');
-
         $logoutUser = Auth::user();
+        ActivityLog::record('logout', null, [
+            'channel' => 'web',
+            'summary' => 'Logout dari Portal Web' . ($logoutUser ? " ({$logoutUser->role})" : ''),
+        ], $logoutUser?->id);
         if ($logoutUser instanceof User) {
             $cacheKey = EnforceSingleStudentWebSession::CACHE_PREFIX . $logoutUser->id;
             if (Cache::get($cacheKey) === $request->session()->getId()) {

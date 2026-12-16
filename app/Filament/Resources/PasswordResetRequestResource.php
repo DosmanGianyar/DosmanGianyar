@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\PasswordResetRequestResource\Pages;
+use App\Models\ActivityLog;
 use App\Models\PasswordResetRequest;
 use App\Services\NotificationService;
 use Filament\Actions\Action;
@@ -190,7 +191,16 @@ class PasswordResetRequestResource extends Resource
                     ->modalHeading('Reset Password')
                     ->modalDescription(fn (PasswordResetRequest $record) => "Reset password {$record->user->name} kembali ke default (NISN/NIP)?")
                     ->action(function (PasswordResetRequest $record): void {
+                        $record->loadMissing('user.schoolClass');
                         $record->approve(Auth::user());
+
+                        ActivityLog::record('password_reset_approve', $record, [
+                            'channel'      => 'admin',
+                            'student_id'   => $record->user_id,
+                            'student_name' => $record->user?->name,
+                            'class_name'   => $record->user?->schoolClass?->name,
+                            'summary'      => "Menyetujui reset password {$record->user?->name}",
+                        ]);
 
                         $default = $record->user->isSiswa() ? $record->user->nisn : $record->user->nip;
                         NotificationService::send(
@@ -214,7 +224,17 @@ class PasswordResetRequestResource extends Resource
                     ->modalHeading('Tolak Permintaan')
                     ->modalDescription(fn (PasswordResetRequest $record) => "Tolak permintaan reset password dari {$record->user->name}?")
                     ->action(function (PasswordResetRequest $record): void {
+                        $record->loadMissing('user.schoolClass');
                         $record->reject(Auth::user());
+
+                        ActivityLog::record('password_reset_reject', $record, [
+                            'channel'      => 'admin',
+                            'student_id'   => $record->user_id,
+                            'student_name' => $record->user?->name,
+                            'class_name'   => $record->user?->schoolClass?->name,
+                            'summary'      => "Menolak reset password {$record->user?->name}",
+                        ]);
+
                         Notification::make()->title('Permintaan ditolak')->success()->send();
                     }),
             ])
@@ -231,7 +251,18 @@ class PasswordResetRequestResource extends Resource
                             $approvedCount = 0;
                             foreach ($records as $record) {
                                 if ($record->status === 'pending') {
+                                    $record->loadMissing('user.schoolClass');
                                     $record->approve(Auth::user());
+
+                                    ActivityLog::record('password_reset_approve', $record, [
+                                        'channel'      => 'admin',
+                                        'bulk'         => true,
+                                        'student_id'   => $record->user_id,
+                                        'student_name' => $record->user?->name,
+                                        'class_name'   => $record->user?->schoolClass?->name,
+                                        'summary'      => "Menyetujui massal reset password {$record->user?->name}",
+                                    ]);
+
                                     $approvedCount++;
                                 }
                             }
@@ -250,7 +281,18 @@ class PasswordResetRequestResource extends Resource
                             $rejectedCount = 0;
                             foreach ($records as $record) {
                                 if ($record->status === 'pending') {
+                                    $record->loadMissing('user.schoolClass');
                                     $record->reject(Auth::user());
+
+                                    ActivityLog::record('password_reset_reject', $record, [
+                                        'channel'      => 'admin',
+                                        'bulk'         => true,
+                                        'student_id'   => $record->user_id,
+                                        'student_name' => $record->user?->name,
+                                        'class_name'   => $record->user?->schoolClass?->name,
+                                        'summary'      => "Menolak massal reset password {$record->user?->name}",
+                                    ]);
+
                                     $rejectedCount++;
                                 }
                             }

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\StudentAchievementResource\Pages;
 use App\Filament\Resources\StudentAchievementResource;
 use App\Filament\Resources\UserResource;
 use App\Models\AchievementCategory;
+use App\Models\ActivityLog;
 use App\Models\Extracurricular;
 use App\Models\StudentAchievement;
 use App\Models\User;
@@ -799,6 +800,17 @@ class ViewStudentAchievement extends ViewRecord
                         $affected = 1;
                     }
                     $badgeInfo = $isCurated ? ' • Terkurasi Puspresnas' : ' • Non-Kurasi';
+                    $record->loadMissing('student.schoolClass');
+                    ActivityLog::record('achievement_approve', $record, [
+                        'channel'      => 'admin',
+                        'student_id'   => $record->student_id,
+                        'student_name' => $record->student?->name,
+                        'class_name'   => $record->student?->schoolClass?->name,
+                        'title'        => $record->title,
+                        'affected'     => $affected,
+                        'is_curated'   => $isCurated,
+                        'summary'      => "Menyetujui prestasi \"{$record->title}\" ({$record->student?->name}, {$affected} siswa{$badgeInfo})",
+                    ]);
                     Notification::make()->title("Prestasi Disetujui ({$affected} Siswa{$badgeInfo})")->success()->send();
                     $this->redirect(StudentAchievementResource::getUrl('index'));
                 })
@@ -835,6 +847,17 @@ class ViewStudentAchievement extends ViewRecord
                         ]);
                         $affected = 1;
                     }
+                    $record->loadMissing('student.schoolClass');
+                    ActivityLog::record('achievement_revision', $record, [
+                        'channel'       => 'admin',
+                        'student_id'    => $record->student_id,
+                        'student_name'  => $record->student?->name,
+                        'class_name'    => $record->student?->schoolClass?->name,
+                        'title'         => $record->title,
+                        'affected'      => $affected,
+                        'curation_note' => $data['curation_note'],
+                        'summary'       => "Meminta revisi prestasi \"{$record->title}\" ({$record->student?->name}) — {$data['curation_note']}",
+                    ]);
                     Notification::make()->title("Diminta Revisi Berkas ({$affected} Siswa)")->warning()->send();
                     $this->redirect(StudentAchievementResource::getUrl('index'));
                 })
@@ -873,6 +896,17 @@ class ViewStudentAchievement extends ViewRecord
                         ]);
                         $affected = 1;
                     }
+                    $record->loadMissing('student.schoolClass');
+                    ActivityLog::record('achievement_reject', $record, [
+                        'channel'        => 'admin',
+                        'student_id'     => $record->student_id,
+                        'student_name'   => $record->student?->name,
+                        'class_name'     => $record->student?->schoolClass?->name,
+                        'title'          => $record->title,
+                        'affected'       => $affected,
+                        'rejection_note' => $data['curation_note'],
+                        'summary'        => "Menolak prestasi \"{$record->title}\" ({$record->student?->name}) — {$data['curation_note']}",
+                    ]);
                     Notification::make()->title("Prestasi Ditolak ({$affected} Siswa)")->danger()->send();
                     $this->redirect(StudentAchievementResource::getUrl('index'));
                 })

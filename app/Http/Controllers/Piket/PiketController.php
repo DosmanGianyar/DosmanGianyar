@@ -42,6 +42,7 @@ class PiketController extends Controller
     private function recordPiketAction(string $action, Model $subject, User $teacher, array $extra = []): void
     {
         ActivityLog::record($action, $subject, array_merge([
+            'channel'            => 'piket',
             'via_piket_account'  => true,
             'piket_teacher_id'   => $teacher->id,
             'piket_teacher_name' => $teacher->name,
@@ -176,9 +177,13 @@ class PiketController extends Controller
             route('siswa.permit.index'),
         );
 
+        $permit->loadMissing('student.schoolClass');
         $this->recordPiketAction('piket_permit_approve', $permit, $teacher, [
-            'student_id' => $permit->student_id,
-            'type'       => $permit->type,
+            'student_id'   => $permit->student_id,
+            'student_name' => $permit->student?->name,
+            'class_name'   => $permit->student?->schoolClass?->name,
+            'type'         => $permit->type,
+            'summary'      => "Piket menyetujui {$permit->typeLabel()} siswa {$permit->student?->name}" . ($permit->student?->schoolClass?->name ? " ({$permit->student->schoolClass->name})" : '') . " tgl {$permit->start_date?->format('d/m/Y')}",
         ]);
 
         return back()->with('success', "{$permit->typeLabel()} siswa disetujui atas nama {$teacher->name}.");
@@ -210,9 +215,14 @@ class PiketController extends Controller
             route('siswa.permit.index'),
         );
 
+        $permit->loadMissing('student.schoolClass');
         $this->recordPiketAction('piket_permit_reject', $permit, $teacher, [
             'student_id'     => $permit->student_id,
+            'student_name'   => $permit->student?->name,
+            'class_name'     => $permit->student?->schoolClass?->name,
+            'type'           => $permit->type,
             'rejection_note' => $data['rejection_note'],
+            'summary'        => "Piket menolak {$permit->typeLabel()} siswa {$permit->student?->name}" . ($permit->student?->schoolClass?->name ? " ({$permit->student->schoolClass->name})" : '') . " — {$data['rejection_note']}",
         ]);
 
         return back()->with('success', "{$permit->typeLabel()} ditolak atas nama {$teacher->name}.");
@@ -296,8 +306,12 @@ class PiketController extends Controller
             );
         }
 
+        $earlyCheckout->loadMissing('student.schoolClass');
         $this->recordPiketAction('piket_early_checkout_approve', $earlyCheckout, $teacher, [
-            'student_id' => $earlyCheckout->student_id,
+            'student_id'   => $earlyCheckout->student_id,
+            'student_name' => $earlyCheckout->student?->name,
+            'class_name'   => $earlyCheckout->student?->schoolClass?->name,
+            'summary'      => "Piket menyetujui Izin Pulang Awal siswa {$earlyCheckout->student?->name}" . ($earlyCheckout->student?->schoolClass?->name ? " ({$earlyCheckout->student->schoolClass->name})" : '') . " tgl {$earlyCheckout->date?->format('d/m/Y')}",
         ]);
 
         return back()->with('success', "Izin pulang awal disetujui atas nama {$teacher->name}.");
@@ -330,9 +344,13 @@ class PiketController extends Controller
             url:    route('siswa.early-checkout.index'),
         );
 
+        $earlyCheckout->loadMissing('student.schoolClass');
         $this->recordPiketAction('piket_early_checkout_reject', $earlyCheckout, $teacher, [
             'student_id'    => $earlyCheckout->student_id,
+            'student_name'  => $earlyCheckout->student?->name,
+            'class_name'    => $earlyCheckout->student?->schoolClass?->name,
             'reviewer_note' => $data['reviewer_note'],
+            'summary'       => "Piket menolak Izin Pulang Awal siswa {$earlyCheckout->student?->name}" . ($earlyCheckout->student?->schoolClass?->name ? " ({$earlyCheckout->student->schoolClass->name})" : '') . " — {$data['reviewer_note']}",
         ]);
 
         return back()->with('success', "Izin pulang awal ditolak atas nama {$teacher->name}.");
@@ -425,8 +443,13 @@ class PiketController extends Controller
             url:    route('siswa.forgot-attendance.index'),
         );
 
+        $forgotAttendance->loadMissing('student.schoolClass');
         $this->recordPiketAction('piket_forgot_attendance_approve', $forgotAttendance, $teacher, [
-            'student_id' => $forgotAttendance->student_id,
+            'student_id'   => $forgotAttendance->student_id,
+            'student_name' => $forgotAttendance->student?->name,
+            'class_name'   => $forgotAttendance->student?->schoolClass?->name,
+            'type'         => $forgotAttendance->type ?: 'masuk',
+            'summary'      => "Piket menyetujui {$forgotAttendance->typeLabel()} siswa {$forgotAttendance->student?->name}" . ($forgotAttendance->student?->schoolClass?->name ? " ({$forgotAttendance->student->schoolClass->name})" : '') . " tgl {$forgotAttendance->date?->format('d/m/Y')}",
         ]);
 
         return back()->with('success', "Lupa presensi disetujui atas nama {$teacher->name}.");
@@ -459,9 +482,13 @@ class PiketController extends Controller
             url:    route('siswa.forgot-attendance.index'),
         );
 
+        $forgotAttendance->loadMissing('student.schoolClass');
         $this->recordPiketAction('piket_forgot_attendance_reject', $forgotAttendance, $teacher, [
             'student_id'   => $forgotAttendance->student_id,
+            'student_name' => $forgotAttendance->student?->name,
+            'class_name'   => $forgotAttendance->student?->schoolClass?->name,
             'teacher_note' => $data['teacher_note'],
+            'summary'      => "Piket menolak {$forgotAttendance->typeLabel()} siswa {$forgotAttendance->student?->name}" . ($forgotAttendance->student?->schoolClass?->name ? " ({$forgotAttendance->student->schoolClass->name})" : '') . " — {$data['teacher_note']}",
         ]);
 
         return back()->with('success', "Lupa presensi ditolak atas nama {$teacher->name}.");

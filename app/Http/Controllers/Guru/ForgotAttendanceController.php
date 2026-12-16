@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Attendance;
 use App\Models\ForgotAttendanceRequest;
+use App\Models\SchoolClass;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,24 +15,32 @@ use Illuminate\View\View;
 
 class ForgotAttendanceController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $guru = Auth::user();
+        $guru          = Auth::user();
         $homeroomClass = $guru->homeroomClass;
+        $status        = $request->input('status', 'pending');
+        $classId       = $request->input('class_id');
+        $search        = trim((string) $request->input('q', ''));
 
-        $requests = ForgotAttendanceRequest::with(['student.schoolClass'])
-            ->when(
-                ! $guru->isBk() && $guru->role !== 'admin' && $homeroomClass,
-                fn($q) => $q->whereHas('student', fn($s) => $s->where('class_id', $homeroomClass->id))
-            )
-            ->when(
-                ! $guru->isBk() && $guru->role !== 'admin' && ! $homeroomClass,
-                fn($q) => $q->whereIn('status', ['approved', 'rejected'])
-            )
+        $requests = ForgotAttendanceRequest::with(['student.schoolClass', 'reviewer'])
+            ->when($status !== 'all', fn($q) => $q->where('status', $status))
+            ->when($classId, fn($q) => $q->whereHas('student', fn($s) => $s->where('class_id', $classId)))
+            ->when($search !== '', fn($q) => $q->whereHas('student', function ($s) use ($search) {
+                $s->where('name', 'like', "%{$search}%")
+                    ->orWhere('nisn', 'like', "%{$search}%")
+                    ->orWhere('nis', 'like', "%{$search}%");
+            }))
             ->latest()
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('guru.forgot-attendance.index', compact('requests', 'homeroomClass'));
+        $classes      = SchoolClass::orderBy('name')->get(['id', 'name']);
+        $pendingCount = ForgotAttendanceRequest::where('status', 'pending')->count();
+
+        return view('guru.forgot-attendance.index', compact(
+            'requests', 'homeroomClass', 'status', 'classes', 'classId', 'search', 'pendingCount'
+        ));
     }
 
     public function approve(Request $request, ForgotAttendanceRequest $forgotAttendance): RedirectResponse
@@ -40,6 +50,8 @@ class ForgotAttendanceController extends Controller
         $data = $request->validate([
             'teacher_note' => 'nullable|string|max:255',
         ]);
+
+        $forgotAttendance->loadMissing('student.schoolClass');
 
         $type = $forgotAttendance->type ?: 'masuk';
         $att = Attendance::where('user_id', $forgotAttendance->student_id)
@@ -70,6 +82,17 @@ class ForgotAttendanceController extends Controller
             'teacher_note' => $data['teacher_note'] ?? null,
         ]);
 
+        ActivityLog::record('forgot_attendance_approve', $forgotAttendance, [
+            'channel'      => 'web_guru',
+            'student_id'   => $forgotAttendance->student_id,
+            'student_name' => $forgotAttendance->student?->name,
+            'class_name'   => $forgotAttendance->student?->schoolClass?->name,
+            'type'         => $type,
+            'date'         => $forgotAttendance->date?->toDateString(),
+            'teacher_note' => $data['teacher_note'] ?? null,
+            'summary'      => "Menyetujui {$forgotAttendance->typeLabel()} siswa {$forgotAttendance->student?->name}" . ($forgotAttendance->student?->schoolClass?->name ? " ({$forgotAttendance->student->schoolClass->name})" : '') . " tgl {$forgotAttendance->date?->format('d/m/Y')}",
+        ]);
+
         NotificationService::send(
             userId: $forgotAttendance->student_id,
             title:  'Lupa Absen Disetujui',
@@ -89,11 +112,24 @@ class ForgotAttendanceController extends Controller
             'teacher_note' => 'required|string|max:255',
         ]);
 
+        $forgotAttendance->loadMissing('student.schoolClass');
+
         $forgotAttendance->update([
             'status'       => 'rejected',
             'reviewed_by'  => Auth::id(),
             'reviewed_at'  => now(),
             'teacher_note' => $data['teacher_note'],
+        ]);
+
+        ActivityLog::record('forgot_attendance_reject', $forgotAttendance, [
+            'channel'      => 'web_guru',
+            'student_id'   => $forgotAttendance->student_id,
+            'student_name' => $forgotAttendance->student?->name,
+            'class_name'   => $forgotAttendance->student?->schoolClass?->name,
+            'type'         => $forgotAttendance->type ?: 'masuk',
+            'date'         => $forgotAttendance->date?->toDateString(),
+            'teacher_note' => $data['teacher_note'],
+            'summary'      => "Menolak {$forgotAttendance->typeLabel()} siswa {$forgotAttendance->student?->name}" . ($forgotAttendance->student?->schoolClass?->name ? " ({$forgotAttendance->student->schoolClass->name})" : '') . " — {$data['teacher_note']}",
         ]);
 
         NotificationService::send(
@@ -109,12 +145,6 @@ class ForgotAttendanceController extends Controller
 
     private function authorizeReview(ForgotAttendanceRequest $forgotAttendance): void
     {
-        $guru = Auth::user();
-        if (! $guru->isBk() && $guru->role !== 'admin') {
-            $homeroomClass = $guru->homeroomClass;
-            if (! $homeroomClass) abort(403, 'Anda bukan wali kelas dan tidak berwenang.');
-            if ($forgotAttendance->student->class_id !== $homeroomClass->id) abort(403, 'Siswa bukan anggota kelas wali Anda.');
-        }
         if (! $forgotAttendance->isPending()) abort(403, 'Pengajuan ini sudah diproses.');
     }
 }

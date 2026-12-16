@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Guru;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\EarlyCheckoutRequest;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
@@ -36,11 +37,23 @@ class EarlyCheckoutRequestController extends Controller
             'reviewer_note' => 'nullable|string|max:255',
         ]);
 
+        $earlyCheckout->loadMissing('student.schoolClass');
+
         $earlyCheckout->update([
             'status'        => 'approved',
             'reviewed_by'   => Auth::id(),
             'reviewed_at'   => now(),
             'reviewer_note' => $data['reviewer_note'] ?? null,
+        ]);
+
+        ActivityLog::record('early_checkout_approve', $earlyCheckout, [
+            'channel'       => 'web_guru',
+            'student_id'    => $earlyCheckout->student_id,
+            'student_name'  => $earlyCheckout->student?->name,
+            'class_name'    => $earlyCheckout->student?->schoolClass?->name,
+            'date'          => $earlyCheckout->date?->toDateString(),
+            'reviewer_note' => $data['reviewer_note'] ?? null,
+            'summary'       => "Menyetujui Izin Pulang Awal siswa {$earlyCheckout->student?->name}" . ($earlyCheckout->student?->schoolClass?->name ? " ({$earlyCheckout->student->schoolClass->name})" : '') . " tgl {$earlyCheckout->date?->format('d/m/Y')}",
         ]);
 
         if ($earlyCheckout->isTanpaAbsen()) {
@@ -80,11 +93,23 @@ class EarlyCheckoutRequestController extends Controller
             'reviewer_note' => 'required|string|max:255',
         ]);
 
+        $earlyCheckout->loadMissing('student.schoolClass');
+
         $earlyCheckout->update([
             'status'        => 'rejected',
             'reviewed_by'   => Auth::id(),
             'reviewed_at'   => now(),
             'reviewer_note' => $data['reviewer_note'],
+        ]);
+
+        ActivityLog::record('early_checkout_reject', $earlyCheckout, [
+            'channel'       => 'web_guru',
+            'student_id'    => $earlyCheckout->student_id,
+            'student_name'  => $earlyCheckout->student?->name,
+            'class_name'    => $earlyCheckout->student?->schoolClass?->name,
+            'date'          => $earlyCheckout->date?->toDateString(),
+            'reviewer_note' => $data['reviewer_note'],
+            'summary'       => "Menolak Izin Pulang Awal siswa {$earlyCheckout->student?->name}" . ($earlyCheckout->student?->schoolClass?->name ? " ({$earlyCheckout->student->schoolClass->name})" : '') . " — {$data['reviewer_note']}",
         ]);
 
         NotificationService::send(

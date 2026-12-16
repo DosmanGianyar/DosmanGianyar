@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Attendance;
 use App\Models\EarlyCheckoutRequest;
 use App\Models\Extracurricular;
@@ -216,19 +217,11 @@ class GuruController extends Controller
             ? User::where('role', 'siswa')->where('class_id', $classId)->count()
             : 0;
 
-        $isPrivileged = $guru->isBk() || $guru->role === 'admin';
-
-        $pendingPermits = Permit::where('status', 'pending')
-            ->when(! $isPrivileged && $classId, fn($q) => $q->whereHas('student', fn($s) => $s->where('class_id', $classId)))
-            ->when(! $isPrivileged && ! $classId, fn($q) => $q->whereRaw('0=1'))
-            ->count();
+        $pendingPermits = Permit::where('status', 'pending')->count();
 
         $pendingEarlyCheckouts = EarlyCheckoutRequest::where('status', 'pending')->count();
 
-        $pendingForgotAttendances = ForgotAttendanceRequest::where('status', 'pending')
-            ->when(! $isPrivileged && $classId, fn($q) => $q->whereHas('student', fn($s) => $s->where('class_id', $classId)))
-            ->when(! $isPrivileged && ! $classId, fn($q) => $q->whereRaw('0=1'))
-            ->count();
+        $pendingForgotAttendances = ForgotAttendanceRequest::where('status', 'pending')->count();
 
         $alerts = User::where('role', 'siswa')
             ->when($classId, fn($q) => $q->where('class_id', $classId))
@@ -568,11 +561,7 @@ class GuruController extends Controller
             ->when($status !== 'all', fn($q) => $q->where('status', $status))
             ->when(
                 $classId !== null && $classId !== 'all' && is_numeric($classId),
-                fn($q) => $q->whereHas('student', fn($s) => $s->where('class_id', (int) $classId)),
-                fn($q) => $q->when(
-                    $classId === null && $guru->homeroomClass,
-                    fn($q2) => $q2->whereHas('student', fn($s) => $s->where('class_id', $guru->homeroomClass->id))
-                )
+                fn($q) => $q->whereHas('student', fn($s) => $s->where('class_id', (int) $classId))
             )
             ->latest();
 
@@ -591,9 +580,19 @@ class GuruController extends Controller
     public function approvePermit(Permit $permit): JsonResponse
     {
         $this->authorizePermitAction($permit);
+        $permit->loadMissing('student.schoolClass');
 
         $permit->update(['status' => 'approved', 'approved_by' => Auth::id()]);
         $this->syncPermitAttendance($permit);
+
+        ActivityLog::record('permit_approve', $permit, [
+            'channel'      => 'mobile',
+            'student_id'   => $permit->student_id,
+            'student_name' => $permit->student?->name,
+            'class_name'   => $permit->student?->schoolClass?->name,
+            'type'         => $permit->type,
+            'summary'      => "Menyetujui {$permit->typeLabel()} siswa {$permit->student?->name}" . ($permit->student?->schoolClass?->name ? " ({$permit->student->schoolClass->name})" : '') . " tgl {$permit->start_date?->format('d/m/Y')}",
+        ]);
 
         NotificationService::send(
             $permit->student_id,
@@ -609,11 +608,22 @@ class GuruController extends Controller
     {
         $this->authorizePermitAction($permit);
         $request->validate(['rejection_note' => 'required|string|max:255']);
+        $permit->loadMissing('student.schoolClass');
 
         $permit->update([
             'status'         => 'rejected',
             'approved_by'    => Auth::id(),
             'rejection_note' => $request->rejection_note,
+        ]);
+
+        ActivityLog::record('permit_reject', $permit, [
+            'channel'        => 'mobile',
+            'student_id'     => $permit->student_id,
+            'student_name'   => $permit->student?->name,
+            'class_name'     => $permit->student?->schoolClass?->name,
+            'type'           => $permit->type,
+            'rejection_note' => $request->rejection_note,
+            'summary'        => "Menolak {$permit->typeLabel()} siswa {$permit->student?->name}" . ($permit->student?->schoolClass?->name ? " ({$permit->student->schoolClass->name})" : '') . " — {$request->rejection_note}",
         ]);
 
         NotificationService::send(
@@ -641,11 +651,7 @@ class GuruController extends Controller
             ->when($status !== 'all', fn($q) => $q->where('status', $status))
             ->when(
                 $classId !== null && $classId !== 'all' && is_numeric($classId),
-                fn($q) => $q->whereHas('student', fn($s) => $s->where('class_id', (int) $classId)),
-                fn($q) => $q->when(
-                    $classId === null && $guru->homeroomClass,
-                    fn($q2) => $q2->whereHas('student', fn($s) => $s->where('class_id', $guru->homeroomClass->id))
-                )
+                fn($q) => $q->whereHas('student', fn($s) => $s->where('class_id', (int) $classId))
             )
             ->latest();
 
@@ -674,6 +680,7 @@ class GuruController extends Controller
     public function approveForgotAttendance(ForgotAttendanceRequest $forgotAttendance): JsonResponse
     {
         $this->authorizeForgotAttendance($forgotAttendance);
+        $forgotAttendance->loadMissing('student.schoolClass');
 
         $type = $forgotAttendance->type ?: 'masuk';
         $att = Attendance::where('user_id', $forgotAttendance->student_id)
@@ -703,6 +710,16 @@ class GuruController extends Controller
             'reviewed_at' => now(),
         ]);
 
+        ActivityLog::record('forgot_attendance_approve', $forgotAttendance, [
+            'channel'      => 'mobile',
+            'student_id'   => $forgotAttendance->student_id,
+            'student_name' => $forgotAttendance->student?->name,
+            'class_name'   => $forgotAttendance->student?->schoolClass?->name,
+            'type'         => $type,
+            'date'         => $forgotAttendance->date?->toDateString(),
+            'summary'      => "Menyetujui {$forgotAttendance->typeLabel()} siswa {$forgotAttendance->student?->name}" . ($forgotAttendance->student?->schoolClass?->name ? " ({$forgotAttendance->student->schoolClass->name})" : '') . " tgl {$forgotAttendance->date?->format('d/m/Y')}",
+        ]);
+
         NotificationService::send(
             $forgotAttendance->student_id,
             'Lupa Absen Disetujui',
@@ -717,12 +734,23 @@ class GuruController extends Controller
     {
         $this->authorizeForgotAttendance($forgotAttendance);
         $request->validate(['teacher_note' => 'required|string|max:255']);
+        $forgotAttendance->loadMissing('student.schoolClass');
 
         $forgotAttendance->update([
             'status'       => 'rejected',
             'reviewed_by'  => Auth::id(),
             'reviewed_at'  => now(),
             'teacher_note' => $request->teacher_note,
+        ]);
+
+        ActivityLog::record('forgot_attendance_reject', $forgotAttendance, [
+            'channel'      => 'mobile',
+            'student_id'   => $forgotAttendance->student_id,
+            'student_name' => $forgotAttendance->student?->name,
+            'class_name'   => $forgotAttendance->student?->schoolClass?->name,
+            'type'         => $forgotAttendance->type ?: 'masuk',
+            'teacher_note' => $request->teacher_note,
+            'summary'      => "Menolak {$forgotAttendance->typeLabel()} siswa {$forgotAttendance->student?->name}" . ($forgotAttendance->student?->schoolClass?->name ? " ({$forgotAttendance->student->schoolClass->name})" : '') . " — {$request->teacher_note}",
         ]);
 
         NotificationService::send(
@@ -791,12 +819,23 @@ class GuruController extends Controller
         }
 
         $data = $request->validate(['reviewer_note' => 'nullable|string|max:255']);
+        $earlyCheckout->loadMissing('student.schoolClass');
 
         $earlyCheckout->update([
             'status'        => 'approved',
             'reviewed_by'   => Auth::id(),
             'reviewed_at'   => now(),
             'reviewer_note' => $data['reviewer_note'] ?? null,
+        ]);
+
+        ActivityLog::record('early_checkout_approve', $earlyCheckout, [
+            'channel'       => 'mobile',
+            'student_id'    => $earlyCheckout->student_id,
+            'student_name'  => $earlyCheckout->student?->name,
+            'class_name'    => $earlyCheckout->student?->schoolClass?->name,
+            'date'          => $earlyCheckout->date?->toDateString(),
+            'reviewer_note' => $data['reviewer_note'] ?? null,
+            'summary'       => "Menyetujui Izin Pulang Awal siswa {$earlyCheckout->student?->name}" . ($earlyCheckout->student?->schoolClass?->name ? " ({$earlyCheckout->student->schoolClass->name})" : '') . " tgl {$earlyCheckout->date?->format('d/m/Y')}",
         ]);
 
         if ($earlyCheckout->isTanpaAbsen()) {
@@ -834,12 +873,23 @@ class GuruController extends Controller
         }
 
         $data = $request->validate(['reviewer_note' => 'required|string|max:255']);
+        $earlyCheckout->loadMissing('student.schoolClass');
 
         $earlyCheckout->update([
             'status'        => 'rejected',
             'reviewed_by'   => Auth::id(),
             'reviewed_at'   => now(),
             'reviewer_note' => $data['reviewer_note'],
+        ]);
+
+        ActivityLog::record('early_checkout_reject', $earlyCheckout, [
+            'channel'       => 'mobile',
+            'student_id'    => $earlyCheckout->student_id,
+            'student_name'  => $earlyCheckout->student?->name,
+            'class_name'    => $earlyCheckout->student?->schoolClass?->name,
+            'date'          => $earlyCheckout->date?->toDateString(),
+            'reviewer_note' => $data['reviewer_note'],
+            'summary'       => "Menolak Izin Pulang Awal siswa {$earlyCheckout->student?->name}" . ($earlyCheckout->student?->schoolClass?->name ? " ({$earlyCheckout->student->schoolClass->name})" : '') . " — {$data['reviewer_note']}",
         ]);
 
         NotificationService::send(
@@ -989,6 +1039,14 @@ class GuruController extends Controller
             }
         }
 
+        ActivityLog::record('extra_member_approve', $member, [
+            'channel'      => 'mobile',
+            'student_id'   => $member->user_id,
+            'student_name' => $member->student?->name,
+            'extra_name'   => $member->extracurricular?->name,
+            'summary'      => $msg,
+        ]);
+
         return response()->json(['message' => $msg]);
     }
 
@@ -1044,6 +1102,14 @@ class GuruController extends Controller
                 );
             }
         }
+
+        ActivityLog::record('extra_member_reject', $member, [
+            'channel'      => 'mobile',
+            'student_id'   => $member->user_id,
+            'student_name' => $member->student?->name,
+            'extra_name'   => $member->extracurricular?->name,
+            'summary'      => $msg . " ({$member->student?->name} - {$member->extracurricular?->name})",
+        ]);
 
         return response()->json(['message' => $msg]);
     }

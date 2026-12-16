@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Middleware\EnforceSingleStudentWebSession;
+use App\Models\ActivityLog;
 use App\Models\Announcement;
 use App\Models\ConductLog;
 use App\Observers\AnnouncementObserver;
@@ -43,6 +44,13 @@ class AppServiceProvider extends ServiceProvider
         });
         Event::listen(Logout::class, function (Logout $event): void {
             if ($event->guard === 'web' && $event->user && request()->hasSession()) {
+                if (! request()->routeIs('logout')) {
+                    ActivityLog::record('logout', null, [
+                        'channel' => 'admin',
+                        'summary' => 'Logout dari Panel Admin (' . ($event->user->role ?? 'admin') . ')',
+                    ], (int) $event->user->getAuthIdentifier());
+                }
+
                 $cacheKey = EnforceSingleStudentWebSession::CACHE_PREFIX . $event->user->getAuthIdentifier();
                 if (Cache::get($cacheKey) === request()->session()->getId()) {
                     Cache::forget($cacheKey);

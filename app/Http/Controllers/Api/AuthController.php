@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Extracurricular;
 use App\Models\ExtracurricularMember;
 use App\Models\User;
@@ -85,6 +86,12 @@ class AuthController extends Controller
             abilities:  ['*'],
             expiresAt:  now()->addMonths(6),
         )->plainTextToken;
+
+        ActivityLog::record('login', null, [
+            'channel'   => 'mobile',
+            'device_id' => $deviceId,
+            'summary'   => 'Login via Aplikasi Mobile (' . $user->role . ')',
+        ], $user->id);
 
         return response()->json([
             'token'       => $token,
@@ -171,7 +178,13 @@ class AuthController extends Controller
     /** Logout — hapus token aktif saja, device binding tetap. */
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        $user = $request->user();
+        ActivityLog::record('logout', null, [
+            'channel' => 'mobile',
+            'summary' => 'Logout dari Aplikasi Mobile' . ($user ? " ({$user->role})" : ''),
+        ], $user?->id);
+
+        $user->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Berhasil logout.']);
     }

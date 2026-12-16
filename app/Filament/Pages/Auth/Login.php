@@ -3,6 +3,8 @@
 namespace App\Filament\Pages\Auth;
 
 use App\Filament\Resources\PasswordResetRequestResource;
+use App\Models\ActivityLog;
+use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Pages\Login as BaseLogin;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
@@ -41,6 +43,21 @@ class Login extends BaseLogin
             $field    => $login,
             'password' => $data['password'],
         ];
+    }
+
+    public function authenticate(): ?LoginResponse
+    {
+        $response = parent::authenticate();
+
+        if ($response && auth()->check()) {
+            $user = auth()->user();
+            ActivityLog::record('login', null, [
+                'channel' => 'admin',
+                'summary' => 'Login ke Panel Admin (' . $user->role . ')',
+            ], $user->id);
+        }
+
+        return $response;
     }
 
     protected function getRedirectUrl(): string

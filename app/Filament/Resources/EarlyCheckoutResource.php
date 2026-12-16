@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\EarlyCheckoutResource\Pages;
+use App\Models\ActivityLog;
 use App\Models\EarlyCheckoutRequest;
 use App\Services\NotificationService;
 use Filament\Actions\Action;
@@ -126,11 +127,22 @@ class EarlyCheckoutResource extends Resource
                             ->rows(2),
                     ])
                     ->action(function (EarlyCheckoutRequest $record, array $data): void {
+                        $record->loadMissing('student.schoolClass');
                         $record->update([
                             'status'        => 'approved',
                             'reviewed_by'   => Auth::id(),
                             'reviewed_at'   => now(),
                             'reviewer_note' => $data['reviewer_note'] ?? null,
+                        ]);
+
+                        ActivityLog::record('early_checkout_approve', $record, [
+                            'channel'       => 'admin',
+                            'student_id'    => $record->student_id,
+                            'student_name'  => $record->student?->name,
+                            'class_name'    => $record->student?->schoolClass?->name,
+                            'date'          => $record->date?->toDateString(),
+                            'reviewer_note' => $data['reviewer_note'] ?? null,
+                            'summary'       => "Menyetujui Izin Pulang Awal siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " tgl {$record->date?->format('d/m/Y')}",
                         ]);
 
                         NotificationService::send(
@@ -167,11 +179,22 @@ class EarlyCheckoutResource extends Resource
                             ->rows(3),
                     ])
                     ->action(function (EarlyCheckoutRequest $record, array $data): void {
+                        $record->loadMissing('student.schoolClass');
                         $record->update([
                             'status'        => 'rejected',
                             'reviewed_by'   => Auth::id(),
                             'reviewed_at'   => now(),
                             'reviewer_note' => $data['reviewer_note'],
+                        ]);
+
+                        ActivityLog::record('early_checkout_reject', $record, [
+                            'channel'       => 'admin',
+                            'student_id'    => $record->student_id,
+                            'student_name'  => $record->student?->name,
+                            'class_name'    => $record->student?->schoolClass?->name,
+                            'date'          => $record->date?->toDateString(),
+                            'reviewer_note' => $data['reviewer_note'],
+                            'summary'       => "Menolak Izin Pulang Awal siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " — {$data['reviewer_note']}",
                         ]);
 
                         NotificationService::send(
@@ -197,10 +220,21 @@ class EarlyCheckoutResource extends Resource
                             $approvedCount = 0;
                             foreach ($records as $record) {
                                 if ($record->isPending()) {
+                                    $record->loadMissing('student.schoolClass');
                                     $record->update([
                                         'status'      => 'approved',
                                         'reviewed_by' => Auth::id(),
                                         'reviewed_at' => now(),
+                                    ]);
+
+                                    ActivityLog::record('early_checkout_approve', $record, [
+                                        'channel'      => 'admin',
+                                        'bulk'         => true,
+                                        'student_id'   => $record->student_id,
+                                        'student_name' => $record->student?->name,
+                                        'class_name'   => $record->student?->schoolClass?->name,
+                                        'date'         => $record->date?->toDateString(),
+                                        'summary'      => "Menyetujui massal Izin Pulang Awal siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " tgl {$record->date?->format('d/m/Y')}",
                                     ]);
 
                                     NotificationService::send(
@@ -236,11 +270,23 @@ class EarlyCheckoutResource extends Resource
                             $rejectedCount = 0;
                             foreach ($records as $record) {
                                 if ($record->isPending()) {
+                                    $record->loadMissing('student.schoolClass');
                                     $record->update([
                                         'status'        => 'rejected',
                                         'reviewed_by'   => Auth::id(),
                                         'reviewed_at'   => now(),
                                         'reviewer_note' => $data['reviewer_note'],
+                                    ]);
+
+                                    ActivityLog::record('early_checkout_reject', $record, [
+                                        'channel'       => 'admin',
+                                        'bulk'          => true,
+                                        'student_id'    => $record->student_id,
+                                        'student_name'  => $record->student?->name,
+                                        'class_name'    => $record->student?->schoolClass?->name,
+                                        'date'          => $record->date?->toDateString(),
+                                        'reviewer_note' => $data['reviewer_note'],
+                                        'summary'       => "Menolak massal Izin Pulang Awal siswa {$record->student?->name}" . ($record->student?->schoolClass?->name ? " ({$record->student->schoolClass->name})" : '') . " — {$data['reviewer_note']}",
                                     ]);
 
                                     NotificationService::send(
