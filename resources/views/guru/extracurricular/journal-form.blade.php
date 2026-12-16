@@ -1,6 +1,8 @@
 @extends('layouts.guru')
 
-@php($isEdit = $session !== null)
+@php
+    $isEdit = $session !== null;
+@endphp
 @section('title', ($isEdit ? 'Edit Jurnal & Absen' : 'Buat Jurnal & Absen') . ' — ' . $extracurricular->name)
 @section('page-title', ($isEdit ? 'Edit Jurnal & Absensi Ekstrakurikuler' : 'Buat Jurnal & Absensi Ekstrakurikuler'))
 @section('page-subtitle', $extracurricular->name . ' · Upload jurnal kegiatan beserta absensi siswa')

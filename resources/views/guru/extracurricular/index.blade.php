@@ -35,7 +35,9 @@
     @else
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             @foreach($items as $row)
-                @php($extra = $row->extra)
+                @php
+                    $extra = $row->extra;
+                @endphp
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col justify-between gap-4 hover:border-blue-300 transition-colors">
                     <div class="space-y-4">
                         <div class="flex items-start gap-3.5">
