@@ -122,7 +122,7 @@ class AchievementController extends Controller
             'team_member_ids'    => 'nullable|array',
             'team_member_ids.*'  => 'exists:users,id',
             'achievement_date'   => 'required|date|before_or_equal:today',
-            'description'        => 'nullable|string|max:1000',
+            'description'        => 'nullable|string|max:2000',
             'event_url'          => 'nullable|string|max:500',
             'photo'                       => 'required_without:photos|nullable|image|max:10240',
             'photos'                      => 'required_without:photo|nullable|array|max:5',

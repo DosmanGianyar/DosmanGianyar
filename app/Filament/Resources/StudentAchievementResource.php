@@ -787,6 +787,42 @@ class StudentAchievementResource extends Resource
                             ->send();
                     }),
 
+                Action::make('edit_description')
+                    ->label(fn (StudentAchievement $record): string => filled($record->description) ? 'Edit Deskripsi' : '+ Deskripsi')
+                    ->tooltip('Tambah / Ubah Deskripsi Prestasi (tampil di Website Sekolah)')
+                    ->icon('heroicon-o-document-text')
+                    ->color(fn (StudentAchievement $record): string => filled($record->description) ? 'gray' : 'warning')
+                    ->size('xs')
+                    ->outlined()
+                    ->modalHeading('Deskripsi / Cerita Prestasi Siswa')
+                    ->modalDescription('Deskripsi ini akan ikut tampil sebagai ulasan kegiatan saat prestasi disinkronkan ke Website SMAN 1 Gianyar.')
+                    ->modalSubmitActionLabel('Simpan Deskripsi')
+                    ->fillForm(fn (StudentAchievement $record): array => [
+                        'description' => $record->description,
+                    ])
+                    ->form([
+                        Textarea::make('description')
+                            ->label('Deskripsi / Cerita Singkat Prestasi')
+                            ->placeholder('Tuliskan uraian singkat jalannya lomba, karya/inovasi, atau apresiasi...')
+                            ->rows(5)
+                            ->maxLength(2000),
+                    ])
+                    ->action(function (StudentAchievement $record, array $data): void {
+                        $desc = isset($data['description']) ? trim((string) $data['description']) : null;
+                        $desc = ($desc !== '' && $desc !== null) ? $desc : null;
+
+                        $record->update(['description' => $desc]);
+
+                        if ($record->isBeregu() && ! empty($record->team_code)) {
+                            StudentAchievement::where('team_code', $record->team_code)->update(['description' => $desc]);
+                        }
+
+                        Notification::make()
+                            ->title('Deskripsi prestasi berhasil disimpan')
+                            ->success()
+                            ->send();
+                    }),
+
                 ViewAction::make()
                     ->label('Periksa')
                     ->tooltip('Periksa Berkas & Detail Prestasi')

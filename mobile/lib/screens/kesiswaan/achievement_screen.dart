@@ -1027,6 +1027,18 @@ class _CreateSheetState extends State<_CreateSheet> {
             ]),
             const SizedBox(height: 14),
 
+            // Deskripsi / Cerita Singkat Prestasi
+            const _Label('Deskripsi / Cerita Singkat Prestasi (Opsional)',
+              subText: 'Ceritakan singkat proses lomba, karya/inovasi, atau kesan kegiatan agar tampil lengkap di website sekolah'),
+            const SizedBox(height: 6),
+            _InputField(
+              controller: _descCtrl,
+              maxLines: 4,
+              maxLength: 2000,
+              hint: 'Contoh: Berhasil meraih Juara 3 melalui karya inovasi...',
+            ),
+            const SizedBox(height: 14),
+
             // Foto kegiatan / Piala (maksimal 5 foto)
             const _Label('Foto Kegiatan / Penyerahan Piala * (Maks. 5 Foto)',
               subText: 'Wajib minimal 1 foto fisik penyerahan piala / momen lomba. Admin web dapat memilih foto terbaik sebagai cover.'),
@@ -1234,10 +1246,20 @@ class _Label extends StatelessWidget {
 class _InputField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
-  const _InputField({required this.controller, required this.hint});
+  final int maxLines;
+  final int? maxLength;
+  const _InputField({
+    required this.controller,
+    required this.hint,
+    this.maxLines = 1,
+    this.maxLength,
+  });
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
+    maxLines: maxLines,
+    minLines: maxLines > 1 ? 3 : 1,
+    maxLength: maxLength,
     style: const TextStyle(fontSize: 13, color: AppColors.gray700),
     decoration: InputDecoration(
       hintText: hint,

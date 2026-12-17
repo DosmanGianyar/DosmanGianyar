@@ -291,16 +291,18 @@
             </div>
 
             {{-- Tanggal & Deskripsi --}}
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+            <div class="space-y-4">
+                <div class="max-w-xs">
                     <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Tanggal Pelaksanaan <span class="text-red-500">*</span></label>
                     <input type="date" name="achievement_date" value="{{ old('achievement_date') }}" max="{{ today()->toDateString() }}" required
                         class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs font-medium">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Deskripsi Singkat</label>
-                    <input type="text" name="description" value="{{ old('description') }}" placeholder="Keterangan tambahan..."
-                        class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs font-medium">
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Deskripsi / Cerita Singkat Prestasi (Opsional)</label>
+                    <textarea name="description" rows="4" maxlength="2000"
+                        placeholder="Ceritakan secara singkat proses lomba, karya/inovasi yang ditampilkan, atau kesan kegiatan (tampil di artikel prestasi website sekolah)..."
+                        class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs font-medium">{{ old('description') }}</textarea>
+                    <p class="text-[11px] text-gray-500 mt-1">Maksimal 2000 karakter. Jika diisi, uraian ini otomatis tampil di artikel prestasi Website SMAN 1 Gianyar.</p>
                 </div>
             </div>
 
