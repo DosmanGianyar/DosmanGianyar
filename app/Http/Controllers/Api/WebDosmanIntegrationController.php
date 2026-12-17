@@ -298,10 +298,42 @@ class WebDosmanIntegrationController extends Controller
             ];
         })->values();
 
+        $studentPhotos = User::query()
+            ->where('role', 'siswa')
+            ->whereNotNull('photo')
+            ->where('photo', '!=', '')
+            ->select(['id', 'name', 'photo'])
+            ->orderBy('id')
+            ->get()
+            ->map(function (User $student): array {
+                $photoInfo = $this->resolveUserPhoto($student);
+                return [
+                    'external_id' => (string) $student->id,
+                    'name' => trim((string) $student->name),
+                    'photo_key' => $photoInfo['photo_key'],
+                    'photo_url' => $photoInfo['photo_url'],
+                ];
+            })
+            ->filter(fn (array $row): bool => $row['name'] !== '' && ! empty($row['photo_url']))
+            ->values();
+
         return response()->json([
             'synced_at' => now()->toIso8601String(),
             'extracurriculars' => $payload,
+            'student_photos' => $studentPhotos,
         ]);
+    }
+
+    private function resolveUserPhoto(?User $user): array
+    {
+        if (! $user) {
+            return ['photo_key' => null, 'photo_url' => null];
+        }
+        $photoKey = trim((string) ($user->photo ?? ''));
+        return [
+            'photo_key' => $photoKey !== '' ? $photoKey : null,
+            'photo_url' => $photoKey !== '' ? $user->photo_url : null,
+        ];
     }
 
     public function studentOrganization(string $type): JsonResponse
@@ -378,6 +410,7 @@ class WebDosmanIntegrationController extends Controller
             if ($period !== '') {
                 $periods[$period] = ($periods[$period] ?? 0) + 1;
             }
+            $photoInfo = $this->resolveUserPhoto($member->user);
             $membersById[$uid] = [
                 'external_id' => $uid,
                 'name' => trim((string) $member->user->name),
@@ -386,6 +419,8 @@ class WebDosmanIntegrationController extends Controller
                 'position' => trim((string) ($member->position ?? '')),
                 'division' => trim((string) ($member->division ?? '')),
                 'period' => $period,
+                'photo_key' => $photoInfo['photo_key'],
+                'photo_url' => $photoInfo['photo_url'],
             ];
         }
 
@@ -399,6 +434,7 @@ class WebDosmanIntegrationController extends Controller
                 $periods[$period] = ($periods[$period] ?? 0) + 1;
             }
 
+            $photoInfo = $this->resolveUserPhoto($student);
             if (isset($membersById[$uid])) {
                 if ($membersById[$uid]['position'] === '' && $position !== '') {
                     $membersById[$uid]['position'] = $position;
@@ -408,6 +444,10 @@ class WebDosmanIntegrationController extends Controller
                 }
                 if ($membersById[$uid]['period'] === '' && $period !== '') {
                     $membersById[$uid]['period'] = $period;
+                }
+                if (empty($membersById[$uid]['photo_url']) && ! empty($photoInfo['photo_url'])) {
+                    $membersById[$uid]['photo_key'] = $photoInfo['photo_key'];
+                    $membersById[$uid]['photo_url'] = $photoInfo['photo_url'];
                 }
                 if ($role === 'ketua' || $role === 'wakil_ketua') {
                     $membersById[$uid]['role'] = $role;
@@ -423,6 +463,8 @@ class WebDosmanIntegrationController extends Controller
                 'position' => $position,
                 'division' => $division,
                 'period' => $period,
+                'photo_key' => $photoInfo['photo_key'],
+                'photo_url' => $photoInfo['photo_url'],
             ];
         }
 
