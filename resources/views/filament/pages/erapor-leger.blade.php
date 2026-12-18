@@ -9,50 +9,558 @@
     $lastSync = $legers->max('synced_at');
 @endphp
 
-<div class="space-y-5">
+<style>
+    .el-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        color: #1e293b;
+        font-size: 13px;
+    }
+
+    /* Ringkasan Statistik */
+    .el-stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+    }
+    .el-stat-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 16px 18px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+        border-top: 3px solid #cbd5e1;
+        transition: box-shadow 0.15s ease;
+    }
+    .el-stat-card:hover {
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.07);
+    }
+    .el-stat-card.accent-blue { border-top-color: #2563eb; }
+    .el-stat-card.accent-amber { border-top-color: #d97706; }
+    .el-stat-card.accent-emerald { border-top-color: #059669; }
+    .el-stat-card.accent-slate { border-top-color: #334155; }
+
+    .el-stat-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+    }
+    .el-stat-value {
+        margin-top: 6px;
+        font-size: 26px;
+        line-height: 1.15;
+        font-weight: 800;
+        color: #0f172a;
+    }
+    .el-stat-value.is-blue { color: #2563eb; }
+    .el-stat-value.is-amber { color: #d97706; }
+    .el-stat-value.is-sync {
+        margin-top: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        color: #334155;
+    }
+
+    /* Empty State */
+    .el-empty-card {
+        background: #ffffff;
+        border: 2px dashed #cbd5e1;
+        border-radius: 14px;
+        padding: 40px 24px;
+        text-align: center;
+    }
+    .el-empty-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .el-empty-desc {
+        margin: 8px auto 0;
+        max-width: 560px;
+        font-size: 13px;
+        color: #64748b;
+        line-height: 1.6;
+    }
+
+    /* Filter Bar */
+    .el-filter-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 16px 18px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+    }
+    .el-field-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: #475569;
+        margin-bottom: 6px;
+    }
+    .el-input,
+    .el-select {
+        width: 100%;
+        height: 38px;
+        padding: 0 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background-color: #ffffff;
+        color: #0f172a;
+        font-size: 13px;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .el-input:focus,
+    .el-select:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    /* Main Card */
+    .el-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+        overflow: hidden;
+    }
+    .el-card-header {
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 16px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .el-card-title {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 800;
+        color: #0f172a;
+    }
+    .el-card-sub {
+        margin: 4px 0 0;
+        font-size: 12.5px;
+        color: #64748b;
+    }
+    .el-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .el-toggle-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 36px;
+        padding: 0 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #ffffff;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #334155;
+        cursor: pointer;
+        user-select: none;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .el-toggle-pill:hover {
+        border-color: #94a3b8;
+        background: #f1f5f9;
+    }
+    .el-toggle-pill input[type="checkbox"] {
+        width: 15px;
+        height: 15px;
+        accent-color: #2563eb;
+        cursor: pointer;
+    }
+    .el-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 8px;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #ffffff !important;
+        text-decoration: none !important;
+        transition: background-color 0.15s ease, transform 0.1s ease;
+        white-space: nowrap;
+    }
+    .el-btn:active {
+        transform: translateY(1px);
+    }
+    .el-btn-pdf {
+        background: #059669;
+    }
+    .el-btn-pdf:hover {
+        background: #047857;
+    }
+    .el-btn-csv {
+        background: #0284c7;
+    }
+    .el-btn-csv:hover {
+        background: #0369a1;
+    }
+
+    /* Collapsible Tie-Breaker Callout */
+    .el-tie-box {
+        margin: 16px 20px 0;
+        background: #fffbeb;
+        border: 1px solid #fcd34d;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    .el-tie-summary {
+        padding: 12px 16px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #92400e;
+        list-style: none;
+        user-select: none;
+    }
+    .el-tie-summary::-webkit-details-marker {
+        display: none;
+    }
+    .el-tie-summary-hint {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #b45309;
+        background: #fef3c7;
+        border: 1px solid #fde68a;
+        border-radius: 999px;
+        padding: 2px 10px;
+    }
+    .el-tie-box[open] .el-tie-summary {
+        border-bottom: 1px solid #fde68a;
+    }
+    .el-tie-body {
+        padding: 12px 16px 14px;
+        background: #fffdf5;
+    }
+    .el-tie-rule {
+        margin: 0 0 8px;
+        font-size: 12px;
+        color: #92400e;
+        line-height: 1.5;
+    }
+    .el-tie-list {
+        margin: 0;
+        padding-left: 18px;
+        font-size: 12px;
+        color: #78350f;
+        line-height: 1.65;
+    }
+
+    /* Table */
+    .el-table-wrap {
+        padding: 16px 20px 20px;
+        overflow-x: auto;
+    }
+    .el-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.5px;
+        border: 1px solid #e2e8f0;
+    }
+    .el-table thead th {
+        background: #0f2452;
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 11.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        padding: 11px 10px;
+        border: 1px solid #1e3a7a;
+        text-align: center;
+        white-space: nowrap;
+    }
+    .el-table thead th.is-left {
+        text-align: left;
+    }
+    .el-table thead th.is-total {
+        background: #1e3a8a;
+    }
+    .el-table tbody td {
+        padding: 10px;
+        border-bottom: 1px solid #e2e8f0;
+        border-right: 1px solid #f1f5f9;
+        vertical-align: middle;
+        color: #334155;
+    }
+    .el-table tbody tr:nth-child(even) {
+        background: #f8fafc;
+    }
+    .el-table tbody tr:hover {
+        background: #eff6ff;
+    }
+    .el-table tbody tr.is-top3 {
+        background: #fefce8;
+    }
+    .el-table tbody tr.is-top3:hover {
+        background: #fef9c3;
+    }
+
+    .el-td-center { text-align: center; }
+    .el-td-nowrap { white-space: nowrap; }
+    .el-td-name {
+        font-weight: 700;
+        color: #0f172a;
+        white-space: nowrap;
+    }
+    .el-td-mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        color: #64748b;
+        text-align: center;
+    }
+    .el-td-total {
+        text-align: center;
+        font-weight: 800;
+        font-size: 13.5px;
+        color: #1d4ed8;
+        background: rgba(239, 246, 255, 0.55);
+    }
+    .el-td-avg {
+        text-align: center;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .el-td-status {
+        min-width: 220px;
+        max-width: 300px;
+    }
+    .el-tie-note {
+        margin-top: 4px;
+        font-size: 11.5px;
+        color: #92400e;
+        line-height: 1.4;
+    }
+    .el-td-empty {
+        padding: 28px 16px !important;
+        text-align: center;
+        color: #64748b;
+    }
+
+    /* Badges */
+    .el-rank-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 34px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 12px;
+        background: #f1f5f9;
+        color: #334155;
+    }
+    .el-rank-badge.rank-1 {
+        background: #fef08a;
+        color: #854d0e;
+        border: 1px solid #facc15;
+    }
+    .el-rank-badge.rank-2 {
+        background: #e2e8f0;
+        color: #1e293b;
+        border: 1px solid #cbd5e1;
+    }
+    .el-rank-badge.rank-3 {
+        background: #fed7aa;
+        color: #9a3412;
+        border: 1px solid #fdba74;
+    }
+
+    .el-gender-pill {
+        display: inline-block;
+        min-width: 24px;
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 800;
+        text-align: center;
+    }
+    .el-gender-pill.is-l {
+        background: #e0f2fe;
+        color: #0369a1;
+    }
+    .el-gender-pill.is-p {
+        background: #fce7f3;
+        color: #be185d;
+    }
+    .el-gender-pill.is-none {
+        background: #f1f5f9;
+        color: #94a3b8;
+    }
+
+    .el-badge {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+    }
+    .el-badge-tie {
+        background: #fef3c7;
+        color: #92400e;
+        border: 1px solid #fcd34d;
+    }
+    .el-badge-top3 {
+        background: #dcfce7;
+        color: #166534;
+        border: 1px solid #86efac;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+        .el-stats,
+        .el-filter-card {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+    @media (max-width: 540px) {
+        .el-stats,
+        .el-filter-card {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .el-card-header,
+        .el-table-wrap {
+            padding-left: 14px;
+            padding-right: 14px;
+        }
+        .el-tie-box {
+            margin-left: 14px;
+            margin-right: 14px;
+        }
+    }
+
+    /* Dark Mode Overrides */
+    .dark .el-wrap { color: #e2e8f0; }
+    .dark .el-stat-card,
+    .dark .el-filter-card,
+    .dark .el-card,
+    .dark .el-empty-card {
+        background: #111827;
+        border-color: #1f2937;
+    }
+    .dark .el-stat-label,
+    .dark .el-card-sub,
+    .dark .el-empty-desc,
+    .dark .el-field-label { color: #9ca3af; }
+    .dark .el-stat-value,
+    .dark .el-stat-value.is-sync,
+    .dark .el-card-title,
+    .dark .el-empty-title,
+    .dark .el-td-name,
+    .dark .el-td-avg { color: #f8fafc; }
+    .dark .el-stat-value.is-blue { color: #60a5fa; }
+    .dark .el-stat-value.is-amber { color: #fbbf24; }
+    .dark .el-input,
+    .dark .el-select,
+    .dark .el-toggle-pill {
+        background: #1f2937;
+        border-color: #374151;
+        color: #f3f4f6;
+    }
+    .dark .el-card-header {
+        background: #0f172a;
+        border-bottom-color: #1f2937;
+    }
+    .dark .el-tie-box {
+        background: rgba(120, 53, 15, 0.25);
+        border-color: rgba(217, 119, 6, 0.5);
+    }
+    .dark .el-tie-summary { color: #fde68a; }
+    .dark .el-tie-summary-hint {
+        background: rgba(146, 64, 14, 0.45);
+        border-color: rgba(217, 119, 6, 0.6);
+        color: #fef3c7;
+    }
+    .dark .el-tie-body { background: rgba(17, 24, 39, 0.6); }
+    .dark .el-tie-rule,
+    .dark .el-tie-list,
+    .dark .el-tie-note { color: #fcd34d; }
+    .dark .el-table { border-color: #1f2937; }
+    .dark .el-table tbody td {
+        color: #cbd5e1;
+        border-bottom-color: #1f2937;
+        border-right-color: #1f2937;
+    }
+    .dark .el-table tbody tr:nth-child(even) { background: rgba(31, 41, 55, 0.45); }
+    .dark .el-table tbody tr:hover { background: rgba(30, 58, 138, 0.25); }
+    .dark .el-table tbody tr.is-top3 { background: rgba(113, 63, 18, 0.22); }
+    .dark .el-td-total {
+        color: #93c5fd;
+        background: rgba(30, 58, 138, 0.22);
+    }
+    .dark .el-rank-badge {
+        background: #1f2937;
+        color: #e2e8f0;
+    }
+</style>
+
+<div class="el-wrap">
     {{-- Ringkasan Statistik --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
-            <div class="text-xs font-medium text-gray-500">Total Kelas Tersinkron</div>
-            <div class="text-2xl font-bold text-gray-900 dark:text-white mt-1">{{ $totalClasses }}</div>
+    <div class="el-stats">
+        <div class="el-stat-card accent-slate">
+            <div class="el-stat-label">Total Kelas Tersinkron</div>
+            <div class="el-stat-value">{{ $totalClasses }}</div>
         </div>
-        <div class="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
-            <div class="text-xs font-medium text-gray-500">Total Siswa Dirangking</div>
-            <div class="text-2xl font-bold text-primary-600 mt-1">{{ number_format($totalStudents, 0, ',', '.') }}</div>
+        <div class="el-stat-card accent-blue">
+            <div class="el-stat-label">Total Siswa Dirangking</div>
+            <div class="el-stat-value is-blue">{{ number_format($totalStudents, 0, ',', '.') }}</div>
         </div>
-        <div class="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
-            <div class="text-xs font-medium text-gray-500">Kelompok Jumlah Nilai Sama</div>
-            <div class="text-2xl font-bold text-amber-600 mt-1">{{ $totalTies }}</div>
+        <div class="el-stat-card accent-amber">
+            <div class="el-stat-label">Kelompok Jumlah Nilai Sama</div>
+            <div class="el-stat-value is-amber">{{ $totalTies }}</div>
         </div>
-        <div class="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
-            <div class="text-xs font-medium text-gray-500">Sinkronisasi Terakhir</div>
-            <div class="text-sm font-bold text-gray-800 dark:text-gray-200 mt-2">
+        <div class="el-stat-card accent-emerald">
+            <div class="el-stat-label">Sinkronisasi Terakhir</div>
+            <div class="el-stat-value is-sync">
                 {{ $lastSync ? \Illuminate\Support\Carbon::parse($lastSync)->locale('id')->isoFormat('D MMM Y HH:mm') . ' WITA' : 'Belum ditarik' }}
             </div>
         </div>
     </div>
 
     @if($legers->isEmpty() && empty($semesterOptions))
-        <div class="rounded-2xl bg-white dark:bg-gray-900 border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center space-y-3">
-            <div class="text-base font-bold text-gray-800 dark:text-white">Belum Ada Data Leger e-Rapor yang Ditarik</div>
-            <p class="text-sm text-gray-500 max-w-xl mx-auto">
+        <div class="el-empty-card">
+            <div class="el-empty-title">Belum Ada Data Leger e-Rapor yang Ditarik</div>
+            <p class="el-empty-desc">
                 Klik tombol <strong>Tarik Data dari e-Rapor</strong> di kanan atas untuk menarik data nilai akhir seluruh kelas dari server e-Rapor dan menghitung perangkingan otomatis.
             </p>
         </div>
     @else
         {{-- Filter Kontrol --}}
-        <div class="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="el-filter-card">
             <div>
-                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Semester</label>
-                <select wire:model.live="selectedSemesterId" class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 text-sm">
+                <label class="el-field-label" for="el-semester">Semester</label>
+                <select id="el-semester" wire:model.live="selectedSemesterId" class="el-select">
                     @foreach($semesterOptions as $sid => $slabel)
                         <option value="{{ $sid }}">{{ $slabel }}</option>
                     @endforeach
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Tingkat</label>
-                <select wire:model.live="selectedGrade" class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 text-sm">
+                <label class="el-field-label" for="el-grade">Tingkat</label>
+                <select id="el-grade" wire:model.live="selectedGrade" class="el-select">
                     <option value="">Semua Tingkat (X, XI, XII)</option>
                     <option value="10">Tingkat 10 (X)</option>
                     <option value="11">Tingkat 11 (XI)</option>
@@ -60,8 +568,8 @@
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Pilih Kelas ({{ $legers->count() }})</label>
-                <select wire:model.live="selectedLegerId" class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 text-sm">
+                <label class="el-field-label" for="el-class">Pilih Kelas ({{ $legers->count() }})</label>
+                <select id="el-class" wire:model.live="selectedLegerId" class="el-select">
                     @foreach($legers as $item)
                         <option value="{{ $item->id }}">
                             {{ $item->class_name }} ({{ $item->total_students }} siswa{{ $item->tied_groups_count > 0 ? ' • ' . $item->tied_groups_count . ' sama' : '' }})
@@ -70,9 +578,8 @@
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Cari Siswa</label>
-                <input type="text" wire:model.live.debounce.250ms="search" placeholder="Nama atau NISN..."
-                    class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 text-sm">
+                <label class="el-field-label" for="el-search">Cari Siswa</label>
+                <input id="el-search" type="text" wire:model.live.debounce.250ms="search" placeholder="Nama atau NISN..." class="el-input">
             </div>
         </div>
 
@@ -90,142 +597,122 @@
                 })->values();
                 $tiedRows = collect($rawRankings)->filter(fn ($r) => ! empty($r['is_tied']))->values();
                 $waliName = $activeLeger->schoolClass?->homeroomTeacher?->name ?: ($activeLeger->homeroom_teacher_name ?: ($activeLeger->teacher?->name ?: '—'));
+                $colSpan = 11 + ($showSubjectColumns ? count($subjects) : 0);
             @endphp
 
-            <div class="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+            <div class="el-card">
                 {{-- Header Kelas Aktif --}}
-                <div class="p-4 sm:p-5 border-b border-gray-200 dark:border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="el-card-header">
                     <div>
-                        <h3 class="text-lg font-bold text-gray-900 dark:text-white">
-                            Peringkat Leger Kelas {{ $activeLeger->class_name }}
-                        </h3>
-                        <p class="text-xs text-gray-500 mt-0.5">
+                        <h3 class="el-card-title">Peringkat Leger Kelas {{ $activeLeger->class_name }}</h3>
+                        <p class="el-card-sub">
                             {{ $activeLeger->title }} &middot; Wali Kelas: <strong>{{ $waliName }}</strong> &middot; {{ $activeLeger->total_students }} siswa &middot; {{ count($subjects) }} mapel
                         </p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer">
-                            <input type="checkbox" wire:model.live="showSubjectColumns" class="rounded border-gray-300">
+                    <div class="el-actions">
+                        <label class="el-toggle-pill">
+                            <input type="checkbox" wire:model.live="showSubjectColumns">
                             <span>Tampilkan Nilai Per Mapel</span>
                         </label>
-                        <a href="{{ route('admin.erapor-leger.pdf', $activeLeger) }}" target="_blank"
-                           class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 transition">
+                        <a href="{{ route('admin.erapor-leger.pdf', $activeLeger) }}" target="_blank" class="el-btn el-btn-pdf">
                             Cetak PDF (KOP Resmi)
                         </a>
-                        <a href="{{ route('admin.erapor-leger.csv', $activeLeger) }}"
-                           class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 transition">
+                        <a href="{{ route('admin.erapor-leger.csv', $activeLeger) }}" class="el-btn el-btn-csv">
                             Export Excel (.csv)
                         </a>
                     </div>
                 </div>
 
-                {{-- Panduan & Rekomendasi Tie-Breaker --}}
+                {{-- Panduan & Rekomendasi Tie-Breaker (Collapsible) --}}
                 @if($tiedRows->isNotEmpty())
-                    <div class="m-4 mb-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-4 space-y-2">
-                        <div class="text-xs font-bold text-amber-900 dark:text-amber-200">
-                            Terdapat {{ $activeLeger->tied_groups_count }} Kelompok Siswa dengan Jumlah Nilai Sama
+                    <details class="el-tie-box">
+                        <summary class="el-tie-summary">
+                            <span>Terdapat {{ $activeLeger->tied_groups_count }} Kelompok Siswa dengan Jumlah Nilai Sama ({{ $tiedRows->count() }} siswa)</span>
+                            <span class="el-tie-summary-hint">Klik untuk lihat detail Tie-Breaker</span>
+                        </summary>
+                        <div class="el-tie-body">
+                            <p class="el-tie-rule">
+                                <strong>Penentu urutan otomatis (Tie-Breaker):</strong> (1) Rata-rata tertinggi, (2) Alpa &amp; total ketidakhadiran tersedikit, (3) Nilai mapel terendah paling tinggi, (4) Predikat ekstrakurikuler (SB/B).
+                            </p>
+                            <ul class="el-tie-list">
+                                @foreach($tiedRows as $tr)
+                                    <li><strong>Rank {{ $tr['rank'] }} — {{ $tr['name'] }}:</strong> {{ $tr['tie_recommendation'] }}</li>
+                                @endforeach
+                            </ul>
                         </div>
-                        <p class="text-[11px] text-amber-800 dark:text-amber-300">
-                            Penentu urutan otomatis (Tie-Breaker): (1) Rata-rata tertinggi, (2) Alpa &amp; total ketidakhadiran tersedikit, (3) Nilai mapel terendah paling tinggi, (4) Predikat ekstrakurikuler (SB/B).
-                        </p>
-                        <ul class="space-y-1 text-xs text-amber-950 dark:text-amber-100 list-disc pl-4">
-                            @foreach($tiedRows as $tr)
-                                <li><strong>Rank {{ $tr['rank'] }} — {{ $tr['name'] }}:</strong> {{ $tr['tie_recommendation'] }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
+                    </details>
                 @endif
 
                 {{-- Tabel Perangkingan --}}
-                <div class="overflow-x-auto p-4">
-                    <table class="min-w-full text-xs border-collapse">
+                <div class="el-table-wrap">
+                    <table class="el-table">
                         <thead>
-                            <tr class="bg-slate-800 text-white">
-                                <th class="px-3 py-2.5 text-center border border-slate-700">Ranking</th>
-                                <th class="px-3 py-2.5 text-left border border-slate-700">Nama Siswa</th>
-                                <th class="px-3 py-2.5 text-center border border-slate-700">L/P</th>
-                                <th class="px-3 py-2.5 text-center border border-slate-700">NISN</th>
-                                <th class="px-3 py-2.5 text-center border border-slate-700">Jml Mapel</th>
-                                <th class="px-3 py-2.5 text-center border border-slate-700 bg-slate-900">Jumlah Nilai</th>
-                                <th class="px-3 py-2.5 text-center border border-slate-700">Rata-rata</th>
-                                <th class="px-3 py-2.5 text-center border border-slate-700">Min / Max</th>
-                                <th class="px-3 py-2.5 text-center border border-slate-700">S / I / A</th>
-                                <th class="px-3 py-2.5 text-center border border-slate-700">Ekstra</th>
-                                <th class="px-3 py-2.5 text-left border border-slate-700">Status / Rekomendasi</th>
+                            <tr>
+                                <th>Ranking</th>
+                                <th class="is-left">Nama Siswa</th>
+                                <th>L/P</th>
+                                <th>NISN</th>
+                                <th>Jml Mapel</th>
+                                <th class="is-total">Jumlah Nilai</th>
+                                <th>Rata-rata</th>
+                                <th>Min / Max</th>
+                                <th>S / I / A</th>
+                                <th>Ekstra</th>
+                                <th class="is-left">Status / Rekomendasi</th>
                                 @if($showSubjectColumns)
                                     @foreach($subjects as $subj)
-                                        <th class="px-2 py-2.5 text-center border border-slate-700 whitespace-nowrap" title="{{ $subj['name'] }}">
-                                            {{ $subj['code'] }}
-                                        </th>
+                                        <th title="{{ $subj['name'] }}">{{ $subj['code'] }}</th>
                                     @endforeach
                                 @endif
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                        <tbody>
                             @forelse($filteredRankings as $row)
                                 @php
-                                    $isTop3 = ($row['rank'] ?? 99) <= 3;
+                                    $rank = (int) ($row['rank'] ?? 99);
+                                    $isTop3 = $rank <= 3;
+                                    $rankClass = $rank === 1 ? 'rank-1' : ($rank === 2 ? 'rank-2' : ($rank === 3 ? 'rank-3' : ''));
+                                    $gender = (string) ($row['gender'] ?? '');
+                                    $genderClass = $gender === 'L' ? 'is-l' : ($gender === 'P' ? 'is-p' : 'is-none');
                                     $totalFmt = fmod((float) ($row['total_score'] ?? 0), 1.0) === 0.0
                                         ? number_format((float) $row['total_score'], 0, ',', '.')
                                         : number_format((float) $row['total_score'], 2, ',', '.');
                                 @endphp
-                                <tr class="{{ $isTop3 ? 'bg-amber-50/70 dark:bg-amber-950/20' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50' }}">
-                                    <td class="px-3 py-2 text-center font-extrabold {{ $isTop3 ? 'text-amber-700 dark:text-amber-400' : 'text-gray-800 dark:text-gray-200' }}">
-                                        #{{ $row['rank'] }}
+                                <tr class="{{ $isTop3 ? 'is-top3' : '' }}">
+                                    <td class="el-td-center">
+                                        <span class="el-rank-badge {{ $rankClass }}">#{{ $row['rank'] }}</span>
                                     </td>
-                                    <td class="px-3 py-2 font-semibold text-gray-900 dark:text-white whitespace-nowrap">
-                                        {{ $row['name'] }}
+                                    <td class="el-td-name">{{ $row['name'] }}</td>
+                                    <td class="el-td-center">
+                                        <span class="el-gender-pill {{ $genderClass }}">{{ $gender !== '' ? $gender : '-' }}</span>
                                     </td>
-                                    <td class="px-3 py-2 text-center font-bold {{ ($row['gender'] ?? '') === 'P' ? 'text-pink-600' : (($row['gender'] ?? '') === 'L' ? 'text-sky-600' : 'text-gray-400') }}">
-                                        {{ ($row['gender'] ?? '') !== '' ? $row['gender'] : '-' }}
-                                    </td>
-                                    <td class="px-3 py-2 text-center text-gray-500 font-mono">
-                                        {{ $row['nisn'] ?: ($row['nis'] ?: '-') }}
-                                    </td>
-                                    <td class="px-3 py-2 text-center">{{ $row['subject_count'] }}</td>
-                                    <td class="px-3 py-2 text-center font-extrabold text-indigo-700 dark:text-indigo-400">
-                                        {{ $totalFmt }}
-                                    </td>
-                                    <td class="px-3 py-2 text-center font-semibold">
-                                        {{ number_format((float) $row['average'], 2, ',', '.') }}
-                                    </td>
-                                    <td class="px-3 py-2 text-center text-gray-500">
-                                        {{ $row['min_score'] }} / {{ $row['max_score'] }}
-                                    </td>
-                                    <td class="px-3 py-2 text-center text-gray-500">
-                                        {{ $row['sakit'] ?? 0 }}/{{ $row['izin'] ?? 0 }}/{{ $row['alpa'] ?? 0 }}
-                                    </td>
-                                    <td class="px-3 py-2 text-center text-gray-500 whitespace-nowrap">
-                                        SB:{{ $row['extra_sb'] ?? 0 }} B:{{ $row['extra_b'] ?? 0 }}
-                                    </td>
-                                    <td class="px-3 py-2 min-w-[210px]">
+                                    <td class="el-td-mono">{{ $row['nisn'] ?: ($row['nis'] ?: '-') }}</td>
+                                    <td class="el-td-center">{{ $row['subject_count'] }}</td>
+                                    <td class="el-td-total">{{ $totalFmt }}</td>
+                                    <td class="el-td-avg">{{ number_format((float) $row['average'], 2, ',', '.') }}</td>
+                                    <td class="el-td-center el-td-nowrap">{{ $row['min_score'] }} / {{ $row['max_score'] }}</td>
+                                    <td class="el-td-center el-td-nowrap">{{ $row['sakit'] ?? 0 }}/{{ $row['izin'] ?? 0 }}/{{ $row['alpa'] ?? 0 }}</td>
+                                    <td class="el-td-center el-td-nowrap">SB:{{ $row['extra_sb'] ?? 0 }} B:{{ $row['extra_b'] ?? 0 }}</td>
+                                    <td class="el-td-status">
                                         @if(! empty($row['is_tied']))
-                                            <span class="inline-block rounded-full bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 text-[10px] font-bold">
-                                                Nilai Sama
-                                            </span>
-                                            <div class="text-[11px] text-amber-900 dark:text-amber-300 mt-0.5">
-                                                {{ $row['tie_recommendation'] }}
-                                            </div>
+                                            <span class="el-badge el-badge-tie">Nilai Sama</span>
+                                            <div class="el-tie-note">{{ $row['tie_recommendation'] }}</div>
                                         @elseif($isTop3)
-                                            <span class="inline-block rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-bold">
-                                                Peringkat {{ $row['rank'] }}
-                                            </span>
+                                            <span class="el-badge el-badge-top3">Peringkat {{ $row['rank'] }}</span>
                                         @else
-                                            <span class="text-gray-400">—</span>
+                                            <span style="color: #94a3b8;">—</span>
                                         @endif
                                     </td>
                                     @if($showSubjectColumns)
                                         @php $scores = is_array($row['scores'] ?? null) ? $row['scores'] : []; @endphp
                                         @foreach($subjects as $subj)
-                                            <td class="px-2 py-2 text-center text-gray-700 dark:text-gray-300 border-l border-gray-100 dark:border-gray-800">
-                                                {{ $scores[$subj['code']] ?? '—' }}
-                                            </td>
+                                            <td class="el-td-center">{{ $scores[$subj['code']] ?? '—' }}</td>
                                         @endforeach
                                     @endif
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="11" class="px-4 py-6 text-center text-gray-500">
+                                    <td colspan="{{ $colSpan }}" class="el-td-empty">
                                         Tidak ada data siswa yang cocok dengan pencarian.
                                     </td>
                                 </tr>
