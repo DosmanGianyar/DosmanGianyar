@@ -687,21 +687,67 @@ class AuthController extends Controller
     /** Ganti password. */
     public function changePassword(Request $request): JsonResponse
     {
-        $request->validate([
-            'current_password'      => 'required|string',
-            'password'              => 'required|string|min:8|confirmed',
-        ]);
-
         /** @var User $user */
         $user = $request->user();
+        $mode = (string) $request->input('verification_mode', 'password');
 
-        if (! Hash::check($request->input('current_password'), $user->password)) {
-            return response()->json(['message' => 'Password saat ini salah.'], 422);
+        if ($mode === 'identity') {
+            if (! $user->isSiswa()) {
+                return response()->json([
+                    'message' => 'Verifikasi tanpa password lama hanya tersedia untuk akun siswa.',
+                ], 403);
+            }
+
+            $request->validate([
+                'verification_nisn'       => 'required|string|max:30',
+                'verification_birth_date' => 'required|date',
+                'password'                => ['required', 'string', 'min:8', 'confirmed', 'regex:/^\S+$/'],
+            ], [
+                'verification_nisn.required'       => 'NISN wajib diisi.',
+                'verification_birth_date.required' => 'Tanggal lahir wajib diisi.',
+                'verification_birth_date.date'     => 'Format tanggal lahir tidak valid.',
+                'password.required'                => 'Password baru wajib diisi.',
+                'password.min'                     => 'Password baru minimal 8 karakter.',
+                'password.confirmed'               => 'Konfirmasi password baru tidak cocok.',
+                'password.regex'                   => 'Password baru tidak boleh mengandung spasi.',
+            ]);
+
+            if (empty($user->nisn) || empty($user->birth_date)) {
+                return response()->json([
+                    'message' => 'Data NISN atau tanggal lahir akun Anda belum lengkap. Silakan gunakan password saat ini atau hubungi Admin.',
+                ], 422);
+            }
+
+            $inputNisn  = preg_replace('/\s+/', '', trim((string) $request->input('verification_nisn')));
+            $userNisn   = preg_replace('/\s+/', '', trim((string) $user->nisn));
+            $inputBirth = \Carbon\Carbon::parse((string) $request->input('verification_birth_date'))->format('Y-m-d');
+            $userBirth  = $user->birth_date->format('Y-m-d');
+
+            if (! hash_equals($userNisn, $inputNisn) || ! hash_equals($userBirth, $inputBirth)) {
+                return response()->json([
+                    'message' => 'NISN atau Tanggal Lahir tidak sesuai dengan data akun Anda.',
+                ], 422);
+            }
+        } else {
+            $request->validate([
+                'current_password' => 'required|string',
+                'password'         => ['required', 'string', 'min:8', 'confirmed', 'regex:/^\S+$/'],
+            ], [
+                'current_password.required' => 'Password saat ini wajib diisi.',
+                'password.required'         => 'Password baru wajib diisi.',
+                'password.min'              => 'Password baru minimal 8 karakter.',
+                'password.confirmed'        => 'Konfirmasi password baru tidak cocok.',
+                'password.regex'            => 'Password baru tidak boleh mengandung spasi.',
+            ]);
+
+            if (! Hash::check($request->input('current_password'), $user->password)) {
+                return response()->json(['message' => 'Password saat ini salah.'], 422);
+            }
         }
 
         $user->update([
-            'password'              => Hash::make($request->input('password')),
-            'must_change_password'  => false,
+            'password'             => Hash::make($request->input('password')),
+            'must_change_password' => false,
         ]);
 
         return response()->json(['message' => 'Password berhasil diperbarui.']);

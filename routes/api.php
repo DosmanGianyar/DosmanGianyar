@@ -74,7 +74,7 @@ Route::prefix('v1')->group(function () {
         Route::put('/auth/profile',             [AuthController::class, 'updateProfile']);
         Route::put('/auth/email',               [AuthController::class, 'updateEmail']);
         Route::post('/auth/profile/photo',      [AuthController::class, 'updatePhoto']);
-        Route::put('/auth/change-password',     [AuthController::class, 'changePassword']);
+        Route::put('/auth/change-password',     [AuthController::class, 'changePassword'])->middleware('throttle:10,1');
 
         // Semua route di bawah ini wajib menyertakan X-Device-ID yang cocok
         Route::middleware('device.lock')->group(function () {

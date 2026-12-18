@@ -685,9 +685,25 @@
 
             <form method="POST" action="{{ route('siswa.profile.password') }}" class="space-y-3.5">
                 @csrf @method('PUT')
-                
-                {{-- Password Saat Ini --}}
+                <input type="hidden" name="verification_mode" id="siswa_verification_mode" value="{{ old('verification_mode', 'password') }}">
+
+                {{-- Pilihan Verifikasi: Password Lama vs NISN & Tanggal Lahir (Opsi 2) --}}
                 <div>
+                    <span class="block text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1.5">Metode Verifikasi</span>
+                    <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 border border-gray-200/80">
+                        <button type="button" id="pwd-mode-btn-password" onclick="setPasswordVerificationMode('password')"
+                            class="py-2 px-3 rounded-lg text-xs font-extrabold transition-all cursor-pointer bg-white text-blue-900 shadow-xs">
+                            Pakai Password Lama
+                        </button>
+                        <button type="button" id="pwd-mode-btn-identity" onclick="setPasswordVerificationMode('identity')"
+                            class="py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer text-gray-600 hover:text-gray-900">
+                            Lupa Password Lama
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Password Saat Ini --}}
+                <div id="pwd-verify-password">
                     <label class="block text-xs font-bold text-gray-700 mb-1">Password Saat Ini</label>
                     <div class="relative flex items-center rounded-xl border @error('current_password') border-rose-400 bg-rose-50/20 @else border-gray-300 bg-gray-50/50 @enderror focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100 transition-all overflow-hidden">
                         <input type="password" id="siswa_current_password" name="current_password" required autocomplete="current-password"
@@ -711,6 +727,40 @@
                         {{ $message }}
                     </p>
                     @enderror
+                </div>
+
+                {{-- Verifikasi Identitas Tanpa Password Lama --}}
+                <div id="pwd-verify-identity" class="hidden space-y-3">
+                    <div class="p-3 rounded-xl bg-blue-50/80 border border-blue-200/80 text-blue-950 text-[11px] leading-relaxed">
+                        Lupa password lama? Verifikasi dengan <strong>NISN</strong> dan <strong>Tanggal Lahir</strong> sesuai data sekolah untuk langsung membuat password baru.
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-1">NISN</label>
+                            <input type="text" id="siswa_verification_nisn" name="verification_nisn" inputmode="numeric"
+                                value="{{ old('verification_nisn') }}"
+                                class="w-full px-3.5 py-2.5 text-xs font-semibold text-gray-900 rounded-xl border @error('verification_nisn') border-rose-400 bg-rose-50/20 @else border-gray-300 bg-gray-50/50 @enderror focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 focus:outline-none transition-all"
+                                placeholder="Masukkan NISN Anda">
+                            @error('verification_nisn')
+                            <p class="text-rose-500 text-xs mt-1.5 flex items-center gap-1 font-medium">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                                {{ $message }}
+                            </p>
+                            @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-1">Tanggal Lahir</label>
+                            <input type="date" id="siswa_verification_birth_date" name="verification_birth_date"
+                                value="{{ old('verification_birth_date') }}"
+                                class="w-full px-3.5 py-2.5 text-xs font-semibold text-gray-900 rounded-xl border @error('verification_birth_date') border-rose-400 bg-rose-50/20 @else border-gray-300 bg-gray-50/50 @enderror focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 focus:outline-none transition-all">
+                            @error('verification_birth_date')
+                            <p class="text-rose-500 text-xs mt-1.5 flex items-center gap-1 font-medium">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                                {{ $message }}
+                            </p>
+                            @enderror
+                        </div>
+                    </div>
                 </div>
 
                 {{-- Grid Password Baru & Konfirmasi --}}
@@ -918,13 +968,47 @@ function switchProfileTab(tabName) {
     }
 }
 
+// Mode Verifikasi Ganti Password (Password Lama vs NISN & Tgl Lahir)
+function setPasswordVerificationMode(mode) {
+    const resolved = mode === 'identity' ? 'identity' : 'password';
+    const modeInput = document.getElementById('siswa_verification_mode');
+    const passBox = document.getElementById('pwd-verify-password');
+    const idBox = document.getElementById('pwd-verify-identity');
+    const curPass = document.getElementById('siswa_current_password');
+    const nisnInput = document.getElementById('siswa_verification_nisn');
+    const birthInput = document.getElementById('siswa_verification_birth_date');
+    const btnPass = document.getElementById('pwd-mode-btn-password');
+    const btnId = document.getElementById('pwd-mode-btn-identity');
+
+    if (modeInput) modeInput.value = resolved;
+
+    if (resolved === 'identity') {
+        if (passBox) passBox.classList.add('hidden');
+        if (idBox) idBox.classList.remove('hidden');
+        if (curPass) curPass.required = false;
+        if (nisnInput) nisnInput.required = true;
+        if (birthInput) birthInput.required = true;
+        if (btnPass) btnPass.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer text-gray-600 hover:text-gray-900';
+        if (btnId) btnId.className = 'py-2 px-3 rounded-lg text-xs font-extrabold transition-all cursor-pointer bg-white text-blue-900 shadow-xs';
+    } else {
+        if (passBox) passBox.classList.remove('hidden');
+        if (idBox) idBox.classList.add('hidden');
+        if (curPass) curPass.required = true;
+        if (nisnInput) nisnInput.required = false;
+        if (birthInput) birthInput.required = false;
+        if (btnPass) btnPass.className = 'py-2 px-3 rounded-lg text-xs font-extrabold transition-all cursor-pointer bg-white text-blue-900 shadow-xs';
+        if (btnId) btnId.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer text-gray-600 hover:text-gray-900';
+    }
+}
+
 // Check Hash on Load
 document.addEventListener('DOMContentLoaded', function() {
+    setPasswordVerificationMode(@json(old('verification_mode', 'password')));
     const hash = window.location.hash.replace('#', '');
     if (hash === 'biodata' || hash === 'keamanan' || hash === 'ganti-password') {
         switchProfileTab(hash === 'ganti-password' ? 'keamanan' : hash);
     } else {
-        @if($errors->has('current_password') || $errors->has('password') || $errors->has('password_confirmation') || auth()->user()->must_change_password)
+        @if($errors->has('current_password') || $errors->has('verification_nisn') || $errors->has('verification_birth_date') || $errors->has('password') || $errors->has('password_confirmation') || auth()->user()->must_change_password)
             switchProfileTab('keamanan');
         @elseif($errors->any())
             switchProfileTab('biodata');

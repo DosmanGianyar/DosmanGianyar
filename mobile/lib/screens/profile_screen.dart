@@ -28,7 +28,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _curPassCtrl = TextEditingController();
   final _newPassCtrl = TextEditingController();
   final _confPassCtrl = TextEditingController();
+  final _verifNisnCtrl = TextEditingController();
 
+  DateTime? _verifBirthDate;
+  bool _forgotOldPasswordMode = false;
   bool _savingProfile   = false;
   bool _savingPassword  = false;
   bool _uploadingPhoto  = false;
@@ -55,6 +58,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _curPassCtrl.dispose();
     _newPassCtrl.dispose();
     _confPassCtrl.dispose();
+    _verifNisnCtrl.dispose();
     super.dispose();
   }
 
@@ -212,22 +216,78 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Future<void> _pickVerificationBirthDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _verifBirthDate ?? DateTime(2009, 1, 1),
+      firstDate: DateTime(1995, 1, 1),
+      lastDate: now,
+      helpText: 'Pilih Tanggal Lahir',
+    );
+    if (picked != null && mounted) {
+      setState(() => _verifBirthDate = picked);
+    }
+  }
+
   Future<void> _changePassword() async {
+    final user = context.read<AuthProvider>().user;
+    final isStudentAccount = user != null && (user.isSiswa || user.role == 'pengelola');
+    final useIdentityMode = isStudentAccount && _forgotOldPasswordMode;
+
+    if (useIdentityMode) {
+      if (_verifNisnCtrl.text.trim().isEmpty) {
+        _showSnack('NISN wajib diisi untuk verifikasi.');
+        return;
+      }
+      if (_verifBirthDate == null) {
+        _showSnack('Tanggal lahir wajib dipilih untuk verifikasi.');
+        return;
+      }
+    } else if (_curPassCtrl.text.isEmpty) {
+      _showSnack('Password saat ini wajib diisi.');
+      return;
+    }
+
+    if (_newPassCtrl.text.length < 8) {
+      _showSnack('Password baru minimal 8 karakter.');
+      return;
+    }
+    if (_newPassCtrl.text.contains(RegExp(r'\s'))) {
+      _showSnack('Password baru tidak boleh mengandung spasi.');
+      return;
+    }
     if (_newPassCtrl.text != _confPassCtrl.text) {
       _showSnack('Konfirmasi password tidak cocok.');
       return;
     }
+
     setState(() => _savingPassword = true);
     try {
-      await ApiClient.put('/auth/change-password', data: {
-        'current_password':      _curPassCtrl.text,
-        'password':              _newPassCtrl.text,
-        'password_confirmation': _confPassCtrl.text,
-      });
+      final payload = useIdentityMode
+          ? <String, dynamic>{
+              'verification_mode':       'identity',
+              'verification_nisn':       _verifNisnCtrl.text.trim(),
+              'verification_birth_date': '${_verifBirthDate!.year.toString().padLeft(4, '0')}-${_verifBirthDate!.month.toString().padLeft(2, '0')}-${_verifBirthDate!.day.toString().padLeft(2, '0')}',
+              'password':                _newPassCtrl.text,
+              'password_confirmation':   _confPassCtrl.text,
+            }
+          : <String, dynamic>{
+              'current_password':      _curPassCtrl.text,
+              'password':              _newPassCtrl.text,
+              'password_confirmation': _confPassCtrl.text,
+            };
+
+      await ApiClient.put('/auth/change-password', data: payload);
       if (!mounted) return;
       _curPassCtrl.clear();
+      _verifNisnCtrl.clear();
       _newPassCtrl.clear();
       _confPassCtrl.clear();
+      setState(() {
+        _verifBirthDate = null;
+        _forgotOldPasswordMode = false;
+      });
       _showSnack('Password berhasil diperbarui.', success: true);
     } catch (e) {
       _showSnack(ApiClient.extractError(e));
@@ -355,17 +415,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 12),
             _ChangePasswordCard(
-              curCtrl:      _curPassCtrl,
-              newCtrl:      _newPassCtrl,
-              confCtrl:     _confPassCtrl,
-              obscureCur:   _obscureCur,
-              obscureNew:   _obscureNew,
-              obscureConf:  _obscureConf,
-              isSaving:     _savingPassword,
-              onToggleCur:  () => setState(() => _obscureCur  = !_obscureCur),
-              onToggleNew:  () => setState(() => _obscureNew  = !_obscureNew),
-              onToggleConf: () => setState(() => _obscureConf = !_obscureConf),
-              onSave:       _changePassword,
+              curCtrl:               _curPassCtrl,
+              newCtrl:               _newPassCtrl,
+              confCtrl:              _confPassCtrl,
+              nisnCtrl:              _verifNisnCtrl,
+              birthDate:             _verifBirthDate,
+              isSiswa:               user != null && (user.isSiswa || user.role == 'pengelola'),
+              useIdentityMode:       _forgotOldPasswordMode,
+              obscureCur:            _obscureCur,
+              obscureNew:            _obscureNew,
+              obscureConf:           _obscureConf,
+              isSaving:              _savingPassword,
+              onToggleIdentityMode:  (val) => setState(() => _forgotOldPasswordMode = val),
+              onPickBirthDate:       _pickVerificationBirthDate,
+              onToggleCur:           () => setState(() => _obscureCur  = !_obscureCur),
+              onToggleNew:           () => setState(() => _obscureNew  = !_obscureNew),
+              onToggleConf:          () => setState(() => _obscureConf = !_obscureConf),
+              onSave:                _changePassword,
             ),
             const SizedBox(height: 12),
             OutlinedButton(
@@ -898,10 +964,16 @@ class _ChangePasswordCard extends StatelessWidget {
   final TextEditingController curCtrl;
   final TextEditingController newCtrl;
   final TextEditingController confCtrl;
+  final TextEditingController nisnCtrl;
+  final DateTime? birthDate;
+  final bool isSiswa;
+  final bool useIdentityMode;
   final bool obscureCur;
   final bool obscureNew;
   final bool obscureConf;
   final bool isSaving;
+  final ValueChanged<bool> onToggleIdentityMode;
+  final VoidCallback onPickBirthDate;
   final VoidCallback onToggleCur;
   final VoidCallback onToggleNew;
   final VoidCallback onToggleConf;
@@ -911,15 +983,28 @@ class _ChangePasswordCard extends StatelessWidget {
     required this.curCtrl,
     required this.newCtrl,
     required this.confCtrl,
+    required this.nisnCtrl,
+    required this.birthDate,
+    required this.isSiswa,
+    required this.useIdentityMode,
     required this.obscureCur,
     required this.obscureNew,
     required this.obscureConf,
     required this.isSaving,
+    required this.onToggleIdentityMode,
+    required this.onPickBirthDate,
     required this.onToggleCur,
     required this.onToggleNew,
     required this.onToggleConf,
     required this.onSave,
   });
+
+  String _formatDateLabel(DateTime? d) {
+    if (d == null) return 'Pilih Tanggal Lahir';
+    final day = d.day.toString().padLeft(2, '0');
+    final month = d.month.toString().padLeft(2, '0');
+    return '$day/$month/${d.year}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -979,16 +1064,132 @@ class _ChangePasswordCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          _ProfileInput(
-            controller: curCtrl,
-            label:      'Password Saat Ini',
-            obscure:    obscureCur,
-            suffix:     IconButton(
-              icon: Icon(obscureCur ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                size: 18, color: AppColors.gray400),
-              onPressed: onToggleCur,
+          if (isSiswa) ...[
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppColors.slate100,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.gray200),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => onToggleIdentityMode(false),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: !useIdentityMode ? Colors.white : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: !useIdentityMode ? AppShadow.sm : null,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Pakai Password Lama',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: !useIdentityMode ? FontWeight.bold : FontWeight.w500,
+                            color: !useIdentityMode ? const Color(0xFF0F2460) : AppColors.gray600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => onToggleIdentityMode(true),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: useIdentityMode ? Colors.white : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: useIdentityMode ? AppShadow.sm : null,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Lupa Password Lama',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: useIdentityMode ? FontWeight.bold : FontWeight.w500,
+                            color: useIdentityMode ? const Color(0xFF0F2460) : AppColors.gray600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: 12),
+          ],
+          if (isSiswa && useIdentityMode) ...[
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Text(
+                'Verifikasi dengan NISN dan Tanggal Lahir sesuai data sekolah untuk langsung membuat password baru.',
+                style: TextStyle(fontSize: 11, color: Color(0xFF1E3A8A), height: 1.4),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _ProfileInput(
+              controller: nisnCtrl,
+              label:      'NISN',
+              hint:       'Masukkan NISN Anda',
+              keyboard:   TextInputType.number,
+            ),
+            const SizedBox(height: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Tanggal Lahir',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.gray600)),
+                const SizedBox(height: 4),
+                InkWell(
+                  onTap: onPickBirthDate,
+                  borderRadius: AppRadius.input,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    decoration: BoxDecoration(
+                      color: AppColors.gray50,
+                      borderRadius: AppRadius.input,
+                      border: Border.all(color: AppColors.gray200),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _formatDateLabel(birthDate),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: birthDate == null ? AppColors.gray400 : AppColors.gray700,
+                            fontWeight: birthDate == null ? FontWeight.normal : FontWeight.w600,
+                          ),
+                        ),
+                        const Icon(Icons.calendar_today_rounded, size: 16, color: AppColors.gray400),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else
+            _ProfileInput(
+              controller: curCtrl,
+              label:      'Password Saat Ini',
+              obscure:    obscureCur,
+              suffix:     IconButton(
+                icon: Icon(obscureCur ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  size: 18, color: AppColors.gray400),
+                onPressed: onToggleCur,
+              ),
+            ),
           const SizedBox(height: 10),
           _ProfileInput(
             controller: newCtrl,

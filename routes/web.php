@@ -432,7 +432,7 @@ Route::middleware(['auth', 'role:siswa,pengelola,siswa_demo', 'force.password.ch
     Route::get('/profile', [SiswaProfile::class, 'show'])->name('profile');
     Route::put('/profile', [SiswaProfile::class, 'update'])->name('profile.update');
     Route::put('/profile/email', [SiswaProfile::class, 'updateEmail'])->name('profile.email');
-    Route::put('/profile/password', [SiswaProfile::class, 'updatePassword'])->name('profile.password');
+    Route::put('/profile/password', [SiswaProfile::class, 'updatePassword'])->name('profile.password')->middleware('throttle:10,1');
     Route::post('/profile/photo', [SiswaProfile::class, 'updatePhoto'])->name('profile.photo');
 
     // Attendance (selfie + history)

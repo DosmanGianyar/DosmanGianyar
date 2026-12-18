@@ -160,22 +160,66 @@ class ProfileController extends Controller
 
     public function updatePassword(Request $request): RedirectResponse
     {
-        $request->validate([
-            'current_password' => 'required',
-            'password'         => ['required', 'min:8', 'confirmed', 'regex:/^\S+$/'],
-        ], [
-            'current_password.required' => 'Password saat ini wajib diisi.',
-            'password.required'         => 'Password baru wajib diisi.',
-            'password.min'              => 'Password baru minimal 8 karakter.',
-            'password.confirmed'        => 'Konfirmasi password baru tidak cocok dengan password baru.',
-            'password.regex'            => 'Password baru tidak boleh mengandung spasi.',
-        ]);
-
         /** @var \App\Models\User $user */
         $user = Auth::user();
+        $mode = (string) $request->input('verification_mode', 'password');
 
-        if (!Hash::check($request->current_password, $user->password)) {
-            return back()->withErrors(['current_password' => 'Password saat ini yang Anda masukkan salah / tidak sesuai.']);
+        if ($mode === 'identity') {
+            $request->validate([
+                'verification_nisn'       => 'required|string|max:30',
+                'verification_birth_date' => 'required|date',
+                'password'                => ['required', 'min:8', 'confirmed', 'regex:/^\S+$/'],
+            ], [
+                'verification_nisn.required'       => 'NISN wajib diisi.',
+                'verification_birth_date.required' => 'Tanggal lahir wajib diisi.',
+                'verification_birth_date.date'     => 'Format tanggal lahir tidak valid.',
+                'password.required'                => 'Password baru wajib diisi.',
+                'password.min'                     => 'Password baru minimal 8 karakter.',
+                'password.confirmed'               => 'Konfirmasi password baru tidak cocok dengan password baru.',
+                'password.regex'                   => 'Password baru tidak boleh mengandung spasi.',
+            ]);
+
+            if (! $user->isSiswa()) {
+                return back()->withErrors([
+                    'verification_nisn' => 'Verifikasi tanpa password lama hanya tersedia untuk akun siswa.',
+                ]);
+            }
+
+            if (empty($user->nisn) || empty($user->birth_date)) {
+                return back()
+                    ->withInput($request->only('verification_mode', 'verification_nisn', 'verification_birth_date'))
+                    ->withErrors([
+                        'verification_nisn' => 'Data NISN atau tanggal lahir akun Anda belum lengkap di sistem. Silakan gunakan Password Saat Ini atau hubungi Admin.',
+                    ]);
+            }
+
+            $inputNisn  = preg_replace('/\s+/', '', trim((string) $request->input('verification_nisn')));
+            $userNisn   = preg_replace('/\s+/', '', trim((string) $user->nisn));
+            $inputBirth = \Carbon\Carbon::parse((string) $request->input('verification_birth_date'))->format('Y-m-d');
+            $userBirth  = $user->birth_date->format('Y-m-d');
+
+            if (! hash_equals($userNisn, $inputNisn) || ! hash_equals($userBirth, $inputBirth)) {
+                return back()
+                    ->withInput($request->only('verification_mode', 'verification_nisn', 'verification_birth_date'))
+                    ->withErrors([
+                        'verification_nisn' => 'NISN atau Tanggal Lahir tidak sesuai dengan data akun Anda.',
+                    ]);
+            }
+        } else {
+            $request->validate([
+                'current_password' => 'required',
+                'password'         => ['required', 'min:8', 'confirmed', 'regex:/^\S+$/'],
+            ], [
+                'current_password.required' => 'Password saat ini wajib diisi.',
+                'password.required'         => 'Password baru wajib diisi.',
+                'password.min'              => 'Password baru minimal 8 karakter.',
+                'password.confirmed'        => 'Konfirmasi password baru tidak cocok dengan password baru.',
+                'password.regex'            => 'Password baru tidak boleh mengandung spasi.',
+            ]);
+
+            if (! Hash::check($request->current_password, $user->password)) {
+                return back()->withErrors(['current_password' => 'Password saat ini yang Anda masukkan salah / tidak sesuai.']);
+            }
         }
 
         $user->update(['password' => $request->password, 'must_change_password' => false]);
