@@ -121,6 +121,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         ->name('extracurricular.members.pdf');
     Route::get('/extracurricular/no-ekstra/pdf', [\App\Http\Controllers\Admin\ExtracurricularExportController::class, 'noEkstraPdf'])
         ->name('extracurricular.no-ekstra.pdf');
+
+    // Cetak Data Kelas
+    Route::get('/classes/pdf', [\App\Http\Controllers\Admin\SchoolClassExportController::class, 'pdf'])
+        ->name('classes.pdf');
 });
 
 // Piagam / Sertifikat OSIS & MPK (admin, admin_kesiswaan, admin_prestasi, pembina — cek izin di controller)
