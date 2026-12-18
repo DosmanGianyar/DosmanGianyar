@@ -9,6 +9,7 @@ use App\Services\LegerRankingService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -113,12 +114,20 @@ class HomeroomLegerController extends Controller
             abort(403, 'Anda tidak berhak mengunduh laporan leger ini.');
         }
 
-        return $this->renderPdfResponse($leger, $this->resolveRankMode($request));
+        return $this->renderPdfResponse(
+            $leger,
+            $this->resolveRankMode($request),
+            $this->resolvePrintDate($request)
+        );
     }
 
     public function exportPdfSigned(Request $request, HomeroomLeger $leger)
     {
-        return $this->renderPdfResponse($leger, $this->resolveRankMode($request));
+        return $this->renderPdfResponse(
+            $leger,
+            $this->resolveRankMode($request),
+            $this->resolvePrintDate($request)
+        );
     }
 
     public function destroy(HomeroomLeger $leger): RedirectResponse
@@ -141,17 +150,32 @@ class HomeroomLegerController extends Controller
         return in_array($mode, ['all', 'top3_label', 'top3_only'], true) ? $mode : 'all';
     }
 
-    private function renderPdfResponse(HomeroomLeger $leger, string $rankMode = 'all')
+    private function resolvePrintDate(Request $request): Carbon
+    {
+        $raw = trim((string) $request->query('print_date', ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) === 1) {
+            try {
+                return Carbon::createFromFormat('!Y-m-d', $raw);
+            } catch (\Throwable $e) {
+                // fallback ke tanggal sekarang
+            }
+        }
+
+        return now();
+    }
+
+    private function renderPdfResponse(HomeroomLeger $leger, string $rankMode = 'all', ?Carbon $printDate = null)
     {
         $leger->loadMissing(['teacher', 'schoolClass.homeroomTeacher']);
         $teacher = $leger->schoolClass?->homeroomTeacher ?? $leger->teacher;
         $rankings = is_array($leger->rankings_json) ? $leger->rankings_json : [];
 
         $pdf = Pdf::loadView('exports.homeroom-leger-ranking-pdf', [
-            'leger'    => $leger,
-            'teacher'  => $teacher,
-            'rankings' => $rankings,
-            'rankMode' => $rankMode,
+            'leger'     => $leger,
+            'teacher'   => $teacher,
+            'rankings'  => $rankings,
+            'rankMode'  => $rankMode,
+            'printDate' => $printDate ?? now(),
         ])->setPaper('a4', 'portrait');
 
         $safeClass = preg_replace('/[^A-Za-z0-9_-]+/', '-', $leger->class_name ?: 'kelas');

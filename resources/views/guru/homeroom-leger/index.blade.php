@@ -99,6 +99,10 @@
                             <option value="top3_label">Semua Siswa, Ranking 1–3 Saja</option>
                             <option value="top3_only">Hanya Peringkat 1, 2, 3 Saja</option>
                         </select>
+                        <label class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700" title="Atur tanggal cetak pada dokumen PDF">
+                            <span class="text-slate-500">Tgl Cetak:</span>
+                            <input type="date" name="print_date" value="{{ now()->format('Y-m-d') }}" class="border-0 bg-transparent p-0 text-xs font-semibold text-slate-800 focus:ring-0">
+                        </label>
                         <button type="submit"
                            class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 transition">
                             <span>Download PDF (Kop &amp; TTD)</span>

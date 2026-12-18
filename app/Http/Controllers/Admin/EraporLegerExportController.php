@@ -7,6 +7,7 @@ use App\Models\HomeroomLeger;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EraporLegerExportController extends Controller
@@ -19,12 +20,14 @@ class EraporLegerExportController extends Controller
         $leger->loadMissing(['teacher', 'schoolClass.homeroomTeacher']);
         $rankings = is_array($leger->rankings_json) ? $leger->rankings_json : [];
         $rankMode = $this->resolveRankMode($request);
+        $printDate = $this->resolvePrintDate($request);
 
         $pdf = Pdf::loadView('exports.homeroom-leger-ranking-pdf', [
-            'leger'    => $leger,
-            'teacher'  => $leger->schoolClass?->homeroomTeacher ?? $leger->teacher,
-            'rankings' => $rankings,
-            'rankMode' => $rankMode,
+            'leger'     => $leger,
+            'teacher'   => $leger->schoolClass?->homeroomTeacher ?? $leger->teacher,
+            'rankings'  => $rankings,
+            'rankMode'  => $rankMode,
+            'printDate' => $printDate,
         ])->setPaper('a4', 'portrait');
 
         $safeClass = preg_replace('/[^A-Za-z0-9_-]+/', '-', $leger->class_name ?: 'kelas');
@@ -126,5 +129,19 @@ class EraporLegerExportController extends Controller
     {
         $mode = (string) $request->query('rank_mode', 'all');
         return in_array($mode, ['all', 'top3_label', 'top3_only'], true) ? $mode : 'all';
+    }
+
+    private function resolvePrintDate(Request $request): Carbon
+    {
+        $raw = trim((string) $request->query('print_date', ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) === 1) {
+            try {
+                return Carbon::createFromFormat('!Y-m-d', $raw);
+            } catch (\Throwable $e) {
+                // fallback ke tanggal sekarang
+            }
+        }
+
+        return now();
     }
 }

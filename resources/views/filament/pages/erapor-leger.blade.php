@@ -137,6 +137,29 @@
         border-color: #2563eb;
         box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
     }
+    .el-date-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+    }
+    .el-date-input {
+        border: none;
+        background: transparent;
+        color: #0f172a;
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 0;
+        outline: none;
+        cursor: pointer;
+    }
 
     /* Main Card */
     .el-card {
@@ -503,10 +526,15 @@
     .dark .el-input,
     .dark .el-select,
     .dark .el-select-compact,
-    .dark .el-toggle-pill {
+    .dark .el-toggle-pill,
+    .dark .el-date-pill {
         background: #1f2937;
         border-color: #374151;
         color: #f3f4f6;
+    }
+    .dark .el-date-input {
+        color: #f3f4f6;
+        color-scheme: dark;
     }
     .dark .el-card-header {
         background: #0f172a;
@@ -655,7 +683,11 @@
                             <input type="checkbox" wire:model.live="showSubjectColumns">
                             <span>Tampilkan Nilai Per Mapel</span>
                         </label>
-                        <a href="{{ route('admin.erapor-leger.pdf', ['leger' => $activeLeger, 'rank_mode' => $rankMode]) }}" target="_blank" class="el-btn el-btn-pdf">
+                        <label class="el-date-pill" title="Atur tanggal cetak pada tanda tangan PDF">
+                            <span>Tgl Cetak:</span>
+                            <input type="date" wire:model.live="printDate" class="el-date-input">
+                        </label>
+                        <a href="{{ route('admin.erapor-leger.pdf', ['leger' => $activeLeger, 'rank_mode' => $rankMode, 'print_date' => $this->printDate]) }}" target="_blank" class="el-btn el-btn-pdf">
                             Cetak PDF (KOP Resmi)
                         </a>
                         <a href="{{ route('admin.erapor-leger.csv', ['leger' => $activeLeger, 'rank_mode' => $rankMode]) }}" class="el-btn el-btn-csv">

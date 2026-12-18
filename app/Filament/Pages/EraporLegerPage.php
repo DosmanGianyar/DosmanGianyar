@@ -29,6 +29,7 @@ class EraporLegerPage extends Page
     public string $search = '';
     public bool $showSubjectColumns = false;
     public string $rankMode = 'all';
+    public string $printDate = '';
 
     public static function canAccess(): bool
     {
@@ -43,6 +44,10 @@ class EraporLegerPage extends Page
 
     public function mount(): void
     {
+        if ($this->printDate === '') {
+            $this->printDate = now()->format('Y-m-d');
+        }
+
         $latestSemester = HomeroomLeger::where('source_type', 'erapor')
             ->whereNotNull('semester_id')
             ->orderByDesc('semester_id')

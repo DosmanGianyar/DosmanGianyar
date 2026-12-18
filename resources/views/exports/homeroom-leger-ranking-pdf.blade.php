@@ -70,11 +70,22 @@
 </head>
 <body>
 
+@php
+    $sigDate = (isset($printDate) && $printDate instanceof \Carbon\CarbonInterface ? $printDate->copy() : now())->locale('id');
+@endphp
+
 {{-- RUNNING FOOTER DI SEMUA HALAMAN --}}
 <div class="pdf-footer">
     <table>
         <tr>
-            <td>Dicetak melalui SIMAK DOSMAN &mdash; SMA Negeri 1 Gianyar pada {{ now()->isoFormat('D MMMM Y, HH:mm') }} WITA</td>
+            <td>
+                Dicetak melalui SIMAK DOSMAN &mdash; SMA Negeri 1 Gianyar
+                @if($sigDate->isToday())
+                    pada {{ now()->locale('id')->isoFormat('D MMMM Y, HH:mm') }} WITA
+                @else
+                    tanggal {{ $sigDate->isoFormat('D MMMM Y') }}
+                @endif
+            </td>
             <td style="text-align: right; font-weight: bold;">Halaman <span class="page-num"></span></td>
         </tr>
     </table>
@@ -215,7 +226,7 @@
     <tr>
         <td style="width: 60%;"></td>
         <td style="width: 40%; text-align: center; font-size: 8.3px;">
-            <div>Gianyar, {{ now()->isoFormat('D MMMM Y') }}</div>
+            <div>Gianyar, {{ $sigDate->isoFormat('D MMMM Y') }}</div>
             <div style="margin-top: 2px;">Wali Kelas {{ $leger->class_name }}</div>
             <div style="height: 42px;"></div>
             <div style="font-weight: bold; text-decoration: underline;">{{ $leger->homeroom_teacher_name ?: ($teacher?->name ?? 'Wali Kelas') }}</div>
