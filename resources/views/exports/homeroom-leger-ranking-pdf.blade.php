@@ -219,9 +219,11 @@
             <div style="margin-top: 2px;">Wali Kelas {{ $leger->class_name }}</div>
             <div style="height: 42px;"></div>
             <div style="font-weight: bold; text-decoration: underline;">{{ $leger->homeroom_teacher_name ?: ($teacher?->name ?? 'Wali Kelas') }}</div>
-            @if(!empty($teacher?->nip))
-                <div style="font-size: 7.8px; color: #374151; margin-top: 2px;">NIP. {{ $teacher->nip }}</div>
-            @endif
+            @php
+                $rawNip = preg_replace('/\s+/', '', (string) ($teacher?->nip ?? ''));
+                $displayNip = preg_match('/^\d{18}$/', $rawNip) ? $rawNip : '-';
+            @endphp
+            <div style="font-size: 7.8px; color: #374151; margin-top: 2px;">NIP. {{ $displayNip }}</div>
         </td>
     </tr>
 </table>
