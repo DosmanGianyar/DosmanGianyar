@@ -22,9 +22,13 @@ class EraporLegerExportController extends Controller
         $rankMode = $this->resolveRankMode($request);
         $printDate = $this->resolvePrintDate($request);
 
+        $teacher = ($leger->teacher && $leger->teacher->role === 'guru')
+            ? $leger->teacher
+            : ($leger->schoolClass?->homeroomTeacher ?? $leger->teacher);
+
         $pdf = Pdf::loadView('exports.homeroom-leger-ranking-pdf', [
             'leger'     => $leger,
-            'teacher'   => $leger->schoolClass?->homeroomTeacher ?? $leger->teacher,
+            'teacher'   => $teacher,
             'rankings'  => $rankings,
             'rankMode'  => $rankMode,
             'printDate' => $printDate,

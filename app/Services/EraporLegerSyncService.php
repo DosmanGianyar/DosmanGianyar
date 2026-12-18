@@ -103,13 +103,24 @@ class EraporLegerSyncService
             $classesByNorm[$this->normalizeClassKey($sc->name)] = $sc;
         }
 
-        // Indeks guru by NIP & siswa gender fallback by NISN
-        $teacherIdByNip = User::where('role', 'guru')
-            ->whereNotNull('nip')
-            ->where('nip', '!=', '')
-            ->get(['id', 'nip'])
-            ->mapWithKeys(fn (User $u) => [preg_replace('/\s+/', '', (string) $u->nip) => $u->id])
-            ->all();
+        // Indeks guru by NIP & nama ternormalisasi + gender siswa fallback by NISN
+        $teachers = User::where('role', 'guru')->get(['id', 'name', 'nip']);
+        $teacherIdByNip = [];
+        $teacherIdByName = [];
+        foreach ($teachers as $t) {
+            $cleanNip = preg_replace('/\s+/', '', (string) $t->nip);
+            if ($cleanNip !== '') {
+                $teacherIdByNip[$cleanNip] = $t->id;
+            }
+            $normFull = $this->normalizeTeacherName((string) $t->name, false);
+            if ($normFull !== '') {
+                $teacherIdByName[$normFull] ??= $t->id;
+            }
+            $normBase = $this->normalizeTeacherName((string) $t->name, true);
+            if ($normBase !== '') {
+                $teacherIdByName[$normBase] ??= $t->id;
+            }
+        }
 
         $genderByNisn = User::whereIn('role', ['siswa', 'pengelola'])
             ->whereNotNull('nisn')
@@ -141,12 +152,18 @@ class EraporLegerSyncService
             $waliNip = preg_replace('/\s+/', '', (string) ($cls['wali_kelas_nip'] ?? ''));
             $waliName = trim((string) ($cls['wali_kelas_nama'] ?? ''));
 
-            $teacherId = $matchedClass?->homeroom_teacher_id
-                ?? ($waliNip !== '' ? ($teacherIdByNip[$waliNip] ?? null) : null)
+            $teacherId = ($waliNip !== '' ? ($teacherIdByNip[$waliNip] ?? null) : null)
+                ?? ($waliName !== '' ? (
+                    $teacherIdByName[$this->normalizeTeacherName($waliName, false)]
+                    ?? $teacherIdByName[$this->normalizeTeacherName($waliName, true)]
+                    ?? null
+                ) : null)
+                ?? $matchedClass?->homeroom_teacher_id
                 ?? $triggeredBy->id;
 
-            $homeroomTeacherName = $matchedClass?->homeroomTeacher?->name
-                ?: ($waliName !== '' ? $waliName : null);
+            $homeroomTeacherName = $waliName !== ''
+                ? $waliName
+                : ($matchedClass?->homeroomTeacher?->name ?: null);
 
             $rawStudents = is_array($cls['students'] ?? null) ? $cls['students'] : [];
             $preparedStudents = [];
@@ -257,5 +274,15 @@ class EraporLegerSyncService
             $parts[1] = (string) ((int) $parts[1]); // "01" -> "1"
         }
         return strtolower(implode('-', $parts));
+    }
+
+    private function normalizeTeacherName(string $name, bool $stripTitles = false): string
+    {
+        $clean = trim($name);
+        if ($stripTitles && str_contains($clean, ',')) {
+            $clean = trim(explode(',', $clean, 2)[0]);
+        }
+        $clean = preg_replace('/\s+/', ' ', mb_strtolower($clean, 'UTF-8'));
+        return trim((string) $clean);
     }
 }

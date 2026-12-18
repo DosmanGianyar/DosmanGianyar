@@ -61,8 +61,8 @@
                 <a href="{{ route('guru.homeroom-leger.index', ['leger_id' => $item->id]) }}"
                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition {{ $activeLeger && $activeLeger->id === $item->id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400' }}">
                     <span>{{ $item->class_name }}</span>
-                    @if($item->semester)
-                        <span class="opacity-75">({{ $item->semester }})</span>
+                    @if($item->academic_year || $item->semester)
+                        <span class="opacity-75">({{ trim(($item->academic_year ?? '') . ' ' . ($item->semester ?? '')) }})</span>
                     @endif
                     @if($item->source_type === 'erapor')
                         <span class="rounded bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] font-bold">e-Rapor</span>

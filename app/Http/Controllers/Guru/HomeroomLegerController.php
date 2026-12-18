@@ -23,12 +23,17 @@ class HomeroomLegerController extends Controller
             ->get();
         $homeroomClassIds = $homeroomClasses->pluck('id')->all();
 
-        $legers = HomeroomLeger::with(['schoolClass.homeroomTeacher'])
-            ->where(function ($q) use ($teacher, $homeroomClassIds): void {
+        $latestSemesterId = HomeroomLeger::where('source_type', 'erapor')
+            ->whereNotNull('semester_id')
+            ->max('semester_id');
+
+        $legers = HomeroomLeger::with(['schoolClass.homeroomTeacher', 'teacher'])
+            ->where(function ($q) use ($teacher, $homeroomClassIds, $latestSemesterId): void {
                 $q->where('teacher_id', $teacher->id);
-                if (! empty($homeroomClassIds)) {
-                    $q->orWhere(function ($sub) use ($homeroomClassIds): void {
+                if (! empty($homeroomClassIds) && $latestSemesterId) {
+                    $q->orWhere(function ($sub) use ($homeroomClassIds, $latestSemesterId): void {
                         $sub->where('source_type', 'erapor')
+                            ->where('semester_id', $latestSemesterId)
                             ->whereIn('school_class_id', $homeroomClassIds);
                     });
                 }
@@ -167,7 +172,9 @@ class HomeroomLegerController extends Controller
     private function renderPdfResponse(HomeroomLeger $leger, string $rankMode = 'all', ?Carbon $printDate = null)
     {
         $leger->loadMissing(['teacher', 'schoolClass.homeroomTeacher']);
-        $teacher = $leger->schoolClass?->homeroomTeacher ?? $leger->teacher;
+        $teacher = ($leger->teacher && $leger->teacher->role === 'guru')
+            ? $leger->teacher
+            : ($leger->schoolClass?->homeroomTeacher ?? $leger->teacher);
         $rankings = is_array($leger->rankings_json) ? $leger->rankings_json : [];
 
         $pdf = Pdf::loadView('exports.homeroom-leger-ranking-pdf', [

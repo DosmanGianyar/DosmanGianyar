@@ -660,7 +660,9 @@
                     return str_contains($name, $needle) || str_contains($nisn, $needle) || str_contains($nis, $needle);
                 })->values();
                 $tiedRows = collect($rawRankings)->filter(fn ($r) => ! empty($r['is_tied']))->values();
-                $waliName = $activeLeger->schoolClass?->homeroomTeacher?->name ?: ($activeLeger->homeroom_teacher_name ?: ($activeLeger->teacher?->name ?: '—'));
+                $waliName = $activeLeger->homeroom_teacher_name
+                    ?: (($activeLeger->teacher && $activeLeger->teacher->role === 'guru') ? $activeLeger->teacher->name : null)
+                    ?: ($activeLeger->schoolClass?->homeroomTeacher?->name ?: ($activeLeger->teacher?->name ?: '—'));
                 $colSpan = 12 + ($showSubjectColumns ? count($subjects) : 0);
             @endphp
 
