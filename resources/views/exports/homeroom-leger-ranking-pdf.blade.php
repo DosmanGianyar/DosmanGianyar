@@ -5,7 +5,7 @@
 <style>
     @page { size: A4 portrait; margin: 10mm 13mm 15mm 13mm; }
     * { box-sizing: border-box; }
-    body { font-family: Arial, Helvetica, sans-serif; font-size: 8.5px; color: #111827; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 8.2px; color: #111827; margin: 0; padding: 0; }
 
     /* Running Footer disetiap halaman */
     .pdf-footer {
@@ -23,20 +23,24 @@
     .page-num:after { content: counter(page); }
 
     /* Tabel Utama Perangkingan */
-    table.rank-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    table.rank-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 8.2px; }
     table.rank-table thead { display: table-header-group; }
     table.rank-table tbody tr { page-break-inside: avoid; }
-    table.rank-table th, table.rank-table td { border: 1px solid #cbd5e1; padding: 3.5px 5.5px; vertical-align: middle; }
-    table.rank-table thead th { background-color: #0f2460; color: #ffffff; font-weight: bold; text-align: center; font-size: 8px; }
+    table.rank-table th, table.rank-table td { border: 1px solid #cbd5e1; padding: 3px 5px; line-height: 1.25; vertical-align: middle; }
+    table.rank-table thead th { background-color: #0f2460; color: #ffffff; font-weight: bold; text-align: center; font-size: 7.8px; }
     .text-center { text-align: center; }
     .text-right { text-align: right; }
     .font-bold { font-weight: bold; }
     .top-row { background-color: #fefce8; }
     .zebra { background-color: #f8fafc; }
-    .tie-badge { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 3px; padding: 1px 4px; font-size: 7px; font-weight: bold; }
+    .tie-badge { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 3px; padding: 1px 4px; font-size: 6.8px; font-weight: bold; }
 
-    /* Blok Rekomendasi Tie-Breaker Terstruktur (Anti Terbelah) */
-    .rec-wrap { margin-top: 10px; }
+    /* Blok Tanda Tangan Langsung Di Bawah Tabel */
+    .sig-table { width: 100%; border-collapse: collapse; margin-top: 12px; page-break-inside: avoid; }
+    .sig-table td { border: none; padding: 0; vertical-align: top; }
+
+    /* Blok Rekomendasi Tie-Breaker Terstruktur (Catatan Di Bawah TTD) */
+    .rec-wrap { margin-top: 14px; }
     .rec-wrap.keep-together { page-break-inside: avoid; }
     .rec-wrap.break-before { page-break-before: always; }
     table.rec-table { width: 100%; border-collapse: collapse; }
@@ -62,10 +66,6 @@
     table.rec-table tbody tr:nth-child(even) td { background-color: #fffbeb; }
     .rec-title { font-weight: bold; color: #92400e; font-size: 8.3px; margin-bottom: 2px; }
     .rec-criteria { font-size: 7.3px; color: #78350f; line-height: 1.3; }
-
-    /* Blok Tanda Tangan */
-    .sig-table { width: 100%; border-collapse: collapse; margin-top: 16px; page-break-inside: avoid; }
-    .sig-table td { border: none; padding: 0; vertical-align: top; }
 </style>
 </head>
 <body>
@@ -84,20 +84,28 @@
     $rankMode = in_array(($rankMode ?? 'all'), ['all', 'top3_label', 'top3_only'], true) ? $rankMode : 'all';
     $displayRankings = $rankMode === 'top3_only'
         ? array_values(array_filter($rankings, fn ($r) => (int) ($r['rank'] ?? 99) <= 3))
-        : $rankings;
+        : array_values($rankings);
+
+    // Pastikan TTD selalu berada di halaman yang masih memuat baris tabel (tidak yatim di halaman baru)
+    $maxRowsSinglePage = 37;
+    $tableChunks = count($displayRankings) > $maxRowsSinglePage
+        ? [array_slice($displayRankings, 0, 33), array_slice($displayRankings, 33)]
+        : [$displayRankings];
+
     $tiedRows = collect($displayRankings)->filter(fn ($r) => ! empty($r['is_tied']))->values();
     $recWrapClass = $tiedRows->count() <= 24 ? 'keep-together' : 'break-before';
+    $globalNo = 0;
 @endphp
 
 {{-- KOP SURAT RESMI SMAN 1 GIANYAR (PERGUB BALI NO. 80/2018) --}}
 @include('partials.kop-surat-pdf')
 
 {{-- JUDUL LAPORAN --}}
-<div style="text-align: center; margin-top: 6px; margin-bottom: 6px;">
+<div style="text-align: center; margin-top: 5px; margin-bottom: 5px;">
     <div style="font-size: 11.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4px; color: #0f2460;">
         LAPORAN PERANGKINGAN LEGER NILAI RAPOR SISWA
     </div>
-    <div style="font-size: 8.5px; color: #374151; margin-top: 3px;">
+    <div style="font-size: 8.4px; color: #374151; margin-top: 2px;">
         Kelas: <strong>{{ $leger->class_name }}</strong>
         @if($leger->academic_year)
             &nbsp;&middot;&nbsp; Tahun Pelajaran: <strong>{{ $leger->academic_year }}</strong>
@@ -108,95 +116,117 @@
         &nbsp;&middot;&nbsp; Wali Kelas: <strong>{{ $leger->homeroom_teacher_name ?: ($teacher?->name ?? '—') }}</strong>
     </div>
     @if($rankMode === 'top3_only')
-        <div style="font-size: 7.8px; color: #92400e; font-weight: bold; margin-top: 2px;">
+        <div style="font-size: 7.6px; color: #92400e; font-weight: bold; margin-top: 2px;">
             Menampilkan Peringkat 1, 2, dan 3 dari {{ count($rankings) }} siswa
         </div>
     @elseif($rankMode === 'top3_label')
-        <div style="font-size: 7.8px; color: #4b5563; margin-top: 2px;">
+        <div style="font-size: 7.6px; color: #4b5563; margin-top: 2px;">
             Menampilkan seluruh siswa dengan peringkat 1, 2, dan 3 terbaik ({{ count($displayRankings) }} siswa)
         </div>
     @endif
 </div>
 
-{{-- TABEL PERANGKINGAN --}}
-<table class="rank-table">
-    <thead>
-        <tr>
-            @if($rankMode === 'top3_label')
-                <th style="width: 26px;">No</th>
-                <th style="width: 40px;">Ranking</th>
-            @else
-                <th style="width: 42px;">Ranking</th>
-            @endif
-            <th>Nama Siswa</th>
-            <th style="width: 26px;">L/P</th>
-            <th style="width: 72px;">NISN</th>
-            <th style="width: 58px;">Jumlah Nilai</th>
-            <th style="width: 48px;">S / I / A</th>
-            <th style="width: 112px;">Keterangan</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach($displayRankings as $i => $row)
-            @php
-                $rank = (int) ($row['rank'] ?? ($i + 1));
-                $isTop3 = $rank <= 3;
-                $rowClass = $isTop3 ? 'top-row' : ($i % 2 === 1 ? 'zebra' : '');
-                $totalFmt = fmod((float) ($row['total_score'] ?? 0), 1.0) === 0.0
-                    ? number_format((float) $row['total_score'], 0, ',', '.')
-                    : number_format((float) $row['total_score'], 2, ',', '.');
-            @endphp
-            <tr class="{{ $rowClass }}">
+{{-- TABEL PERANGKINGAN (TERBAGI RAPI JIKA >37 SISWA AGAR TTD TETAP MENYATU DENGAN TABEL) --}}
+@foreach($tableChunks as $chunkIdx => $chunkRows)
+    @if($chunkIdx > 0)
+        <div style="page-break-before: always;"></div>
+    @endif
+    <table class="rank-table">
+        <thead>
+            <tr>
                 @if($rankMode === 'top3_label')
-                    <td class="text-center" style="color: #4b5563;">{{ $i + 1 }}</td>
-                    <td class="text-center font-bold" style="color: {{ $isTop3 ? '#b45309' : '#9ca3af' }};">
-                        {{ $isTop3 ? $rank : '-' }}
-                    </td>
+                    <th style="width: 26px;">No</th>
+                    <th style="width: 40px;">Ranking</th>
                 @else
-                    <td class="text-center font-bold" style="color: {{ $isTop3 ? '#b45309' : '#0f2460' }};">
-                        {{ $rank }}
-                    </td>
+                    <th style="width: 42px;">Ranking</th>
                 @endif
-                <td class="{{ $isTop3 ? 'font-bold' : '' }}">
-                    {{ mb_strtoupper((string) ($row['name'] ?? '-'), 'UTF-8') }}
-                </td>
-                <td class="text-center font-bold" style="color: #334155;">
-                    {{ ($row['gender'] ?? '') !== '' ? $row['gender'] : '-' }}
-                </td>
-                <td class="text-center" style="font-size: 7.5px; color: #4b5563;">
-                    {{ $row['nisn'] ?: ($row['nis'] ?: '-') }}
-                </td>
-                <td class="text-center font-bold" style="color: #0f2460;">{{ $totalFmt }}</td>
-                <td class="text-center" style="font-size: 7.5px;">
-                    {{ $row['sakit'] ?? 0 }}/{{ $row['izin'] ?? 0 }}/{{ $row['alpa'] ?? 0 }}
-                </td>
-                <td style="font-size: 7.5px; color: #374151;">
-                    @if($rankMode === 'top3_label')
-                        @if(! empty($row['is_tied']))
-                            <span class="tie-badge">Nilai Sama</span>
-                            @if($isTop3)
-                                <strong style="color: #92400e;"> Peringkat {{ $rank }}</strong>
-                            @endif
-                        @elseif($isTop3)
-                            <strong style="color: #92400e;">Peringkat {{ $rank }}</strong>
-                        @else
-                            -
-                        @endif
-                    @else
-                        @if(! empty($row['is_tied']))
-                            <span class="tie-badge">Nilai Sama</span>
-                        @endif
-                        <span class="{{ $isTop3 ? 'font-bold' : '' }}" style="color: {{ $isTop3 ? '#92400e' : '#374151' }};">
-                            Peringkat {{ $rank }}
-                        </span>
-                    @endif
-                </td>
+                <th>Nama Siswa</th>
+                <th style="width: 26px;">L/P</th>
+                <th style="width: 72px;">NISN</th>
+                <th style="width: 58px;">Jumlah Nilai</th>
+                <th style="width: 48px;">S / I / A</th>
+                <th style="width: 114px;">Keterangan</th>
             </tr>
-        @endforeach
-    </tbody>
+        </thead>
+        <tbody>
+            @foreach($chunkRows as $row)
+                @php
+                    $globalNo++;
+                    $rank = (int) ($row['rank'] ?? $globalNo);
+                    $isTop3 = $rank <= 3;
+                    $rowClass = $isTop3 ? 'top-row' : (($globalNo - 1) % 2 === 1 ? 'zebra' : '');
+                    $totalFmt = fmod((float) ($row['total_score'] ?? 0), 1.0) === 0.0
+                        ? number_format((float) $row['total_score'], 0, ',', '.')
+                        : number_format((float) $row['total_score'], 2, ',', '.');
+                @endphp
+                <tr class="{{ $rowClass }}">
+                    @if($rankMode === 'top3_label')
+                        <td class="text-center" style="color: #4b5563;">{{ $globalNo }}</td>
+                        <td class="text-center font-bold" style="color: {{ $isTop3 ? '#b45309' : '#9ca3af' }};">
+                            {{ $isTop3 ? $rank : '-' }}
+                        </td>
+                    @else
+                        <td class="text-center font-bold" style="color: {{ $isTop3 ? '#b45309' : '#0f2460' }};">
+                            {{ $rank }}
+                        </td>
+                    @endif
+                    <td class="{{ $isTop3 ? 'font-bold' : '' }}">
+                        {{ mb_strtoupper((string) ($row['name'] ?? '-'), 'UTF-8') }}
+                    </td>
+                    <td class="text-center font-bold" style="color: #334155;">
+                        {{ ($row['gender'] ?? '') !== '' ? $row['gender'] : '-' }}
+                    </td>
+                    <td class="text-center" style="font-size: 7.4px; color: #4b5563;">
+                        {{ $row['nisn'] ?: ($row['nis'] ?: '-') }}
+                    </td>
+                    <td class="text-center font-bold" style="color: #0f2460;">{{ $totalFmt }}</td>
+                    <td class="text-center" style="font-size: 7.4px;">
+                        {{ $row['sakit'] ?? 0 }}/{{ $row['izin'] ?? 0 }}/{{ $row['alpa'] ?? 0 }}
+                    </td>
+                    <td style="font-size: 7.4px; color: #374151;">
+                        @if($rankMode === 'top3_label')
+                            @if(! empty($row['is_tied']))
+                                <span class="tie-badge">Nilai Sama</span>
+                                @if($isTop3)
+                                    <strong style="color: #92400e;"> Peringkat {{ $rank }}</strong>
+                                @endif
+                            @elseif($isTop3)
+                                <strong style="color: #92400e;">Peringkat {{ $rank }}</strong>
+                            @else
+                                -
+                            @endif
+                        @else
+                            @if(! empty($row['is_tied']))
+                                <span class="tie-badge">Nilai Sama</span>
+                            @endif
+                            <span class="{{ $isTop3 ? 'font-bold' : '' }}" style="color: {{ $isTop3 ? '#92400e' : '#374151' }};">
+                                Peringkat {{ $rank }}
+                            </span>
+                        @endif
+                    </td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+@endforeach
+
+{{-- TANDA TANGAN WALI KELAS LANGSUNG DI BAWAH TABEL (SATU HALAMAN DENGAN BARIS AKHIR TABEL) --}}
+<table class="sig-table">
+    <tr>
+        <td style="width: 60%;"></td>
+        <td style="width: 40%; text-align: center; font-size: 8.3px;">
+            <div>Gianyar, {{ now()->isoFormat('D MMMM Y') }}</div>
+            <div style="margin-top: 2px;">Wali Kelas {{ $leger->class_name }}</div>
+            <div style="height: 42px;"></div>
+            <div style="font-weight: bold; text-decoration: underline;">{{ $leger->homeroom_teacher_name ?: ($teacher?->name ?? 'Wali Kelas') }}</div>
+            @if(!empty($teacher?->nip))
+                <div style="font-size: 7.8px; color: #374151; margin-top: 2px;">NIP. {{ $teacher->nip }}</div>
+            @endif
+        </td>
+    </tr>
 </table>
 
-{{-- REKOMENDASI JIKA ADA TOTAL NILAI SAMA (TERSTRUKTUR, ANTI TERBELAH ANTAR HALAMAN) --}}
+{{-- CATATAN REKOMENDASI JIKA ADA TOTAL NILAI SAMA (DI BAWAH TTD, ANTI TERBELAH) --}}
 @if($tiedRows->isNotEmpty())
 <div class="rec-wrap {{ $recWrapClass }}">
     <table class="rec-table">
@@ -248,22 +278,6 @@
     </table>
 </div>
 @endif
-
-{{-- TANDA TANGAN WALI KELAS --}}
-<table class="sig-table">
-    <tr>
-        <td style="width: 60%;"></td>
-        <td style="width: 40%; text-align: center; font-size: 8.5px;">
-            <div>Gianyar, {{ now()->isoFormat('D MMMM Y') }}</div>
-            <div style="margin-top: 2px;">Wali Kelas {{ $leger->class_name }}</div>
-            <div style="height: 50px;"></div>
-            <div style="font-weight: bold; text-decoration: underline;">{{ $leger->homeroom_teacher_name ?: ($teacher?->name ?? 'Wali Kelas') }}</div>
-            @if(!empty($teacher?->nip))
-                <div style="font-size: 8px; color: #374151; margin-top: 2px;">NIP. {{ $teacher->nip }}</div>
-            @endif
-        </td>
-    </tr>
-</table>
 
 </body>
 </html>
