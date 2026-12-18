@@ -130,7 +130,7 @@
                         Rekomendasi Perangkingan untuk Total Nilai Sama ({{ $activeLeger->tied_groups_count }} kelompok)
                     </div>
                     <p class="text-[11px] text-amber-800">
-                        Kriteria tie-breaker otomatis: (1) Nilai Mapel Wajib TKA (Matematika, B. Indonesia, B. Inggris), (2) Rata-rata tertinggi, (3) Alpa &amp; ketidakhadiran tersedikit, (4) Nilai terendah paling tinggi (konsistensi), (5) Predikat Ekstrakurikuler (SB/B).
+                        Kriteria tie-breaker otomatis: (1) Nilai Mapel Wajib TKA (Matematika, B. Indonesia, B. Inggris), (2) Predikat Ekstrakurikuler (SB/B), (3) Alpa &amp; ketidakhadiran (S/I/A) tersedikit, (4) Nilai mapel terendah paling tinggi.
                     </p>
                     <ul class="space-y-1 text-xs text-amber-950 list-disc pl-4">
                         @foreach($tiedRows as $tr)

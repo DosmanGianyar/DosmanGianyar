@@ -705,7 +705,7 @@
                         </summary>
                         <div class="el-tie-body">
                             <p class="el-tie-rule">
-                                <strong>Penentu urutan otomatis (Tie-Breaker):</strong> (1) Nilai Mapel Wajib TKA (Matematika, B. Indonesia, B. Inggris), (2) Rata-rata tertinggi, (3) Alpa &amp; total ketidakhadiran tersedikit, (4) Nilai mapel terendah paling tinggi, (5) Predikat ekstrakurikuler (SB/B).
+                                <strong>Penentu urutan otomatis (Tie-Breaker):</strong> (1) Nilai Mapel Wajib TKA (Matematika, B. Indonesia, B. Inggris), (2) Predikat Ekstrakurikuler (SB/B), (3) Alpa &amp; ketidakhadiran (S/I/A) tersedikit, (4) Nilai mapel terendah paling tinggi.
                             </p>
                             <ul class="el-tie-list">
                                 @foreach($tiedRows as $tr)

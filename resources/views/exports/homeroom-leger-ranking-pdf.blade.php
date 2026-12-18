@@ -254,7 +254,7 @@
                         @endif
                     </div>
                     <div class="rec-criteria">
-                        <em>Kriteria tie-breaker otomatis: (1) Nilai Mapel Wajib TKA (Matematika, B. Indonesia, B. Inggris), (2) Rata-rata tertinggi, (3) Alpa &amp; ketidakhadiran tersedikit, (4) Nilai minimum tertinggi, (5) Predikat Ekstrakurikuler (SB/B).</em>
+                        <em>Kriteria tie-breaker otomatis: (1) Nilai Mapel Wajib TKA (Matematika, B. Indonesia, B. Inggris), (2) Predikat Ekstrakurikuler (SB/B), (3) Alpa &amp; ketidakhadiran (S/I/A) tersedikit, (4) Nilai mapel terendah paling tinggi.</em>
                     </div>
                 </th>
             </tr>

@@ -361,12 +361,12 @@ class LegerRankingService
                 ?: ((float) ($b['tka_mtk'] ?? -1) <=> (float) ($a['tka_mtk'] ?? -1))
                 ?: ((float) ($b['tka_bin'] ?? -1) <=> (float) ($a['tka_bin'] ?? -1))
                 ?: ((float) ($b['tka_bing'] ?? -1) <=> (float) ($a['tka_bing'] ?? -1))
-                ?: ($b['average'] <=> $a['average'])
+                ?: ($b['extra_sb'] <=> $a['extra_sb'])
+                ?: ($b['extra_b'] <=> $a['extra_b'])
                 ?: ($a['alpa'] <=> $b['alpa'])
                 ?: ($a['total_absence'] <=> $b['total_absence'])
                 ?: ($b['min_score'] <=> $a['min_score'])
-                ?: ($b['extra_sb'] <=> $a['extra_sb'])
-                ?: ($b['extra_b'] <=> $a['extra_b'])
+                ?: ($b['average'] <=> $a['average'])
                 ?: ($b['max_score'] <=> $a['max_score'])
                 ?: strcasecmp((string) $a['name'], (string) $b['name']);
         });
@@ -409,8 +409,10 @@ class LegerRankingService
                             $reasons[] = "nilai B. Inggris wajib TKA lebih tinggi ({$st['tka_bing']} vs {$next['tka_bing']})";
                         }
 
-                        if ($st['average'] > $next['average']) {
-                            $reasons[] = "rata-rata lebih tinggi ({$st['average']} vs {$next['average']})";
+                        if ($st['extra_sb'] > $next['extra_sb']) {
+                            $reasons[] = "predikat ekstra SB lebih banyak ({$st['extra_sb']} vs {$next['extra_sb']})";
+                        } elseif ($st['extra_b'] > $next['extra_b']) {
+                            $reasons[] = "predikat ekstra B lebih banyak ({$st['extra_b']} vs {$next['extra_b']})";
                         }
                         if ($st['alpa'] < $next['alpa']) {
                             $reasons[] = "alpa lebih sedikit ({$st['alpa']} vs {$next['alpa']})";
@@ -420,10 +422,8 @@ class LegerRankingService
                         if ($st['min_score'] > $next['min_score']) {
                             $reasons[] = "nilai terendah lebih baik ({$st['min_score']} vs {$next['min_score']})";
                         }
-                        if ($st['extra_sb'] > $next['extra_sb']) {
-                            $reasons[] = "predikat ekstra SB lebih banyak ({$st['extra_sb']} vs {$next['extra_sb']})";
-                        } elseif ($st['extra_b'] > $next['extra_b']) {
-                            $reasons[] = "keaktifan ekstra lebih tinggi";
+                        if ($st['average'] > $next['average']) {
+                            $reasons[] = "rata-rata lebih tinggi ({$st['average']} vs {$next['average']})";
                         }
                         $detail = ! empty($reasons)
                             ? implode(', ', array_slice($reasons, 0, 2))
@@ -443,12 +443,12 @@ class LegerRankingService
                         if ($tkaDiffers && $st['tka_count'] > 0) {
                             $stTka = $this->formatTkaNumber($st['tka_total']);
                             $reasons[] = "nilai wajib TKA {$stTka}" . ($tkaDetail !== '' ? " ({$tkaDetail})" : '');
+                        } elseif ($st['extra_sb'] < $prev['extra_sb'] || ($st['extra_sb'] === $prev['extra_sb'] && $st['extra_b'] < $prev['extra_b'])) {
+                            $reasons[] = "ekstra SB:{$st['extra_sb']} B:{$st['extra_b']}";
                         } elseif ($st['total_absence'] > $prev['total_absence']) {
                             $reasons[] = "ketidakhadiran {$st['total_absence']} hari";
                         } elseif ($st['min_score'] < $prev['min_score']) {
                             $reasons[] = "nilai terendah {$st['min_score']}";
-                        } elseif ($st['extra_sb'] < $prev['extra_sb']) {
-                            $reasons[] = "ekstra SB {$st['extra_sb']}";
                         }
                         $students[$idx]['tie_recommendation'] = ucfirst(implode('; ', $reasons)) . '.';
                     }
