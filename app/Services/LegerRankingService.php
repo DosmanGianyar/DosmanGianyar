@@ -81,6 +81,7 @@ class LegerRankingService
         // 2. Temukan baris header utama (baris yang memuat NAMA SISWA)
         $headerRow = null;
         $nameCol = 2;
+        $genderCol = null;
         $nisnCol = null;
         $nisCol = null;
         $mapelStartCol = null;
@@ -113,6 +114,8 @@ class LegerRankingService
                 $nisnCol = $c;
             } elseif ($val === 'NIS' || $val === 'NIPD') {
                 $nisCol = $c;
+            } elseif ($val === 'L/P' || $val === 'JK' || $val === 'JENIS KELAMIN' || $val === 'KELAMIN') {
+                $genderCol = $c;
             } elseif (str_contains($val, 'MATA PELAJARAN') || $val === 'MAPEL') {
                 $mapelStartCol = $c;
             } elseif (str_contains($val, 'KETIDAKHADIRAN') || str_contains($val, 'ABSENSI')) {
@@ -228,8 +231,10 @@ class LegerRankingService
                 continue;
             }
 
-            $nisn = $nisnCol ? trim((string) $sheet->getCell(Coordinate::stringFromColumnIndex($nisnCol) . $r)->getFormattedValue()) : '';
-            $nis  = $nisCol ? trim((string) $sheet->getCell(Coordinate::stringFromColumnIndex($nisCol) . $r)->getFormattedValue()) : '';
+            $nisn   = $nisnCol ? trim((string) $sheet->getCell(Coordinate::stringFromColumnIndex($nisnCol) . $r)->getFormattedValue()) : '';
+            $nis    = $nisCol ? trim((string) $sheet->getCell(Coordinate::stringFromColumnIndex($nisCol) . $r)->getFormattedValue()) : '';
+            $genderRaw = $genderCol ? strtoupper(trim((string) $sheet->getCell(Coordinate::stringFromColumnIndex($genderCol) . $r)->getCalculatedValue())) : '';
+            $gender = str_starts_with($genderRaw, 'L') ? 'L' : (str_starts_with($genderRaw, 'P') ? 'P' : '');
 
             $scores = [];
             $numericValues = [];
@@ -272,6 +277,7 @@ class LegerRankingService
 
             $students[] = [
                 'name'          => $name,
+                'gender'        => $gender,
                 'nisn'          => $nisn,
                 'nis'           => $nis,
                 'scores'        => $scores,
@@ -294,7 +300,42 @@ class LegerRankingService
             throw new RuntimeException('Tidak ada baris nilai siswa yang valid pada file leger.');
         }
 
-        // 6. Urutkan: Total Nilai terbesar -> Rata-rata -> Alpa tersedikit -> Total ketidakhadiran tersedikit -> Nilai minimum tertinggi -> Ekstra SB -> Ekstra B -> Nilai maks -> Nama
+        $ranked = $this->rankStudents($students);
+
+        $cleanSubjects = array_map(fn (array $s) => [
+            'code' => $s['code'],
+            'name' => $s['name'],
+        ], $subjects);
+
+        return [
+            'title'             => $title,
+            'class_name'        => $className,
+            'academic_year'     => $academicYear,
+            'semester'          => $semester,
+            'subjects'          => $cleanSubjects,
+            'rankings'          => $ranked['rankings'],
+            'tied_groups_count' => $ranked['tied_groups_count'],
+            'total_students'    => $ranked['total_students'],
+        ];
+    }
+
+    /**
+     * Mengurutkan daftar siswa berdasarkan jumlah nilai terbesar dan menentukan peringkat
+     * dengan tie-breaker bertingkat serta rekomendasi objektif bila ada jumlah nilai yang sama.
+     *
+     * @param array<int, array<string, mixed>> $students
+     * @return array{rankings: array<int, array<string, mixed>>, tied_groups_count: int, total_students: int}
+     */
+    public function rankStudents(array $students): array
+    {
+        if (empty($students)) {
+            return [
+                'rankings'          => [],
+                'tied_groups_count' => 0,
+                'total_students'    => 0,
+            ];
+        }
+
         usort($students, function (array $a, array $b): int {
             return ($b['total_score'] <=> $a['total_score'])
                 ?: ($b['average'] <=> $a['average'])
@@ -304,10 +345,9 @@ class LegerRankingService
                 ?: ($b['extra_sb'] <=> $a['extra_sb'])
                 ?: ($b['extra_b'] <=> $a['extra_b'])
                 ?: ($b['max_score'] <=> $a['max_score'])
-                ?: strcasecmp($a['name'], $b['name']);
+                ?: strcasecmp((string) $a['name'], (string) $b['name']);
         });
 
-        // 7. Deteksi nilai total yang sama (tie) & buat rekomendasi objektif
         $groupedByTotal = [];
         foreach ($students as $idx => $st) {
             $key = number_format((float) $st['total_score'], 2, '.', '');
@@ -315,7 +355,7 @@ class LegerRankingService
         }
 
         $tiedGroupsCount = 0;
-        foreach ($groupedByTotal as $totalKey => $indices) {
+        foreach ($groupedByTotal as $indices) {
             $groupSize = count($indices);
             if ($groupSize > 1) {
                 $tiedGroupsCount++;
@@ -351,10 +391,10 @@ class LegerRankingService
                         $detail = ! empty($reasons)
                             ? implode(', ', array_slice($reasons, 0, 2))
                             : 'pertimbangan konsistensi nilai & kehadiran';
-                        $students[$idx]['tie_recommendation'] = "Nilai total sama ({$st['total_score']}). Rekomendasi peringkat lebih tinggi: {$detail}.";
+                        $students[$idx]['tie_recommendation'] = "Jumlah nilai sama ({$st['total_score']}). Rekomendasi peringkat lebih tinggi: {$detail}.";
                     } else {
                         $prev = $students[$indices[$posInGroup - 1]];
-                        $reasons[] = "total nilai sama ({$st['total_score']}) dengan {$prev['name']}";
+                        $reasons[] = "jumlah nilai sama ({$st['total_score']}) dengan {$prev['name']}";
                         if ($st['total_absence'] > $prev['total_absence']) {
                             $reasons[] = "ketidakhadiran {$st['total_absence']} hari";
                         } elseif ($st['min_score'] < $prev['min_score']) {
@@ -368,17 +408,7 @@ class LegerRankingService
             }
         }
 
-        $cleanSubjects = array_map(fn (array $s) => [
-            'code' => $s['code'],
-            'name' => $s['name'],
-        ], $subjects);
-
         return [
-            'title'             => $title,
-            'class_name'        => $className,
-            'academic_year'     => $academicYear,
-            'semester'          => $semester,
-            'subjects'          => $cleanSubjects,
             'rankings'          => $students,
             'tied_groups_count' => $tiedGroupsCount,
             'total_students'    => count($students),

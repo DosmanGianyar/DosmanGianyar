@@ -40,7 +40,7 @@
         @if($leger->semester)
             &nbsp;&middot;&nbsp; Semester: <strong>{{ $leger->semester }}</strong>
         @endif
-        &nbsp;&middot;&nbsp; Wali Kelas: <strong>{{ $teacher->name }}</strong>
+        &nbsp;&middot;&nbsp; Wali Kelas: <strong>{{ $leger->homeroom_teacher_name ?: ($teacher?->name ?? '—') }}</strong>
     </div>
 </div>
 
@@ -48,15 +48,16 @@
 <table class="rank-table">
     <thead>
         <tr>
-            <th style="width: 34px;">Rank</th>
-            <th>Nama Peserta Didik</th>
-            <th style="width: 64px;">NISN / NIS</th>
-            <th style="width: 34px;">Mapel</th>
-            <th style="width: 50px;">Total Nilai</th>
-            <th style="width: 44px;">Rata-rata</th>
-            <th style="width: 44px;">S / I / A</th>
-            <th style="width: 44px;">Ekstra</th>
-            <th style="width: 110px;">Keterangan</th>
+            <th style="width: 34px;">Ranking</th>
+            <th>Nama Siswa</th>
+            <th style="width: 24px;">L/P</th>
+            <th style="width: 60px;">NISN</th>
+            <th style="width: 32px;">Mapel</th>
+            <th style="width: 50px;">Jumlah Nilai</th>
+            <th style="width: 42px;">Rata-rata</th>
+            <th style="width: 42px;">S / I / A</th>
+            <th style="width: 42px;">Ekstra</th>
+            <th style="width: 102px;">Keterangan</th>
         </tr>
     </thead>
     <tbody>
@@ -75,6 +76,9 @@
                 </td>
                 <td class="{{ $isTop3 ? 'font-bold' : '' }}">
                     {{ $row['name'] ?? '-' }}
+                </td>
+                <td class="text-center font-bold" style="color: #334155;">
+                    {{ ($row['gender'] ?? '') !== '' ? $row['gender'] : '-' }}
                 </td>
                 <td class="text-center" style="font-size: 7.5px; color: #4b5563;">
                     {{ $row['nisn'] ?: ($row['nis'] ?: '-') }}
@@ -132,8 +136,8 @@
             <div>Gianyar, {{ now()->isoFormat('D MMMM Y') }}</div>
             <div style="margin-top: 2px;">Wali Kelas {{ $leger->class_name }}</div>
             <div style="height: 52px;"></div>
-            <div style="font-weight: bold; text-decoration: underline;">{{ $teacher->name }}</div>
-            @if(!empty($teacher->nip))
+            <div style="font-weight: bold; text-decoration: underline;">{{ $leger->homeroom_teacher_name ?: ($teacher?->name ?? 'Wali Kelas') }}</div>
+            @if(!empty($teacher?->nip))
                 <div style="font-size: 8px; color: #374151; margin-top: 2px;">NIP. {{ $teacher->nip }}</div>
             @endif
         </td>

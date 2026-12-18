@@ -105,6 +105,14 @@ Route::middleware(['auth', 'role:admin,admin_kesiswaan,admin_kurikulum,admin_pre
     Route::get('/achievement-report/excel', [AdminAchievementExport::class, 'excel'])->name('achievement-report.excel');
 });
 
+// ─── Leger & Perangkingan e-Rapor (Admin, Kurikulum, Kesiswaan) ─────────────
+Route::middleware(['auth', 'role:admin,admin_kesiswaan,admin_kurikulum'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/erapor-leger/{leger}/pdf', [\App\Http\Controllers\Admin\EraporLegerExportController::class, 'pdf'])
+        ->name('erapor-leger.pdf');
+    Route::get('/erapor-leger/{leger}/csv', [\App\Http\Controllers\Admin\EraporLegerExportController::class, 'csv'])
+        ->name('erapor-leger.csv');
+});
+
 // ─── Admin (non-Filament) ─────────────────────────────────────────────────────
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/import-users', [UserImportController::class, 'showForm'])->name('users.import.form');

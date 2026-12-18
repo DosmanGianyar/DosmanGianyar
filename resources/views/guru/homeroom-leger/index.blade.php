@@ -64,6 +64,9 @@
                     @if($item->semester)
                         <span class="opacity-75">({{ $item->semester }})</span>
                     @endif
+                    @if($item->source_type === 'erapor')
+                        <span class="rounded bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] font-bold">e-Rapor</span>
+                    @endif
                 </a>
             @endforeach
         </div>
@@ -94,6 +97,7 @@
                        class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 transition">
                         <span>Download PDF (Kop &amp; TTD)</span>
                     </a>
+                    @if($activeLeger->source_type !== 'erapor')
                     <form action="{{ route('guru.homeroom-leger.destroy', $activeLeger) }}" method="POST"
                         data-confirm="Hapus arsip leger ini?"
                         data-confirm-title="Hapus Arsip Leger"
@@ -104,6 +108,7 @@
                             Hapus
                         </button>
                     </form>
+                    @endif
                 </div>
             </div>
 
@@ -129,11 +134,12 @@
                 <table class="min-w-full text-xs border-collapse">
                     <thead>
                         <tr class="bg-slate-800 text-white">
-                            <th class="px-3 py-2 text-center border border-slate-700">Rank</th>
+                            <th class="px-3 py-2 text-center border border-slate-700">Ranking</th>
                             <th class="px-3 py-2 text-left border border-slate-700">Nama Siswa</th>
+                            <th class="px-3 py-2 text-center border border-slate-700">L/P</th>
                             <th class="px-3 py-2 text-center border border-slate-700">NISN / NIS</th>
                             <th class="px-3 py-2 text-center border border-slate-700">Jml Mapel</th>
-                            <th class="px-3 py-2 text-center border border-slate-700">Total Nilai</th>
+                            <th class="px-3 py-2 text-center border border-slate-700">Jumlah Nilai</th>
                             <th class="px-3 py-2 text-center border border-slate-700">Rata-rata</th>
                             <th class="px-3 py-2 text-center border border-slate-700">Min / Max</th>
                             <th class="px-3 py-2 text-center border border-slate-700">S / I / A</th>
@@ -149,6 +155,7 @@
                                     #{{ $row['rank'] }}
                                 </td>
                                 <td class="px-3 py-2 font-semibold text-slate-900">{{ $row['name'] }}</td>
+                                <td class="px-3 py-2 text-center font-bold text-slate-700">{{ ($row['gender'] ?? '') !== '' ? $row['gender'] : '-' }}</td>
                                 <td class="px-3 py-2 text-center text-slate-500">{{ $row['nisn'] ?: ($row['nis'] ?: '-') }}</td>
                                 <td class="px-3 py-2 text-center">{{ $row['subject_count'] }}</td>
                                 <td class="px-3 py-2 text-center font-extrabold text-indigo-700">{{ $row['total_score'] }}</td>

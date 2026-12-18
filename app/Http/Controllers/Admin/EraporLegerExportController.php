@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\HomeroomLeger;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class EraporLegerExportController extends Controller
+{
+    public function pdf(HomeroomLeger $leger): Response
+    {
+        @ini_set('memory_limit', '512M');
+        @set_time_limit(180);
+
+        $leger->loadMissing(['teacher', 'schoolClass.homeroomTeacher']);
+        $rankings = is_array($leger->rankings_json) ? $leger->rankings_json : [];
+
+        $pdf = Pdf::loadView('exports.homeroom-leger-ranking-pdf', [
+            'leger'    => $leger,
+            'teacher'  => $leger->schoolClass?->homeroomTeacher ?? $leger->teacher,
+            'rankings' => $rankings,
+        ])->setPaper('a4', 'portrait');
+
+        $safeClass = preg_replace('/[^A-Za-z0-9_-]+/', '-', $leger->class_name ?: 'kelas');
+        $semTag = $leger->semester_id ?: 'erapor';
+        $filename = "Ranking-Leger-{$safeClass}-{$semTag}.pdf";
+
+        return $pdf->stream($filename);
+    }
+
+    public function csv(HomeroomLeger $leger): StreamedResponse
+    {
+        $rankings = is_array($leger->rankings_json) ? $leger->rankings_json : [];
+        $subjects = is_array($leger->subjects_json) ? $leger->subjects_json : [];
+
+        $safeClass = preg_replace('/[^A-Za-z0-9_-]+/', '-', $leger->class_name ?: 'kelas');
+        $semTag = $leger->semester_id ?: 'leger';
+        $filename = "Ranking-Leger-{$safeClass}-{$semTag}.csv";
+
+        return response()->streamDownload(function () use ($rankings, $subjects): void {
+            $out = fopen('php://output', 'w');
+            // UTF-8 BOM agar Excel langsung membaca karakter UTF-8 dengan benar
+            fwrite($out, "\xEF\xBB\xBF");
+
+            $headers = [
+                'Ranking',
+                'Nama Siswa',
+                'Jenis Kelamin (L/P)',
+                'NISN',
+                'Jumlah Mapel',
+                'Jumlah Nilai',
+                'Rata-rata',
+                'Nilai Min',
+                'Nilai Maks',
+                'Sakit',
+                'Izin',
+                'Alpa',
+                'Ekstra SB',
+                'Ekstra B',
+                'Nilai Sama',
+                'Keterangan / Rekomendasi',
+            ];
+            foreach ($subjects as $subj) {
+                $code = trim((string) ($subj['code'] ?? ''));
+                $name = trim((string) ($subj['name'] ?? ''));
+                $headers[] = $name && $name !== $code ? "{$code} ({$name})" : $code;
+            }
+            fputcsv($out, $headers);
+
+            foreach ($rankings as $row) {
+                $line = [
+                    $row['rank'] ?? '',
+                    $row['name'] ?? '',
+                    ($row['gender'] ?? '') !== '' ? $row['gender'] : '-',
+                    $row['nisn'] ?: ($row['nis'] ?: '-'),
+                    $row['subject_count'] ?? 0,
+                    $row['total_score'] ?? 0,
+                    $row['average'] ?? 0,
+                    $row['min_score'] ?? 0,
+                    $row['max_score'] ?? 0,
+                    $row['sakit'] ?? 0,
+                    $row['izin'] ?? 0,
+                    $row['alpa'] ?? 0,
+                    $row['extra_sb'] ?? 0,
+                    $row['extra_b'] ?? 0,
+                    ! empty($row['is_tied']) ? 'Ya' : 'Tidak',
+                    $row['tie_recommendation'] ?? (! empty($row['rank']) && $row['rank'] <= 3 ? "Peringkat {$row['rank']}" : '-'),
+                ];
+                $scores = is_array($row['scores'] ?? null) ? $row['scores'] : [];
+                foreach ($subjects as $subj) {
+                    $code = (string) ($subj['code'] ?? '');
+                    $line[] = $scores[$code] ?? '';
+                }
+                fputcsv($out, $line);
+            }
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+}

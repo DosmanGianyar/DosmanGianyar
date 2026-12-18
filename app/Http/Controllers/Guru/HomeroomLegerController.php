@@ -20,8 +20,19 @@ class HomeroomLegerController extends Controller
         $homeroomClasses = SchoolClass::where('homeroom_teacher_id', $teacher->id)
             ->orderBy('name')
             ->get();
+        $homeroomClassIds = $homeroomClasses->pluck('id')->all();
 
-        $legers = HomeroomLeger::where('teacher_id', $teacher->id)
+        $legers = HomeroomLeger::with(['schoolClass.homeroomTeacher'])
+            ->where(function ($q) use ($teacher, $homeroomClassIds): void {
+                $q->where('teacher_id', $teacher->id);
+                if (! empty($homeroomClassIds)) {
+                    $q->orWhere(function ($sub) use ($homeroomClassIds): void {
+                        $sub->where('source_type', 'erapor')
+                            ->whereIn('school_class_id', $homeroomClassIds);
+                    });
+                }
+            })
+            ->orderByDesc('semester_id')
             ->orderByDesc('created_at')
             ->get();
 
@@ -93,7 +104,12 @@ class HomeroomLegerController extends Controller
     public function exportPdf(HomeroomLeger $leger)
     {
         $user = Auth::user();
-        if ($user && (int) $leger->teacher_id !== (int) $user->id && $user->role !== 'admin') {
+        $isOwner = $user && (int) $leger->teacher_id === (int) $user->id;
+        $isHomeroomOfClass = $user && $leger->school_class_id && SchoolClass::where('id', $leger->school_class_id)
+            ->where('homeroom_teacher_id', $user->id)
+            ->exists();
+
+        if ($user && ! $isOwner && ! $isHomeroomOfClass && $user->role !== 'admin') {
             abort(403, 'Anda tidak berhak mengunduh laporan leger ini.');
         }
 
@@ -108,7 +124,7 @@ class HomeroomLegerController extends Controller
     public function destroy(HomeroomLeger $leger): RedirectResponse
     {
         $user = Auth::user();
-        if ((int) $leger->teacher_id !== (int) $user->id && $user->role !== 'admin') {
+        if (($leger->source_type === 'erapor' && $user->role !== 'admin') || ((int) $leger->teacher_id !== (int) $user->id && $user->role !== 'admin')) {
             abort(403);
         }
 
@@ -121,8 +137,8 @@ class HomeroomLegerController extends Controller
 
     private function renderPdfResponse(HomeroomLeger $leger)
     {
-        $leger->loadMissing('teacher');
-        $teacher = $leger->teacher;
+        $leger->loadMissing(['teacher', 'schoolClass.homeroomTeacher']);
+        $teacher = $leger->schoolClass?->homeroomTeacher ?? $leger->teacher;
         $rankings = is_array($leger->rankings_json) ? $leger->rankings_json : [];
 
         $pdf = Pdf::loadView('exports.homeroom-leger-ranking-pdf', [
