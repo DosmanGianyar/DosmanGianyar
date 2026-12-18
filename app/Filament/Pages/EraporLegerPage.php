@@ -28,6 +28,7 @@ class EraporLegerPage extends Page
     public ?int $selectedLegerId = null;
     public string $search = '';
     public bool $showSubjectColumns = false;
+    public string $rankMode = 'all';
 
     public static function canAccess(): bool
     {

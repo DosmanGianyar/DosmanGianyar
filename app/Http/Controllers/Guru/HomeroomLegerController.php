@@ -101,7 +101,7 @@ class HomeroomLegerController extends Controller
             ->with('success', "Leger kelas {$leger->class_name} berhasil diolah ({$leger->total_students} siswa dirangking otomatis).");
     }
 
-    public function exportPdf(HomeroomLeger $leger)
+    public function exportPdf(Request $request, HomeroomLeger $leger)
     {
         $user = Auth::user();
         $isOwner = $user && (int) $leger->teacher_id === (int) $user->id;
@@ -113,12 +113,12 @@ class HomeroomLegerController extends Controller
             abort(403, 'Anda tidak berhak mengunduh laporan leger ini.');
         }
 
-        return $this->renderPdfResponse($leger);
+        return $this->renderPdfResponse($leger, $this->resolveRankMode($request));
     }
 
-    public function exportPdfSigned(HomeroomLeger $leger)
+    public function exportPdfSigned(Request $request, HomeroomLeger $leger)
     {
-        return $this->renderPdfResponse($leger);
+        return $this->renderPdfResponse($leger, $this->resolveRankMode($request));
     }
 
     public function destroy(HomeroomLeger $leger): RedirectResponse
@@ -135,7 +135,13 @@ class HomeroomLegerController extends Controller
             ->with('success', 'Data leger berhasil dihapus.');
     }
 
-    private function renderPdfResponse(HomeroomLeger $leger)
+    private function resolveRankMode(Request $request): string
+    {
+        $mode = (string) $request->query('rank_mode', 'all');
+        return in_array($mode, ['all', 'top3_label', 'top3_only'], true) ? $mode : 'all';
+    }
+
+    private function renderPdfResponse(HomeroomLeger $leger, string $rankMode = 'all')
     {
         $leger->loadMissing(['teacher', 'schoolClass.homeroomTeacher']);
         $teacher = $leger->schoolClass?->homeroomTeacher ?? $leger->teacher;
@@ -145,6 +151,7 @@ class HomeroomLegerController extends Controller
             'leger'    => $leger,
             'teacher'  => $teacher,
             'rankings' => $rankings,
+            'rankMode' => $rankMode,
         ])->setPaper('a4', 'portrait');
 
         $safeClass = preg_replace('/[^A-Za-z0-9_-]+/', '-', $leger->class_name ?: 'kelas');

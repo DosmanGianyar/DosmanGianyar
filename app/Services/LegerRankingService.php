@@ -300,12 +300,12 @@ class LegerRankingService
             throw new RuntimeException('Tidak ada baris nilai siswa yang valid pada file leger.');
         }
 
-        $ranked = $this->rankStudents($students);
-
         $cleanSubjects = array_map(fn (array $s) => [
             'code' => $s['code'],
             'name' => $s['name'],
         ], $subjects);
+
+        $ranked = $this->rankStudents($students, $cleanSubjects);
 
         return [
             'title'             => $title,
@@ -321,12 +321,14 @@ class LegerRankingService
 
     /**
      * Mengurutkan daftar siswa berdasarkan jumlah nilai terbesar dan menentukan peringkat
-     * dengan tie-breaker bertingkat serta rekomendasi objektif bila ada jumlah nilai yang sama.
+     * dengan tie-breaker bertingkat (prioritas #1: nilai mapel wajib TKA — Matematika Umum,
+     * Bahasa Indonesia, Bahasa Inggris) serta rekomendasi objektif bila ada jumlah nilai yang sama.
      *
      * @param array<int, array<string, mixed>> $students
+     * @param array<int, array{code?: string, name?: string}> $subjects
      * @return array{rankings: array<int, array<string, mixed>>, tied_groups_count: int, total_students: int}
      */
-    public function rankStudents(array $students): array
+    public function rankStudents(array $students, array $subjects = []): array
     {
         if (empty($students)) {
             return [
@@ -336,8 +338,28 @@ class LegerRankingService
             ];
         }
 
+        $tkaCodes = $this->detectTkaSubjectCodes($subjects, $students);
+
+        foreach ($students as $idx => $st) {
+            $scores = is_array($st['scores'] ?? null) ? $st['scores'] : [];
+            $tkaMtk = $this->extractSubjectScore($scores, $tkaCodes['mtk']);
+            $tkaBin = $this->extractSubjectScore($scores, $tkaCodes['bin']);
+            $tkaBing = $this->extractSubjectScore($scores, $tkaCodes['bing']);
+
+            $tkaVals = array_values(array_filter([$tkaMtk, $tkaBin, $tkaBing], fn ($v) => $v !== null));
+            $students[$idx]['tka_mtk'] = $tkaMtk;
+            $students[$idx]['tka_bin'] = $tkaBin;
+            $students[$idx]['tka_bing'] = $tkaBing;
+            $students[$idx]['tka_total'] = round(array_sum($tkaVals), 2);
+            $students[$idx]['tka_count'] = count($tkaVals);
+        }
+
         usort($students, function (array $a, array $b): int {
             return ($b['total_score'] <=> $a['total_score'])
+                ?: ($b['tka_total'] <=> $a['tka_total'])
+                ?: ((float) ($b['tka_mtk'] ?? -1) <=> (float) ($a['tka_mtk'] ?? -1))
+                ?: ((float) ($b['tka_bin'] ?? -1) <=> (float) ($a['tka_bin'] ?? -1))
+                ?: ((float) ($b['tka_bing'] ?? -1) <=> (float) ($a['tka_bing'] ?? -1))
                 ?: ($b['average'] <=> $a['average'])
                 ?: ($a['alpa'] <=> $b['alpa'])
                 ?: ($a['total_absence'] <=> $b['total_absence'])
@@ -370,8 +392,22 @@ class LegerRankingService
 
                 if ($groupSize > 1) {
                     $reasons = [];
+                    $tkaDetail = $this->formatTkaBreakdown($st);
+
                     if ($posInGroup === 0) {
                         $next = $students[$indices[1]];
+                        if ($st['tka_total'] > $next['tka_total']) {
+                            $stTka = $this->formatTkaNumber($st['tka_total']);
+                            $nextTka = $this->formatTkaNumber($next['tka_total']);
+                            $reasons[] = "nilai wajib TKA lebih tinggi ({$stTka} vs {$nextTka}" . ($tkaDetail !== '' ? "; {$tkaDetail}" : '') . ')';
+                        } elseif (($st['tka_mtk'] ?? -1) > ($next['tka_mtk'] ?? -1)) {
+                            $reasons[] = "nilai Matematika wajib TKA lebih tinggi ({$st['tka_mtk']} vs {$next['tka_mtk']})";
+                        } elseif (($st['tka_bin'] ?? -1) > ($next['tka_bin'] ?? -1)) {
+                            $reasons[] = "nilai B. Indonesia wajib TKA lebih tinggi ({$st['tka_bin']} vs {$next['tka_bin']})";
+                        } elseif (($st['tka_bing'] ?? -1) > ($next['tka_bing'] ?? -1)) {
+                            $reasons[] = "nilai B. Inggris wajib TKA lebih tinggi ({$st['tka_bing']} vs {$next['tka_bing']})";
+                        }
+
                         if ($st['average'] > $next['average']) {
                             $reasons[] = "rata-rata lebih tinggi ({$st['average']} vs {$next['average']})";
                         }
@@ -395,7 +431,18 @@ class LegerRankingService
                     } else {
                         $prev = $students[$indices[$posInGroup - 1]];
                         $reasons[] = "jumlah nilai sama ({$st['total_score']}) dengan {$prev['name']}";
-                        if ($st['total_absence'] > $prev['total_absence']) {
+
+                        $tkaDiffers = ($st['tka_total'] < $prev['tka_total'])
+                            || ($st['tka_total'] == $prev['tka_total'] && (
+                                ($st['tka_mtk'] ?? -1) !== ($prev['tka_mtk'] ?? -1)
+                                || ($st['tka_bin'] ?? -1) !== ($prev['tka_bin'] ?? -1)
+                                || ($st['tka_bing'] ?? -1) !== ($prev['tka_bing'] ?? -1)
+                            ));
+
+                        if ($tkaDiffers && $st['tka_count'] > 0) {
+                            $stTka = $this->formatTkaNumber($st['tka_total']);
+                            $reasons[] = "nilai wajib TKA {$stTka}" . ($tkaDetail !== '' ? " ({$tkaDetail})" : '');
+                        } elseif ($st['total_absence'] > $prev['total_absence']) {
                             $reasons[] = "ketidakhadiran {$st['total_absence']} hari";
                         } elseif ($st['min_score'] < $prev['min_score']) {
                             $reasons[] = "nilai terendah {$st['min_score']}";
@@ -413,5 +460,143 @@ class LegerRankingService
             'tied_groups_count' => $tiedGroupsCount,
             'total_students'    => count($students),
         ];
+    }
+
+    /**
+     * Deteksi kode mata pelajaran wajib TKA (Matematika Umum, Bahasa Indonesia, Bahasa Inggris)
+     * tanpa mencampur dengan Matematika/Bahasa Inggris Tingkat Lanjut atau Peminatan.
+     *
+     * @param array<int, array{code?: string, name?: string}> $subjects
+     * @param array<int, array<string, mixed>> $students
+     * @return array{mtk: array<int, string>, bin: array<int, string>, bing: array<int, string>}
+     */
+    private function detectTkaSubjectCodes(array $subjects, array $students): array
+    {
+        $mtkCodes = [];
+        $binCodes = [];
+        $bingCodes = [];
+
+        foreach ($subjects as $subj) {
+            $code = trim((string) ($subj['code'] ?? ''));
+            $name = strtoupper(trim((string) ($subj['name'] ?? '')));
+            $codeUpper = strtoupper($code);
+
+            if ($code === '') {
+                continue;
+            }
+
+            $isAdvanced = str_contains($name, 'LANJUT')
+                || str_contains($name, 'PEMINATAN')
+                || str_contains($codeUpper, ' TL')
+                || str_ends_with($codeUpper, 'TL');
+
+            if (! $isAdvanced) {
+                if (
+                    str_contains($name, 'MATEMATIKA')
+                    || in_array($codeUpper, ['MU', 'MTK', 'MAT', 'MTK-W', 'MTK WAJIB'], true)
+                ) {
+                    $mtkCodes[] = $code;
+                } elseif (
+                    (str_contains($name, 'BAHASA INDONESIA') && ! str_contains($name, 'DAERAH'))
+                    || in_array($codeUpper, ['BI', 'BIN', 'BIND', 'B.IND', 'B.INDO'], true)
+                ) {
+                    $binCodes[] = $code;
+                } elseif (
+                    str_contains($name, 'BAHASA INGGRIS')
+                    || in_array($codeUpper, ['BING', 'B.ING', 'ING'], true)
+                ) {
+                    $bingCodes[] = $code;
+                }
+            }
+        }
+
+        // Fallback apabila daftar $subjects tidak dikirim: periksa key pada scores siswa
+        $scoreKeys = [];
+        foreach ($students as $st) {
+            if (is_array($st['scores'] ?? null)) {
+                foreach (array_keys($st['scores']) as $k) {
+                    $scoreKeys[(string) $k] = true;
+                }
+            }
+        }
+        $allKeys = array_keys($scoreKeys);
+
+        if (empty($mtkCodes)) {
+            foreach ($allKeys as $k) {
+                if (in_array(strtoupper(trim($k)), ['MU', 'MTK', 'MAT', 'MTK-W', 'MTK WAJIB'], true)) {
+                    $mtkCodes[] = $k;
+                }
+            }
+        }
+        if (empty($binCodes)) {
+            foreach ($allKeys as $k) {
+                if (in_array(strtoupper(trim($k)), ['BI', 'BIN', 'BIND', 'B.IND', 'B.INDO'], true)) {
+                    $binCodes[] = $k;
+                }
+            }
+        }
+        if (empty($bingCodes)) {
+            foreach ($allKeys as $k) {
+                if (in_array(strtoupper(trim($k)), ['BING', 'B.ING', 'ING'], true)) {
+                    $bingCodes[] = $k;
+                }
+            }
+        }
+
+        return [
+            'mtk'  => array_values(array_unique($mtkCodes)),
+            'bin'  => array_values(array_unique($binCodes)),
+            'bing' => array_values(array_unique($bingCodes)),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $scores
+     * @param array<int, string> $candidateCodes
+     */
+    private function extractSubjectScore(array $scores, array $candidateCodes): ?float
+    {
+        if (empty($candidateCodes) || empty($scores)) {
+            return null;
+        }
+
+        $lowerMap = [];
+        foreach ($scores as $k => $v) {
+            $lowerMap[strtoupper(trim((string) $k))] = $v;
+        }
+
+        foreach ($candidateCodes as $code) {
+            if (array_key_exists($code, $scores) && is_numeric($scores[$code])) {
+                return round((float) $scores[$code], 2);
+            }
+            $upper = strtoupper(trim($code));
+            if (array_key_exists($upper, $lowerMap) && is_numeric($lowerMap[$upper])) {
+                return round((float) $lowerMap[$upper], 2);
+            }
+        }
+
+        return null;
+    }
+
+    private function formatTkaNumber(float $val): string
+    {
+        return fmod($val, 1.0) === 0.0
+            ? number_format($val, 0, ',', '')
+            : number_format($val, 2, ',', '');
+    }
+
+    private function formatTkaBreakdown(array $student): string
+    {
+        $parts = [];
+        if (($student['tka_mtk'] ?? null) !== null) {
+            $parts[] = 'MTK:' . $this->formatTkaNumber((float) $student['tka_mtk']);
+        }
+        if (($student['tka_bin'] ?? null) !== null) {
+            $parts[] = 'B.Ind:' . $this->formatTkaNumber((float) $student['tka_bin']);
+        }
+        if (($student['tka_bing'] ?? null) !== null) {
+            $parts[] = 'B.Ing:' . $this->formatTkaNumber((float) $student['tka_bing']);
+        }
+        return implode(', ', $parts);
     }
 }

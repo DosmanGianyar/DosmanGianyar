@@ -203,12 +203,12 @@ class EraporLegerSyncService
                 continue;
             }
 
-            $ranked = $this->rankingService->rankStudents($preparedStudents);
-
             $subjects = array_values(array_map(fn ($s) => [
                 'code' => (string) ($s['code'] ?? ''),
                 'name' => (string) ($s['name'] ?? ''),
             ], is_array($cls['subjects'] ?? null) ? $cls['subjects'] : []));
+
+            $ranked = $this->rankingService->rankStudents($preparedStudents, $subjects);
 
             HomeroomLeger::updateOrCreate(
                 [

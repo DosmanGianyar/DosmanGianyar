@@ -93,10 +93,17 @@
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ route('guru.homeroom-leger.pdf', $activeLeger) }}" target="_blank"
-                       class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 transition">
-                        <span>Download PDF (Kop &amp; TTD)</span>
-                    </a>
+                    <form action="{{ route('guru.homeroom-leger.pdf', $activeLeger) }}" method="GET" target="_blank" class="flex flex-wrap items-center gap-2">
+                        <select name="rank_mode" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+                            <option value="all">Ranking Semua Siswa (1 s.d. Terakhir)</option>
+                            <option value="top3_label">Semua Siswa, Ranking 1–3 Saja</option>
+                            <option value="top3_only">Hanya Peringkat 1, 2, 3 Saja</option>
+                        </select>
+                        <button type="submit"
+                           class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 transition">
+                            <span>Download PDF (Kop &amp; TTD)</span>
+                        </button>
+                    </form>
                     @if($activeLeger->source_type !== 'erapor')
                     <form action="{{ route('guru.homeroom-leger.destroy', $activeLeger) }}" method="POST"
                         data-confirm="Hapus arsip leger ini?"
@@ -119,7 +126,7 @@
                         Rekomendasi Perangkingan untuk Total Nilai Sama ({{ $activeLeger->tied_groups_count }} kelompok)
                     </div>
                     <p class="text-[11px] text-amber-800">
-                        Kriteria tie-breaker otomatis: (1) Rata-rata tertinggi, (2) Alpa &amp; ketidakhadiran tersedikit, (3) Nilai terendah paling tinggi (konsistensi), (4) Predikat Ekstrakurikuler (SB/B).
+                        Kriteria tie-breaker otomatis: (1) Nilai Mapel Wajib TKA (Matematika, B. Indonesia, B. Inggris), (2) Rata-rata tertinggi, (3) Alpa &amp; ketidakhadiran tersedikit, (4) Nilai terendah paling tinggi (konsistensi), (5) Predikat Ekstrakurikuler (SB/B).
                     </p>
                     <ul class="space-y-1 text-xs text-amber-950 list-disc pl-4">
                         @foreach($tiedRows as $tr)

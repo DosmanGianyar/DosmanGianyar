@@ -121,6 +121,22 @@
         border-color: #2563eb;
         box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
     }
+    .el-select-compact {
+        height: 36px;
+        padding: 0 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background-color: #ffffff;
+        color: #0f172a;
+        font-size: 12.5px;
+        font-weight: 600;
+        outline: none;
+        cursor: pointer;
+    }
+    .el-select-compact:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
 
     /* Main Card */
     .el-card {
@@ -338,6 +354,12 @@
         color: #1d4ed8;
         background: rgba(239, 246, 255, 0.55);
     }
+    .el-td-tka {
+        text-align: center;
+        font-weight: 700;
+        color: #0f766e;
+        background: rgba(240, 253, 250, 0.55);
+    }
     .el-td-avg {
         text-align: center;
         font-weight: 700;
@@ -428,6 +450,11 @@
         color: #166534;
         border: 1px solid #86efac;
     }
+    .el-badge-rank {
+        background: #eff6ff;
+        color: #1e40af;
+        border: 1px solid #bfdbfe;
+    }
 
     /* Responsive */
     @media (max-width: 960px) {
@@ -475,6 +502,7 @@
     .dark .el-stat-value.is-amber { color: #fbbf24; }
     .dark .el-input,
     .dark .el-select,
+    .dark .el-select-compact,
     .dark .el-toggle-pill {
         background: #1f2937;
         border-color: #374151;
@@ -510,6 +538,10 @@
     .dark .el-td-total {
         color: #93c5fd;
         background: rgba(30, 58, 138, 0.22);
+    }
+    .dark .el-td-tka {
+        color: #5eead4;
+        background: rgba(19, 78, 74, 0.22);
     }
     .dark .el-rank-badge {
         background: #1f2937;
@@ -587,8 +619,12 @@
             @php
                 $rawRankings = is_array($activeLeger->rankings_json) ? $activeLeger->rankings_json : [];
                 $subjects = is_array($activeLeger->subjects_json) ? $activeLeger->subjects_json : [];
+                $rankMode = in_array($this->rankMode, ['all', 'top3_label', 'top3_only'], true) ? $this->rankMode : 'all';
                 $needle = mb_strtolower(trim($this->search));
-                $filteredRankings = collect($rawRankings)->filter(function ($r) use ($needle) {
+                $filteredRankings = collect($rawRankings)->filter(function ($r) use ($needle, $rankMode) {
+                    if ($rankMode === 'top3_only' && (int) ($r['rank'] ?? 99) > 3) {
+                        return false;
+                    }
                     if ($needle === '') return true;
                     $name = mb_strtolower((string) ($r['name'] ?? ''));
                     $nisn = mb_strtolower((string) ($r['nisn'] ?? ''));
@@ -597,7 +633,7 @@
                 })->values();
                 $tiedRows = collect($rawRankings)->filter(fn ($r) => ! empty($r['is_tied']))->values();
                 $waliName = $activeLeger->schoolClass?->homeroomTeacher?->name ?: ($activeLeger->homeroom_teacher_name ?: ($activeLeger->teacher?->name ?: '—'));
-                $colSpan = 11 + ($showSubjectColumns ? count($subjects) : 0);
+                $colSpan = 12 + ($showSubjectColumns ? count($subjects) : 0);
             @endphp
 
             <div class="el-card">
@@ -610,14 +646,19 @@
                         </p>
                     </div>
                     <div class="el-actions">
+                        <select wire:model.live="rankMode" class="el-select-compact" title="Mode tampilan & cetak peringkat">
+                            <option value="all">Ranking Semua Siswa (1 s.d. Terakhir)</option>
+                            <option value="top3_label">Semua Siswa, Ranking 1–3 Saja</option>
+                            <option value="top3_only">Hanya Peringkat 1, 2, 3 Saja</option>
+                        </select>
                         <label class="el-toggle-pill">
                             <input type="checkbox" wire:model.live="showSubjectColumns">
                             <span>Tampilkan Nilai Per Mapel</span>
                         </label>
-                        <a href="{{ route('admin.erapor-leger.pdf', $activeLeger) }}" target="_blank" class="el-btn el-btn-pdf">
+                        <a href="{{ route('admin.erapor-leger.pdf', ['leger' => $activeLeger, 'rank_mode' => $rankMode]) }}" target="_blank" class="el-btn el-btn-pdf">
                             Cetak PDF (KOP Resmi)
                         </a>
-                        <a href="{{ route('admin.erapor-leger.csv', $activeLeger) }}" class="el-btn el-btn-csv">
+                        <a href="{{ route('admin.erapor-leger.csv', ['leger' => $activeLeger, 'rank_mode' => $rankMode]) }}" class="el-btn el-btn-csv">
                             Export Excel (.csv)
                         </a>
                     </div>
@@ -632,7 +673,7 @@
                         </summary>
                         <div class="el-tie-body">
                             <p class="el-tie-rule">
-                                <strong>Penentu urutan otomatis (Tie-Breaker):</strong> (1) Rata-rata tertinggi, (2) Alpa &amp; total ketidakhadiran tersedikit, (3) Nilai mapel terendah paling tinggi, (4) Predikat ekstrakurikuler (SB/B).
+                                <strong>Penentu urutan otomatis (Tie-Breaker):</strong> (1) Nilai Mapel Wajib TKA (Matematika, B. Indonesia, B. Inggris), (2) Rata-rata tertinggi, (3) Alpa &amp; total ketidakhadiran tersedikit, (4) Nilai mapel terendah paling tinggi, (5) Predikat ekstrakurikuler (SB/B).
                             </p>
                             <ul class="el-tie-list">
                                 @foreach($tiedRows as $tr)
@@ -654,6 +695,7 @@
                                 <th>NISN</th>
                                 <th>Jml Mapel</th>
                                 <th class="is-total">Jumlah Nilai</th>
+                                <th title="Jumlah nilai 3 mapel wajib TKA: Matematika Umum, Bahasa Indonesia, Bahasa Inggris">Wajib TKA</th>
                                 <th>Rata-rata</th>
                                 <th>Min / Max</th>
                                 <th>S / I / A</th>
@@ -677,10 +719,21 @@
                                     $totalFmt = fmod((float) ($row['total_score'] ?? 0), 1.0) === 0.0
                                         ? number_format((float) $row['total_score'], 0, ',', '.')
                                         : number_format((float) $row['total_score'], 2, ',', '.');
+                                    $tkaTotalRaw = $row['tka_total'] ?? null;
+                                    $tkaFmt = $tkaTotalRaw !== null && ($row['tka_count'] ?? 0) > 0
+                                        ? (fmod((float) $tkaTotalRaw, 1.0) === 0.0
+                                            ? number_format((float) $tkaTotalRaw, 0, ',', '.')
+                                            : number_format((float) $tkaTotalRaw, 2, ',', '.'))
+                                        : '—';
+                                    $tkaTooltip = "MTK: " . ($row['tka_mtk'] ?? '-') . " | B.Ind: " . ($row['tka_bin'] ?? '-') . " | B.Ing: " . ($row['tka_bing'] ?? '-');
                                 @endphp
                                 <tr class="{{ $isTop3 ? 'is-top3' : '' }}">
                                     <td class="el-td-center">
-                                        <span class="el-rank-badge {{ $rankClass }}">#{{ $row['rank'] }}</span>
+                                        @if($rankMode === 'top3_label' && ! $isTop3)
+                                            <span style="color: #94a3b8;">—</span>
+                                        @else
+                                            <span class="el-rank-badge {{ $rankClass }}">#{{ $rank }}</span>
+                                        @endif
                                     </td>
                                     <td class="el-td-name">{{ $row['name'] }}</td>
                                     <td class="el-td-center">
@@ -689,6 +742,7 @@
                                     <td class="el-td-mono">{{ $row['nisn'] ?: ($row['nis'] ?: '-') }}</td>
                                     <td class="el-td-center">{{ $row['subject_count'] }}</td>
                                     <td class="el-td-total">{{ $totalFmt }}</td>
+                                    <td class="el-td-tka" title="{{ $tkaTooltip }}">{{ $tkaFmt }}</td>
                                     <td class="el-td-avg">{{ number_format((float) $row['average'], 2, ',', '.') }}</td>
                                     <td class="el-td-center el-td-nowrap">{{ $row['min_score'] }} / {{ $row['max_score'] }}</td>
                                     <td class="el-td-center el-td-nowrap">{{ $row['sakit'] ?? 0 }}/{{ $row['izin'] ?? 0 }}/{{ $row['alpa'] ?? 0 }}</td>
@@ -696,9 +750,16 @@
                                     <td class="el-td-status">
                                         @if(! empty($row['is_tied']))
                                             <span class="el-badge el-badge-tie">Nilai Sama</span>
+                                            @if($rankMode === 'all')
+                                                <span class="el-badge {{ $isTop3 ? 'el-badge-top3' : 'el-badge-rank' }}">Peringkat {{ $rank }}</span>
+                                            @elseif($isTop3)
+                                                <span class="el-badge el-badge-top3">Peringkat {{ $rank }}</span>
+                                            @endif
                                             <div class="el-tie-note">{{ $row['tie_recommendation'] }}</div>
                                         @elseif($isTop3)
-                                            <span class="el-badge el-badge-top3">Peringkat {{ $row['rank'] }}</span>
+                                            <span class="el-badge el-badge-top3">Peringkat {{ $rank }}</span>
+                                        @elseif($rankMode === 'all')
+                                            <span class="el-badge el-badge-rank">Peringkat {{ $rank }}</span>
                                         @else
                                             <span style="color: #94a3b8;">—</span>
                                         @endif
