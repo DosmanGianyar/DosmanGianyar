@@ -179,7 +179,7 @@ class EraporLegerSyncService
                 }
 
                 $preparedStudents[] = [
-                    'name'          => trim((string) ($st['name'] ?? '-')),
+                    'name'          => mb_strtoupper(trim((string) ($st['name'] ?? '-')), 'UTF-8'),
                     'gender'        => in_array($gender, ['L', 'P'], true) ? $gender : '',
                     'nisn'          => $nisn,
                     'nis'           => trim((string) ($st['nis'] ?? '')),

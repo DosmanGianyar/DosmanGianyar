@@ -130,7 +130,7 @@
                     </p>
                     <ul class="space-y-1 text-xs text-amber-950 list-disc pl-4">
                         @foreach($tiedRows as $tr)
-                            <li><strong>Rank {{ $tr['rank'] }} — {{ $tr['name'] }}:</strong> {{ $tr['tie_recommendation'] }}</li>
+                            <li><strong>Rank {{ $tr['rank'] }} — {{ mb_strtoupper((string) ($tr['name'] ?? '-'), 'UTF-8') }}:</strong> {{ $tr['tie_recommendation'] }}</li>
                         @endforeach
                     </ul>
                 </div>
@@ -161,7 +161,7 @@
                                 <td class="px-3 py-2 text-center font-extrabold {{ $isTop3 ? 'text-amber-700' : 'text-slate-800' }}">
                                     #{{ $row['rank'] }}
                                 </td>
-                                <td class="px-3 py-2 font-semibold text-slate-900">{{ $row['name'] }}</td>
+                                <td class="px-3 py-2 font-semibold text-slate-900">{{ mb_strtoupper((string) ($row['name'] ?? '-'), 'UTF-8') }}</td>
                                 <td class="px-3 py-2 text-center font-bold text-slate-700">{{ ($row['gender'] ?? '') !== '' ? $row['gender'] : '-' }}</td>
                                 <td class="px-3 py-2 text-center text-slate-500">{{ $row['nisn'] ?: ($row['nis'] ?: '-') }}</td>
                                 <td class="px-3 py-2 text-center">{{ $row['subject_count'] }}</td>

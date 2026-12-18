@@ -91,7 +91,7 @@ class EraporLegerExportController extends Controller
 
                 $line = [
                     $rankDisplay,
-                    $row['name'] ?? '',
+                    mb_strtoupper((string) ($row['name'] ?? ''), 'UTF-8'),
                     ($row['gender'] ?? '') !== '' ? $row['gender'] : '-',
                     $row['nisn'] ?: ($row['nis'] ?: '-'),
                     $row['subject_count'] ?? 0,

@@ -341,6 +341,7 @@ class LegerRankingService
         $tkaCodes = $this->detectTkaSubjectCodes($subjects, $students);
 
         foreach ($students as $idx => $st) {
+            $students[$idx]['name'] = mb_strtoupper(trim((string) ($st['name'] ?? '')), 'UTF-8');
             $scores = is_array($st['scores'] ?? null) ? $st['scores'] : [];
             $tkaMtk = $this->extractSubjectScore($scores, $tkaCodes['mtk']);
             $tkaBin = $this->extractSubjectScore($scores, $tkaCodes['bin']);

@@ -158,7 +158,7 @@
                     </td>
                 @endif
                 <td class="{{ $isTop3 ? 'font-bold' : '' }}">
-                    {{ $row['name'] ?? '-' }}
+                    {{ mb_strtoupper((string) ($row['name'] ?? '-'), 'UTF-8') }}
                 </td>
                 <td class="text-center font-bold" style="color: #334155;">
                     {{ ($row['gender'] ?? '') !== '' ? $row['gender'] : '-' }}
@@ -236,7 +236,7 @@
                 @endphp
                 <tr>
                     <td class="text-center font-bold">#{{ $tr['rank'] ?? '-' }}</td>
-                    <td class="font-bold">{{ $tr['name'] ?? '-' }}</td>
+                    <td class="font-bold">{{ mb_strtoupper((string) ($tr['name'] ?? '-'), 'UTF-8') }}</td>
                     <td class="text-center">
                         <strong>{{ $trTotal }}</strong><br>
                         <span style="font-size: 6.8px;">TKA: {{ $trTka }}</span>

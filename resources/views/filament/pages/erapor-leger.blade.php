@@ -677,7 +677,7 @@
                             </p>
                             <ul class="el-tie-list">
                                 @foreach($tiedRows as $tr)
-                                    <li><strong>Rank {{ $tr['rank'] }} — {{ $tr['name'] }}:</strong> {{ $tr['tie_recommendation'] }}</li>
+                                    <li><strong>Rank {{ $tr['rank'] }} — {{ mb_strtoupper((string) ($tr['name'] ?? '-'), 'UTF-8') }}:</strong> {{ $tr['tie_recommendation'] }}</li>
                                 @endforeach
                             </ul>
                         </div>
@@ -735,7 +735,7 @@
                                             <span class="el-rank-badge {{ $rankClass }}">#{{ $rank }}</span>
                                         @endif
                                     </td>
-                                    <td class="el-td-name">{{ $row['name'] }}</td>
+                                    <td class="el-td-name">{{ mb_strtoupper((string) ($row['name'] ?? '-'), 'UTF-8') }}</td>
                                     <td class="el-td-center">
                                         <span class="el-gender-pill {{ $genderClass }}">{{ $gender !== '' ? $gender : '-' }}</span>
                                     </td>
