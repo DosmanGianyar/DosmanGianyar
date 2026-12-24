@@ -5,6 +5,7 @@
 @section('content')
 <div class="max-w-4xl mx-auto space-y-6" x-data="{
     uploadCurationFiles: {{ ($errors->any() || old('reward_types') || old('selection_level') || old('frequency_consistency') || old('infrastructure_type')) ? 'true' : 'false' }},
+    reportType: '{{ old('report_type', 'juara') }}',
     participationType: '{{ old('participation_type', 'individu') }}',
     selectedExtracurricularId: '{{ old('extracurricular_id', '') }}',
     selectedPembinaId: '{{ old('pembina_id', '') }}',
@@ -110,17 +111,19 @@
             <div>
                 <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Jalur Pelaporan <span class="text-red-500">*</span></label>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label class="flex items-start gap-3 p-3.5 border-2 rounded-2xl cursor-pointer transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/70 border-gray-200">
-                        <input type="radio" name="report_type" value="juara" {{ old('report_type', 'juara') === 'juara' ? 'checked' : '' }} class="mt-0.5 text-blue-600 focus:ring-blue-500">
+                    <label class="flex items-start gap-3 p-3.5 border-2 rounded-2xl cursor-pointer transition-all"
+                        :class="reportType === 'juara' ? 'border-blue-600 bg-blue-50/70 text-blue-900 font-bold' : 'border-gray-200 text-gray-700'">
+                        <input type="radio" name="report_type" value="juara" x-model="reportType" class="mt-0.5 text-blue-600 focus:ring-blue-500">
                         <div>
-                            <span class="text-xs font-extrabold text-gray-900 block">🏆 Juara / Peraih Prestasi</span>
-                            <span class="text-[10px] text-gray-500 font-normal">Meraih juara/medali/harapan. Dapat tayang di Website Sekolah & diajukan Kurasi.</span>
+                            <span class="text-xs font-extrabold block">🏆 Juara / Peraih Prestasi</span>
+                            <span class="text-[10px] text-gray-500 font-normal">Meraih juara/medali/harapan. Dapat tayang di Website Sekolah &amp; diajukan Kurasi.</span>
                         </div>
                     </label>
-                    <label class="flex items-start gap-3 p-3.5 border-2 rounded-2xl cursor-pointer transition-all has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50/70 border-gray-200">
-                        <input type="radio" name="report_type" value="partisipasi" {{ old('report_type') === 'partisipasi' ? 'checked' : '' }} class="mt-0.5 text-emerald-600 focus:ring-emerald-500">
+                    <label class="flex items-start gap-3 p-3.5 border-2 rounded-2xl cursor-pointer transition-all"
+                        :class="reportType === 'partisipasi' ? 'border-green-600 bg-green-50 text-green-900 font-bold' : 'border-gray-200 text-gray-700'">
+                        <input type="radio" name="report_type" value="partisipasi" x-model="reportType" class="mt-0.5 text-green-600 focus:ring-green-500">
                         <div>
-                            <span class="text-xs font-extrabold text-gray-900 block">🎯 Partisipasi (1 Siswa 1 Kompetisi)</span>
+                            <span class="text-xs font-extrabold block">🎯 Partisipasi (1 Siswa 1 Kompetisi)</span>
                             <span class="text-[10px] text-gray-500 font-normal">Sudah mengikuti lomba sebagai peserta/finalis (tidak tayang di Website).</span>
                         </div>
                     </label>
@@ -139,11 +142,12 @@
                     @error('student_phone') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
                 <div class="md:pt-5">
-                    <label class="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/70 cursor-pointer">
-                        <input type="checkbox" name="certificate_pending" value="1" {{ old('certificate_pending') ? 'checked' : '' }} class="mt-0.5 rounded text-amber-600 focus:ring-amber-500">
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl border border-yellow-200 bg-yellow-50 text-yellow-900 cursor-pointer"
+                        style="background-color:#fffbeb;border-color:#fde68a;">
+                        <input type="checkbox" name="certificate_pending" value="1" {{ old('certificate_pending') ? 'checked' : '' }} class="mt-0.5 rounded text-yellow-600 focus:ring-yellow-500">
                         <div>
-                            <span class="text-xs font-bold text-amber-900 block">⏳ Piagam / Sertifikat Menyusul</span>
-                            <span class="text-[10px] text-amber-800">Centang jika lomba baru selesai dan piagam belum terbit (dapat dilengkapi nanti).</span>
+                            <span class="text-xs font-bold text-yellow-900 block" style="color:#78350f;">⏳ Piagam / Sertifikat Menyusul</span>
+                            <span class="text-[10px] text-yellow-800" style="color:#92400e;">Centang jika lomba baru selesai dan piagam belum terbit (dapat dilengkapi nanti).</span>
                         </div>
                     </label>
                 </div>

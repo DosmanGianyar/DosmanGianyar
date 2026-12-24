@@ -133,6 +133,200 @@
     .btn-verify-revision:hover { background-color: #b45309 !important; transform: translateY(-1px); }
     .btn-verify-reject:hover { background-color: #b91c1c !important; transform: translateY(-1px); }
     .btn-verify-reset:hover { background-color: #334155 !important; transform: translateY(-1px); }
+
+    /* Quick Review Panel (Light Mode first + Dark Mode fallback) */
+    .sims-qr-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+    .sims-qr-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 12px;
+    }
+    .sims-qr-card {
+        padding: 14px 16px;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #0f172a;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .sims-qr-label {
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #475569;
+    }
+    .sims-qr-phone {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 6px;
+    }
+    .sims-qr-remind {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px dashed #cbd5e1;
+        font-size: 0.73rem;
+        color: #334155;
+    }
+    .sims-qr-score {
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: #0369a1;
+    }
+    .sims-qr-score.is-na {
+        color: #64748b;
+    }
+    .sims-qr-reason {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #92400e;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-radius: 8px;
+        padding: 6px 8px;
+        margin-bottom: 8px;
+    }
+    .sims-qr-check-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+    }
+    .sims-qr-check-item {
+        padding: 6px 8px;
+        border-radius: 8px;
+        font-size: 0.74rem;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+    .sims-qr-check-item.is-ok {
+        border-color: #86efac;
+        background: #f0fdf4;
+    }
+    .sims-qr-check-item.is-miss {
+        border-color: #fca5a5;
+        background: #fef2f2;
+    }
+    .sims-qr-check-title {
+        font-weight: 800;
+        color: #0f172a;
+    }
+    .sims-qr-check-item.is-ok .sims-qr-check-title { color: #166534; }
+    .sims-qr-check-item.is-miss .sims-qr-check-title { color: #991b1b; }
+    .sims-qr-check-detail {
+        font-size: 0.68rem;
+        color: #475569;
+        margin-top: 1px;
+    }
+    .sims-qr-narrative {
+        font-size: 0.78rem;
+        line-height: 1.5;
+        white-space: pre-line;
+        max-height: 130px;
+        overflow-y: auto;
+        color: #1e293b;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 8px 10px;
+    }
+    .sims-qr-media-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 10px;
+    }
+    .sims-qr-media-btn {
+        text-align: left;
+        padding: 8px;
+        border-radius: 10px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        cursor: pointer;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .sims-qr-media-btn:hover {
+        border-color: #0284c7;
+        box-shadow: 0 2px 6px rgba(2, 132, 199, 0.12);
+    }
+    .sims-qr-media-btn.is-cert {
+        border-color: #6ee7b7;
+        background: #f0fdf4;
+    }
+    .sims-qr-media-caption {
+        font-size: 0.72rem;
+        font-weight: 700;
+        margin-top: 6px;
+        color: #0369a1;
+    }
+    .sims-qr-media-btn.is-cert .sims-qr-media-caption {
+        color: #047857;
+    }
+    .sims-qr-pdf-box {
+        height: 150px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+        background: #dcfce7;
+        color: #065f46;
+        font-weight: 800;
+    }
+
+    /* Dark mode overrides for Quick Review Panel */
+    .dark .sims-qr-card {
+        border-color: rgba(148, 163, 184, 0.35);
+        background: rgba(15, 23, 42, 0.35);
+        color: #f1f5f9;
+    }
+    .dark .sims-qr-label { color: #94a3b8; }
+    .dark .sims-qr-phone { color: #f8fafc; }
+    .dark .sims-qr-remind {
+        border-top-color: rgba(148, 163, 184, 0.3);
+        color: #cbd5e1;
+    }
+    .dark .sims-qr-score { color: #38bdf8; }
+    .dark .sims-qr-score.is-na { color: #94a3b8; }
+    .dark .sims-qr-reason {
+        color: #fcd34d;
+        background: rgba(245, 158, 11, 0.12);
+        border-color: rgba(245, 158, 11, 0.4);
+    }
+    .dark .sims-qr-check-item.is-ok {
+        border-color: rgba(16, 185, 129, 0.5);
+        background: rgba(16, 185, 129, 0.12);
+    }
+    .dark .sims-qr-check-item.is-miss {
+        border-color: rgba(239, 68, 68, 0.45);
+        background: rgba(239, 68, 68, 0.1);
+    }
+    .dark .sims-qr-check-item.is-ok .sims-qr-check-title { color: #34d399; }
+    .dark .sims-qr-check-item.is-miss .sims-qr-check-title { color: #f87171; }
+    .dark .sims-qr-check-detail { color: #cbd5e1; }
+    .dark .sims-qr-narrative {
+        color: #e2e8f0;
+        background: rgba(15, 23, 42, 0.4);
+        border-color: rgba(148, 163, 184, 0.25);
+    }
+    .dark .sims-qr-media-btn {
+        border-color: rgba(148, 163, 184, 0.35);
+        background: rgba(15, 23, 42, 0.25);
+    }
+    .dark .sims-qr-media-btn.is-cert {
+        border-color: rgba(16, 185, 129, 0.45);
+        background: rgba(16, 185, 129, 0.08);
+    }
+    .dark .sims-qr-media-caption { color: #38bdf8; }
+    .dark .sims-qr-media-btn.is-cert .sims-qr-media-caption { color: #34d399; }
+    .dark .sims-qr-pdf-box {
+        background: rgba(15, 23, 42, 0.35);
+        color: #34d399;
+    }
 </style>
 
 <div x-data="{
@@ -212,7 +406,7 @@
     }
 }"
 @open-doc-preview.window="openDoc($event.detail.url, $event.detail.title, $event.detail.type)"
-class="sims-tagihan-wrap space-y-5"
+class="sims-tagihan-wrap sims-qr-wrap"
 style="width: 100% !important; box-sizing: border-box !important;">
     <!-- Header Status & Catatan Verifikasi -->
     <div style="padding: 14px 18px; border-radius: 14px; background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(71, 85, 105, 0.5);">
@@ -260,26 +454,26 @@ style="width: 100% !important; box-sizing: border-box !important;">
     @endphp
 
     <!-- Panel Ringkasan Pemeriksaan Cepat Admin -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;">
+    <div class="sims-qr-grid">
         <!-- Kontak Siswa & Pengingat Terakhir -->
-        <div style="padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.25);">
-            <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 8px;">
+        <div class="sims-qr-card">
+            <div class="sims-qr-label" style="margin-bottom: 8px;">
                 Kontak Siswa &amp; Jalur Laporan
             </div>
             <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
                 @if($record->isParticipation())
-                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #ede9fe; color: #5b21b6;">🎯 Partisipasi (1S1K)</span>
+                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #ede9fe; color: #5b21b6; border: 1px solid #c4b5fd;">🎯 Partisipasi (1S1K)</span>
                 @else
-                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #fef3c7; color: #92400e;">🏆 Juara / Prestasi</span>
+                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;">🏆 Juara / Prestasi</span>
                 @endif
                 @if($record->certificate_pending)
-                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #ffedd5; color: #9a3412;">⏳ Piagam Menyusul</span>
+                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #ffedd5; color: #9a3412; border: 1px solid #fdba74;">⏳ Piagam Menyusul</span>
                 @endif
                 @if($record->publish_to_web)
-                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #dcfce7; color: #166534;">🌐 Tayang Web</span>
+                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #dcfce7; color: #166534; border: 1px solid #86efac;">🌐 Tayang Web</span>
                 @endif
             </div>
-            <div style="font-size: 0.85rem; font-weight: 700; margin-bottom: 6px;">
+            <div class="sims-qr-phone">
                 No. HP/WA: {{ $effPhone ?: 'Belum tersedia' }}
             </div>
             @if($waDirectUrl)
@@ -289,7 +483,7 @@ style="width: 100% !important; box-sizing: border-box !important;">
                 </a>
             @endif
             @if($record->last_reminded_at)
-                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(148,163,184,0.3); font-size: 0.73rem; color: #cbd5e1;">
+                <div class="sims-qr-remind">
                     <strong>Pesan terakhir ({{ $record->last_reminded_at->translatedFormat('d M Y, H:i') }}):</strong>
                     <div style="margin-top: 2px; font-style: italic;">{{ \Illuminate\Support\Str::limit($record->last_reminded_note, 140) }}</div>
                 </div>
@@ -297,38 +491,38 @@ style="width: 100% !important; box-sizing: border-box !important;">
         </div>
 
         <!-- Lampu Kelengkapan 4 Syarat Kurasi Puspresnas -->
-        <div style="padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.25);">
+        <div class="sims-qr-card">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                <span style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8;">
+                <span class="sims-qr-label">
                     4 Syarat Kurasi Puspresnas
                 </span>
-                <span style="font-size: 0.75rem; font-weight: 800; color: {{ $check['eligible_basic'] ? '#38bdf8' : '#94a3b8' }};">
+                <span class="sims-qr-score {{ $check['eligible_basic'] ? '' : 'is-na' }}">
                     {{ $check['eligible_basic'] ? 'Skor ' . $check['summary'] : 'Non-Kurasi' }}
                 </span>
             </div>
             @if(!$check['eligible_basic'] && $check['reason'])
-                <div style="font-size: 0.75rem; color: #fcd34d; margin-bottom: 8px;">
+                <div class="sims-qr-reason">
                     ℹ️ {{ $check['reason'] }}
                 </div>
             @endif
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+            <div class="sims-qr-check-grid">
                 @foreach($check['items'] as $item)
-                    <div style="padding: 6px 8px; border-radius: 8px; font-size: 0.74rem; border: 1px solid {{ $item['ok'] ? 'rgba(16,185,129,0.5)' : 'rgba(239,68,68,0.45)' }}; background: {{ $item['ok'] ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.1)' }};">
-                        <div style="font-weight: 800; color: {{ $item['ok'] ? '#34d399' : '#f87171' }};">
+                    <div class="sims-qr-check-item {{ $item['ok'] ? 'is-ok' : 'is-miss' }}">
+                        <div class="sims-qr-check-title">
                             {{ $item['ok'] ? '✓' : '✗' }} {{ $item['label'] }}
                         </div>
-                        <div style="font-size: 0.68rem; color: #cbd5e1; margin-top: 1px;">{{ $item['detail'] }}</div>
+                        <div class="sims-qr-check-detail">{{ $item['detail'] }}</div>
                     </div>
                 @endforeach
             </div>
         </div>
 
         <!-- Narasi Website Sekolah -->
-        <div style="padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.25);">
-            <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 6px;">
+        <div class="sims-qr-card">
+            <div class="sims-qr-label" style="margin-bottom: 6px;">
                 Preview Narasi Website Sekolah
             </div>
-            <div style="font-size: 0.76rem; line-height: 1.45; white-space: pre-line; max-height: 130px; overflow-y: auto; color: #e2e8f0;">
+            <div class="sims-qr-narrative">
                 {{ $webPreviewText }}
             </div>
         </div>
@@ -336,27 +530,27 @@ style="width: 100% !important; box-sizing: border-box !important;">
 
     <!-- Preview Foto & Piagam Berdampingan -->
     @if(count($previewPhotos) > 0 || $certUrl)
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;">
+        <div class="sims-qr-media-grid">
             @foreach($previewPhotos as $idx => $pUrl)
                 <button type="button" @click="openDoc('{{ $pUrl }}', 'Foto Kegiatan #{{ $idx + 1 }}', 'image')"
-                        style="text-align: left; padding: 8px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.35); background: rgba(15,23,42,0.2); cursor: pointer;">
+                        class="sims-qr-media-btn">
                     <img src="{{ $pUrl }}" alt="Foto Kegiatan {{ $idx + 1 }}" style="width: 100%; height: 150px; object-fit: cover; border-radius: 6px; display: block;">
-                    <div style="font-size: 0.72rem; font-weight: 700; margin-top: 6px; color: #38bdf8;">📷 Foto Kegiatan #{{ $idx + 1 }} (Klik perbesar)</div>
+                    <div class="sims-qr-media-caption">📷 Foto Kegiatan #{{ $idx + 1 }} (Klik perbesar)</div>
                 </button>
             @endforeach
             @if($certUrl)
                 @php $certIsPdf = str_ends_with(strtolower(explode('?', $certUrl)[0]), '.pdf'); @endphp
                 <button type="button" @click="openDoc('{{ $certUrl }}', 'Piagam / Sertifikat', '{{ $certIsPdf ? 'pdf' : 'image' }}')"
-                        style="text-align: left; padding: 8px; border-radius: 10px; border: 1px solid rgba(16,185,129,0.45); background: rgba(16,185,129,0.08); cursor: pointer;">
+                        class="sims-qr-media-btn is-cert">
                     @if(!$certIsPdf)
                         <img src="{{ $certUrl }}" alt="Piagam" style="width: 100%; height: 150px; object-fit: cover; border-radius: 6px; display: block;">
                     @else
-                        <div style="height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 6px; background: rgba(15,23,42,0.35); color: #34d399; font-weight: 800;">
+                        <div class="sims-qr-pdf-box">
                             <span style="font-size: 2rem;">📄</span>
                             <span style="font-size: 0.78rem; margin-top: 4px;">Dokumen Piagam (PDF)</span>
                         </div>
                     @endif
-                    <div style="font-size: 0.72rem; font-weight: 700; margin-top: 6px; color: #34d399;">📜 Piagam / Sertifikat (Klik perbesar)</div>
+                    <div class="sims-qr-media-caption">📜 Piagam / Sertifikat (Klik perbesar)</div>
                 </button>
             @endif
         </div>

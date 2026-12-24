@@ -700,7 +700,7 @@ class StudentAchievementResource extends Resource
                     ->color(fn (StudentAchievement $record): string => match ($record->status) {
                         'approved' => 'success',
                         'rejected' => 'danger',
-                        default    => $record->curation_status === 'revision' ? 'warning' : 'amber',
+                        default    => $record->curation_status === 'revision' ? 'warning' : 'info',
                     })
                     ->formatStateUsing(fn (StudentAchievement $record): string => match ($record->status) {
                         'approved' => 'Disetujui',
