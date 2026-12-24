@@ -249,4 +249,21 @@ class AchievementOverhaulTest extends TestCase
             ->assertJsonPath('summary.not_achieved_count', 1)
             ->assertJsonPath('summary.percentage', 50);
     }
+
+    public function test_app_version_endpoint_enforces_1_7_0_for_android_and_ios(): void
+    {
+        $android = $this->getJson('/api/v1/app/version?platform=android');
+        $android->assertOk()
+            ->assertJsonPath('platform', 'android')
+            ->assertJsonPath('min_required_version', '1.7.0')
+            ->assertJsonPath('latest_version', '1.7.0')
+            ->assertJsonPath('force_update', true);
+
+        $ios = $this->getJson('/api/v1/app/version?platform=ios');
+        $ios->assertOk()
+            ->assertJsonPath('platform', 'ios')
+            ->assertJsonPath('min_required_version', '1.7.0')
+            ->assertJsonPath('latest_version', '1.7.0')
+            ->assertJsonPath('force_update', true);
+    }
 }

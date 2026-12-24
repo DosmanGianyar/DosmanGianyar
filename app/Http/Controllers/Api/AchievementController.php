@@ -221,9 +221,9 @@ class AchievementController extends Controller
         $phoneDigits = preg_replace('/[^0-9]/', '', $rawPhone) ?? '';
         if ($rawPhone === '' || strlen($phoneDigits) < 9 || strlen($phoneDigits) > 15) {
             return response()->json([
-                'message' => 'Nomor HP / WhatsApp aktif siswa wajib diisi (minimal 9–15 digit angka).',
+                'message' => 'Nomor HP / WhatsApp aktif siswa wajib diisi (minimal 9–15 digit angka). Jika kolom No. HP belum muncul, silakan perbarui aplikasi SIMAK DOSMAN ke versi terbaru.',
                 'errors'  => [
-                    'student_phone' => ['Nomor HP / WhatsApp aktif siswa wajib diisi (minimal 9–15 digit angka).'],
+                    'student_phone' => ['Nomor HP / WhatsApp aktif siswa wajib diisi (minimal 9–15 digit angka). Jika kolom No. HP belum muncul, silakan perbarui aplikasi SIMAK DOSMAN ke versi terbaru.'],
                 ],
             ], 422);
         }

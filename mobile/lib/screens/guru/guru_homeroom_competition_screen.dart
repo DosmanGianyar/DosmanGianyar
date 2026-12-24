@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 
@@ -57,6 +58,31 @@ class _GuruHomeroomCompetitionScreenState
       setState(() => _error = ApiClient.extractError(e));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openWhatsapp(String rawPhone, String studentName) async {
+    var clean = rawPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (clean.startsWith('0')) {
+      clean = '62${clean.substring(1)}';
+    } else if (clean.startsWith('8')) {
+      clean = '62$clean';
+    }
+    if (clean.length < 10 || clean.length > 15) return;
+
+    final message =
+        'Halo $studentName, kami mengingatkan program Satu Siswa Satu Kompetisi SMAN 1 Gianyar. Jika sudah mengikuti lomba atau meraih prestasi, silakan segera laporkan melalui aplikasi SIMAK DOSMAN. Terima kasih.';
+    final uri = Uri.parse(
+      'https://wa.me/$clean?text=${Uri.encodeComponent(message)}',
+    );
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tidak dapat membuka aplikasi WhatsApp.')),
+        );
+      }
     }
   }
 
@@ -201,6 +227,20 @@ class _GuruHomeroomCompetitionScreenState
                                       : 'Belum ada laporan${phone.isNotEmpty ? ' • WA: $phone' : ''}',
                                   style: const TextStyle(fontSize: 11.2, color: AppColors.gray600),
                                 ),
+                                trailing: phone.isNotEmpty
+                                    ? IconButton(
+                                        icon: const Icon(
+                                          Icons.chat_rounded,
+                                          color: Color(0xFF059669),
+                                          size: 22,
+                                        ),
+                                        tooltip: 'Chat WhatsApp',
+                                        onPressed: () => _openWhatsapp(
+                                          phone,
+                                          (s['name'] ?? 'Siswa').toString(),
+                                        ),
+                                      )
+                                    : null,
                               ),
                             );
                           }),
