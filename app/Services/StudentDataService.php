@@ -259,57 +259,85 @@ class StudentDataService
 
     public static function achievements(User $student): array
     {
-        $achievements = StudentAchievement::with(['category', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina'])
+        $achievements = StudentAchievement::with(['category', 'achievementEvent', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina'])
             ->where('student_id', $student->id)
             ->latest()
             ->get();
 
+        $activeCompetitions = $achievements->where('status', '!=', 'rejected');
+        $juaraCount = $activeCompetitions->filter(fn ($a) => ! $a->isParticipation())->count();
+        $partisipasiCount = $activeCompetitions->filter(fn ($a) => $a->isParticipation())->count();
+
         $stats = [
-            'pending'  => $achievements->where('status', 'pending')->count(),
-            'approved' => $achievements->where('status', 'approved')->count(),
-            'rejected' => $achievements->where('status', 'rejected')->count(),
+            'pending'      => $achievements->where('status', 'pending')->count(),
+            'approved'     => $achievements->where('status', 'approved')->count(),
+            'rejected'     => $achievements->where('status', 'rejected')->count(),
+            'revision'     => $achievements->where('curation_status', 'revision')->count(),
+            'waiting_docs' => $activeCompetitions->filter(fn ($a) => (bool) $a->certificate_pending || $a->curation_status === 'revision')->count(),
         ];
 
         return [
-            'stats'        => $stats,
-            'achievements' => $achievements->map(fn ($a) => self::formatAchievement($a))->values(),
+            'stats'                       => $stats,
+            'student_phone'               => $student->phone,
+            'one_student_one_competition' => [
+                'achieved'          => $activeCompetitions->count() > 0,
+                'total_competitions'=> $activeCompetitions->count(),
+                'juara_count'       => $juaraCount,
+                'partisipasi_count' => $partisipasiCount,
+            ],
+            'achievements'                => $achievements->map(fn ($a) => self::formatAchievement($a))->values(),
         ];
     }
 
     public static function formatAchievement(StudentAchievement $a): array
     {
         return [
-            'id'                    => $a->id,
-            'title'                 => $a->title,
-            'event_name'            => $a->event_name ?? $a->title,
-            'organizer'             => $a->organizer,
-            'field_category'        => $a->field_category,
-            'field_category_label'  => $a->fieldCategoryLabel(),
-            'participation_type'    => $a->participation_type,
+            'id'                       => $a->id,
+            'achievement_code'         => $a->achievement_code,
+            'achievement_event_id'     => $a->achievement_event_id,
+            'report_type'              => $a->report_type ?: 'juara',
+            'report_type_label'        => $a->reportTypeLabel(),
+            'student_phone'            => $a->student_phone ?: $a->student?->phone,
+            'title'                    => $a->title,
+            'event_name'               => $a->event_name ?? $a->title,
+            'organizer'                => $a->organizer,
+            'field_category'           => $a->field_category,
+            'field_category_label'     => $a->fieldCategoryLabel(),
+            'participation_type'       => $a->participation_type,
             'participation_type_label' => $a->participationTypeLabel(),
-            'category_name'         => $a->category?->name,
-            'pembina_id'            => $a->pembina_id,
-            'pembina_name'          => $a->pembinaName() !== '—' ? $a->pembinaName() : null,
-            'extracurricular_id'    => $a->extracurricular_id,
-            'extracurricular_name'  => $a->extracurricularName() !== '—' ? $a->extracurricularName() : null,
-            'level'                 => $a->level,
-            'level_label'           => $a->levelLabel(),
-            'rank'                  => $a->rank,
-            'achievement_date'      => $a->achievement_date?->toDateString() ?? $a->created_at?->toDateString() ?? now()->toDateString(),
-            'description'           => $a->description,
-            'event_url'             => $a->event_url,
-            'status'                => $a->status,
-            'is_curation'           => (bool) $a->is_curation,
-            'curation_status'       => $a->curation_status,
-            'curation_status_label' => $a->curationStatusLabel(),
-            'curation_note'         => $a->curation_note,
-            'status_label'          => $a->statusLabel(),
-            'rejection_reason'      => $a->rejection_reason,
-            'photo_url'             => $a->photoUrl(),
-            'photo_urls'            => $a->activityPhotoUrls(),
-            'certificate_url'       => $a->certificateUrl(),
-            'assignment_letter_url' => $a->assignmentLetterUrl(),
-            'created_at'            => $a->created_at?->toIso8601String() ?? now()->toIso8601String(),
+            'category_name'            => $a->category?->name,
+            'pembina_id'               => $a->pembina_id,
+            'pembina_name'             => $a->pembinaName() !== '—' ? $a->pembinaName() : null,
+            'extracurricular_id'       => $a->extracurricular_id,
+            'extracurricular_name'     => $a->extracurricularName() !== '—' ? $a->extracurricularName() : null,
+            'level'                    => $a->level,
+            'level_label'              => $a->levelLabel(),
+            'rank'                     => $a->rank,
+            'achievement_date'         => $a->achievement_date?->toDateString() ?? $a->created_at?->toDateString() ?? now()->toDateString(),
+            'description'              => $a->description,
+            'web_description'          => $a->web_description,
+            'story_branch'             => $a->story_branch,
+            'story_scale'              => $a->story_scale,
+            'story_quote'              => $a->story_quote,
+            'event_url'                => $a->event_url,
+            'status'                   => $a->status,
+            'publish_to_web'           => (bool) $a->publish_to_web,
+            'certificate_pending'      => (bool) $a->certificate_pending,
+            'is_curation'              => (bool) $a->is_curation,
+            'curation_status'          => $a->curation_status,
+            'curation_status_label'    => $a->curationStatusLabel(),
+            'curation_note'            => $a->curation_note,
+            'last_reminded_at'         => $a->last_reminded_at?->toIso8601String(),
+            'last_reminded_note'       => $a->last_reminded_note,
+            'can_supplement'           => $a->canStudentSupplement(),
+            'curation_checklist'       => $a->curationChecklist(),
+            'status_label'             => $a->statusLabel(),
+            'rejection_reason'         => $a->rejection_reason,
+            'photo_url'                => $a->photoUrl(),
+            'photo_urls'               => $a->activityPhotoUrls(),
+            'certificate_url'          => $a->certificateUrl(),
+            'assignment_letter_url'    => $a->assignmentLetterUrl(),
+            'created_at'               => $a->created_at?->toIso8601String() ?? now()->toIso8601String(),
         ];
     }
 }

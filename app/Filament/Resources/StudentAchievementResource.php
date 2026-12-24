@@ -4,17 +4,20 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\StudentAchievementResource\Pages;
 use App\Filament\Resources\UserResource;
+use App\Models\AchievementEvent;
 use App\Models\Extracurricular;
 use App\Models\StudentAchievement;
 use App\Models\User;
+use App\Services\AchievementNarrativeService;
 use App\Services\AchievementPembinaMatcher;
+use App\Services\NotificationService;
+use App\Services\WebDosmanSyncNotifier;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -23,13 +26,11 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Infolists\Components\ImageEntry;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Resource;
 use App\Filament\Support\AdminAccess;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -101,11 +102,28 @@ class StudentAchievementResource extends Resource
                         ->options([
                             'pending'       => 'Menunggu Penilaian',
                             'curated'       => 'Prestasi Kurasi Resmi (SIMT/Puspresnas)',
-                            'not_curatable' => 'Prestasi Internal Sekolah',
+                            'not_curatable' => 'Prestasi Internal / Partisipasi',
                             'revision'      => 'Perlu Revisi Berkas',
                             'rejected'      => 'Tidak Layak / Ditolak',
                         ])
                         ->required(),
+
+                    Select::make('report_type')
+                        ->label('Jalur Laporan')
+                        ->options([
+                            'juara'       => '🏆 Juara / Prestasi',
+                            'partisipasi' => '🎯 Partisipasi (1 Siswa 1 Kompetisi)',
+                        ])
+                        ->default('juara')
+                        ->required(),
+
+                    Toggle::make('publish_to_web')
+                        ->label('Tayangkan ke Website SMAN 1 Gianyar')
+                        ->default(true),
+
+                    Toggle::make('certificate_pending')
+                        ->label('Piagam Menyusul (Belum Dibagikan Panitia)')
+                        ->default(false),
 
                     Textarea::make('curation_note')
                         ->label('Catatan Verifikasi / Petunjuk Revisi / Alasan Penolakan')
@@ -124,6 +142,19 @@ class StudentAchievementResource extends Resource
                         ->searchable()
                         ->preload()
                         ->required(),
+
+                    TextInput::make('student_phone')
+                        ->label('No. HP / WhatsApp Aktif Siswa')
+                        ->tel()
+                        ->placeholder('08xxxxxxxxxx')
+                        ->maxLength(30),
+
+                    Select::make('achievement_event_id')
+                        ->label('Master Ajang / Bank Lomba (Opsional)')
+                        ->options(fn () => AchievementEvent::where('is_active', true)->orderBy('name')->pluck('name', 'id')->toArray())
+                        ->searchable()
+                        ->preload()
+                        ->placeholder('— Pilih dari Bank Lomba —'),
 
                     Select::make('category_id')
                         ->label('Kategori Prestasi')
@@ -223,9 +254,28 @@ class StudentAchievementResource extends Resource
                         ->maxLength(500),
 
                     Textarea::make('description')
-                        ->label('Deskripsi / Catatan Tambahan Lomba')
+                        ->label('Deskripsi / Catatan Tambahan Siswa')
                         ->columnSpanFull()
                         ->rows(3),
+
+                    TextInput::make('story_branch')
+                        ->label('Cabang / Kategori Lomba (Untuk Narasi Web)')
+                        ->maxLength(200),
+
+                    TextInput::make('story_scale')
+                        ->label('Skala / Jumlah Peserta (Untuk Narasi Web)')
+                        ->maxLength(200),
+
+                    Textarea::make('story_quote')
+                        ->label('Kesan Singkat Siswa')
+                        ->columnSpanFull()
+                        ->rows(2),
+
+                    Textarea::make('web_description')
+                        ->label('Narasi Siap Tayang Website SMAN 1 Gianyar')
+                        ->helperText('Jika dikosongkan, sistem akan menyusun narasi otomatis saat disetujui.')
+                        ->columnSpanFull()
+                        ->rows(4),
                 ])
                 ->columns(2),
 
@@ -480,30 +530,72 @@ class StudentAchievementResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('student.phone')
-                    ->label('No. HP Siswa')
+                    ->label('No. HP / WA')
                     ->searchable(query: function (Builder $query, string $search): Builder {
-                        return $query->whereHas('student', fn (Builder $q) => $q->where('phone', 'like', "%{$search}%")->orWhere('parent_phone', 'like', "%{$search}%"));
+                        return $query->where(function (Builder $sub) use ($search) {
+                            $sub->where('student_phone', 'like', "%{$search}%")
+                                ->orWhereHas('student', fn (Builder $q) => $q->where('phone', 'like', "%{$search}%")->orWhere('parent_phone', 'like', "%{$search}%"));
+                        });
                     })
                     ->icon('heroicon-o-chat-bubble-left-ellipsis')
-                    ->color('success')
+                    ->color(fn (StudentAchievement $record): string => filled($record->effectivePhone()) ? 'success' : 'gray')
                     ->weight('medium')
                     ->formatStateUsing(function (StudentAchievement $record): string {
-                        $phone = $record->student?->phone;
-                        if (filled($phone)) return $phone;
-                        $parentPhone = $record->student?->parent_phone;
-                        if (filled($parentPhone)) return $parentPhone . ' (Ortu)';
-                        return '—';
+                        if (filled($record->student_phone)) return $record->student_phone;
+                        if (filled($record->student?->phone)) return $record->student->phone;
+                        if (filled($record->student?->parent_phone)) return $record->student->parent_phone . ' (Ortu)';
+                        return 'Belum ada';
                     })
                     ->url(function (StudentAchievement $record): ?string {
-                        $phone = $record->student?->phone ?: $record->student?->parent_phone;
-                        if (blank($phone)) return null;
-                        $clean = preg_replace('/[^0-9]/', '', $phone);
-                        if (str_starts_with($clean, '0')) $clean = '62' . substr($clean, 1);
-                        return 'https://wa.me/' . $clean;
+                        $phone = $record->effectivePhone();
+                        $name = $record->student?->name ?? 'Siswa';
+                        return AchievementNarrativeService::buildWhatsappUrl(
+                            $phone,
+                            "Halo {$name}, terkait laporan prestasi \"{$record->title}\" di SIMAK DOSMAN."
+                        );
                     })
                     ->openUrlInNewTab()
-                    ->tooltip('Klik untuk chat WhatsApp')
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->tooltip('Klik untuk langsung chat WhatsApp siswa')
+                    ->toggleable(isToggledHiddenByDefault: false),
+
+                TextColumn::make('report_type')
+                    ->label('Jalur & Web')
+                    ->html()
+                    ->state(function (StudentAchievement $record): string {
+                        $badges = [];
+                        if ($record->isParticipation()) {
+                            $badges[] = '<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:0.68rem;font-weight:700;background:#ede9fe;color:#5b21b6;border:1px solid #c4b5fd;white-space:nowrap;">🎯 Partisipasi</span>';
+                        } else {
+                            $badges[] = '<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:0.68rem;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;white-space:nowrap;">🏆 Juara</span>';
+                        }
+                        if ($record->certificate_pending) {
+                            $badges[] = '<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:0.66rem;font-weight:700;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;white-space:nowrap;">⏳ Piagam Menyusul</span>';
+                        }
+                        if ($record->publish_to_web && $record->status === 'approved') {
+                            $badges[] = '<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:0.66rem;font-weight:700;background:#dcfce7;color:#166534;border:1px solid #86efac;white-space:nowrap;">🌐 Tayang Web</span>';
+                        }
+                        return '<div style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px;">' . implode('', $badges) . '</div>';
+                    }),
+
+                TextColumn::make('curation_readiness')
+                    ->label('Ceklis Kurasi')
+                    ->html()
+                    ->state(function (StudentAchievement $record): string {
+                        $check = $record->curationChecklist();
+                        if (! $check['eligible_basic']) {
+                            $label = $record->isParticipation() ? '1S1K (Non-Kurasi)' : 'Sekolah (Non-Kurasi)';
+                            return '<span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:0.68rem;font-weight:700;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;white-space:nowrap;">' . e($label) . '</span>';
+                        }
+                        $pills = [];
+                        foreach ($check['items'] as $it) {
+                            $bg = $it['ok'] ? '#dcfce7' : '#fee2e2';
+                            $fg = $it['ok'] ? '#166534' : '#991b1b';
+                            $bd = $it['ok'] ? '#86efac' : '#fca5a5';
+                            $sym = $it['ok'] ? '✓' : '✗';
+                            $pills[] = '<span title="' . e($it['detail']) . '" style="display:inline-block;padding:1px 5px;border-radius:4px;font-size:0.64rem;font-weight:700;background:' . $bg . ';color:' . $fg . ';border:1px solid ' . $bd . ';white-space:nowrap;">' . $sym . ' ' . e($it['label']) . '</span>';
+                        }
+                        return '<div style="display:flex;flex-wrap:wrap;gap:2px;max-width:165px;">' . implode('', $pills) . '</div><div style="font-size:0.65rem;font-weight:700;color:#475569;margin-top:2px;">Skor: ' . e($check['summary']) . '</div>';
+                    }),
 
                 TextColumn::make('title')
                     ->label('Prestasi / Kejuaraan')
@@ -675,6 +767,27 @@ class StudentAchievementResource extends Resource
                         return $query->whereMonth('achievement_date', $data['value']);
                     }),
 
+                SelectFilter::make('report_type')
+                    ->label('Jalur Laporan')
+                    ->options([
+                        'juara'       => '🏆 Juara / Prestasi',
+                        'partisipasi' => '🎯 Partisipasi (1 Siswa 1 Kompetisi)',
+                    ]),
+
+                SelectFilter::make('certificate_pending')
+                    ->label('Status Piagam')
+                    ->options([
+                        '1' => '⏳ Piagam Menyusul',
+                        '0' => '📄 Piagam Sudah Ada / Reguler',
+                    ]),
+
+                SelectFilter::make('publish_to_web')
+                    ->label('Tayang Website')
+                    ->options([
+                        '1' => '🌐 Tayang di Website',
+                        '0' => '🔒 Arsip Internal Saja',
+                    ]),
+
                 SelectFilter::make('is_curation')
                     ->label('Tipe Pengajuan')
                     ->options([
@@ -726,101 +839,203 @@ class StudentAchievementResource extends Resource
                     ->options(fn () => User::where('role', 'guru')->orderBy('name')->pluck('name', 'id')->toArray()),
             ])
             ->actions([
-                Action::make('edit_pembina')
-                    ->label('Pembina')
-                    ->tooltip('Pilih / Ganti Pembina Ekstra & Ekstrakurikuler')
-                    ->icon('heroicon-o-user-plus')
+                Action::make('quick_verify')
+                    ->label('Verif Cepat')
+                    ->tooltip('Keputusan cepat 1-klik: Partisipasi, Non-Kurasi, Kurasi Puspresnas, atau Minta Lengkapi')
+                    ->icon('heroicon-o-check-badge')
                     ->color('success')
                     ->size('xs')
-                    ->outlined()
-                    ->modalHeading('Pilih / Ganti Pembina Ekstra')
-                    ->modalDescription('Kaitkan prestasi ini dengan Ekstrakurikuler dan Guru Pembina yang sesuai.')
+                    ->modalHeading(fn (StudentAchievement $record) => 'Verifikasi Cepat: ' . Str::limit($record->title, 60))
+                    ->modalDescription(function (StudentAchievement $record): string {
+                        $check = $record->curationChecklist();
+                        $base = $check['eligible_basic']
+                            ? "Kelengkapan Kurasi Puspresnas: {$check['summary']}"
+                            : ($check['reason'] ?: 'Non-Kurasi');
+                        return "Siswa: {$record->student?->name} ({$record->student?->schoolClass?->name}) • {$base}";
+                    })
+                    ->modalSubmitActionLabel('Simpan Keputusan')
+                    ->modalWidth('2xl')
                     ->fillForm(fn (StudentAchievement $record): array => [
-                        'extracurricular_id' => $record->extracurricular_id,
-                        'pembina_id'         => $record->pembina_id,
+                        'decision' => $record->isParticipation()
+                            ? 'partisipasi'
+                            : ($record->level === 'sekolah'
+                                ? 'juara_sekolah'
+                                : ($record->curation_status === 'curated' ? 'juara_kurasi' : 'juara_sekolah')),
+                        'publish_to_web' => $record->isParticipation() ? false : (bool) $record->publish_to_web,
+                        'web_description' => $record->web_description ?: AchievementNarrativeService::generateForWeb($record),
+                        'revision_note' => $record->curation_note,
                     ])
                     ->form([
-                        Select::make('extracurricular_id')
-                            ->label('Ekstrakurikuler Terkait')
-                            ->options(fn () => Extracurricular::with(['pembina', 'teachers'])->orderBy('name')->get()->mapWithKeys(fn (Extracurricular $e) => [
-                                $e->id => $e->name . ($e->pembina_names !== '—' ? " (Pembina: {$e->pembina_names})" : ''),
-                            ])->toArray())
-                            ->searchable()
-                            ->preload()
+                        Select::make('decision')
+                            ->label('Pilih Keputusan Verifikasi')
+                            ->options([
+                                'partisipasi'   => '🎯 ACC Partisipasi (Masuk 1 Siswa 1 Kompetisi, Tidak Tayang Web)',
+                                'juara_sekolah' => '🏅 ACC Prestasi Sekolah (Non-Kurasi)',
+                                'juara_kurasi'  => '⭐ ACC & Tandai Terkurasi Puspresnas / SIMT',
+                                'revisi'        => '⏳ Minta Lengkapi / Perbaiki Berkas',
+                            ])
                             ->live()
-                            ->afterStateUpdated(function ($state, Set $set): void {
-                                if ($state) {
-                                    $extra = Extracurricular::with(['pembina', 'teachers'])->find($state);
-                                    $pembinaId = AchievementPembinaMatcher::resolvePembinaFromExtra($extra);
-                                    if ($pembinaId) {
-                                        $set('pembina_id', $pembinaId);
-                                    }
+                            ->afterStateUpdated(function (?string $state, Set $set): void {
+                                if ($state === 'partisipasi' || $state === 'revisi') {
+                                    $set('publish_to_web', false);
+                                } else {
+                                    $set('publish_to_web', true);
                                 }
                             })
-                            ->placeholder('— Pilih Ekstrakurikuler —'),
+                            ->required(),
 
-                        Select::make('pembina_id')
-                            ->label('Guru Pembina / Pendamping')
-                            ->options(fn () => User::where('role', 'guru')->with('extracurricularsAsTeacher')->orderBy('name')->get()->mapWithKeys(function (User $g) {
-                                $ekstra = $g->extracurricularsAsTeacher?->pluck('name')->implode(', ');
-                                return [$g->id => $g->name . ($ekstra ? " — Pembina {$ekstra}" : ($g->subject ? " ({$g->subject})" : ''))];
-                            })->toArray())
-                            ->searchable()
-                            ->preload()
-                            ->required()
-                            ->placeholder('— Pilih Nama Guru Pembina —'),
+                        Toggle::make('publish_to_web')
+                            ->label('Tayangkan ke Website SMAN 1 Gianyar')
+                            ->visible(fn (Get $get): bool => in_array($get('decision'), ['juara_sekolah', 'juara_kurasi', 'partisipasi'], true)),
+
+                        Textarea::make('web_description')
+                            ->label('Narasi Siap Tayang Website Sekolah (Otomatis — boleh diedit)')
+                            ->rows(4)
+                            ->visible(fn (Get $get): bool => (bool) $get('publish_to_web') && $get('decision') !== 'revisi'),
+
+                        Textarea::make('revision_note')
+                            ->label('Catatan / Berkas yang Harus Dilengkapi Siswa')
+                            ->placeholder('Contoh: Mohon upload scan Piagam yang jelas & tautan pengumuman resmi.')
+                            ->rows(3)
+                            ->required(fn (Get $get): bool => $get('decision') === 'revisi')
+                            ->visible(fn (Get $get): bool => $get('decision') === 'revisi'),
                     ])
                     ->action(function (StudentAchievement $record, array $data): void {
-                        $updatePayload = [
-                            'extracurricular_id' => $data['extracurricular_id'] ?? null,
-                            'pembina_id'         => $data['pembina_id'] ?? null,
-                        ];
-                        $record->update($updatePayload);
+                        $decision = $data['decision'] ?? 'juara_sekolah';
+                        $query = ($record->isBeregu() && filled($record->team_code))
+                            ? StudentAchievement::where('team_code', $record->team_code)
+                            : StudentAchievement::where('id', $record->id);
+                        $studentIds = (clone $query)->pluck('student_id')->filter()->unique()->values()->all();
 
-                        if ($record->isBeregu() && $record->team_code) {
-                            StudentAchievement::where('team_code', $record->team_code)->update($updatePayload);
+                        if ($decision === 'revisi') {
+                            $note = trim((string) ($data['revision_note'] ?? 'Mohon lengkapi berkas laporan prestasi Anda.'));
+                            $affected = $query->update([
+                                'status'             => 'pending',
+                                'curation_status'    => 'revision',
+                                'curation_note'      => $note,
+                                'last_reminded_at'   => now(),
+                                'last_reminded_note' => $note,
+                                'verified_by'        => auth()->id(),
+                                'verified_at'        => now(),
+                            ]);
+                            NotificationService::sendToMany($studentIds, 'Perlu Lengkapi Berkas Prestasi', $note, 'warning', '/siswa/prestasi');
+                            Notification::make()->title("Diminta lengkapi berkas ({$affected} siswa)")->warning()->send();
+                            return;
+                        }
+
+                        $isPart = $decision === 'partisipasi';
+                        $isCurated = $decision === 'juara_kurasi';
+                        $publishWeb = (bool) ($data['publish_to_web'] ?? (! $isPart));
+                        $webDesc = trim((string) ($data['web_description'] ?? ''));
+                        if ($publishWeb && $webDesc === '') {
+                            $webDesc = AchievementNarrativeService::generateForWeb($record);
+                        }
+
+                        $payload = [
+                            'report_type'     => $isPart ? 'partisipasi' : 'juara',
+                            'status'          => 'approved',
+                            'is_curation'     => $isCurated,
+                            'curation_status' => $isCurated ? 'curated' : 'not_curatable',
+                            'curation_note'   => null,
+                            'publish_to_web'  => $publishWeb,
+                            'verified_by'     => auth()->id(),
+                            'verified_at'     => now(),
+                        ];
+                        if ($webDesc !== '') {
+                            $payload['web_description'] = $webDesc;
+                        }
+
+                        $affected = $query->update($payload);
+
+                        $notifTitle = $isPart
+                            ? 'Partisipasi Kompetisi Disetujui'
+                            : ($isCurated ? 'Prestasi Disetujui (Terkurasi Puspresnas)' : 'Prestasi Disetujui');
+                        $notifBody = "Selamat! Laporan \"{$record->title}\" telah diverifikasi dan disetujui admin sekolah.";
+                        NotificationService::sendToMany($studentIds, $notifTitle, $notifBody, 'success', '/siswa/prestasi');
+
+                        if ($publishWeb) {
+                            WebDosmanSyncNotifier::triggerAfterResponse(['reason' => 'achievement_verified']);
                         }
 
                         Notification::make()
-                            ->title('Pembina Ekstra berhasil diperbarui')
+                            ->title("Verifikasi selesai ({$affected} siswa)")
+                            ->body($isPart ? 'Masuk rekap 1 Siswa 1 Kompetisi.' : ($isCurated ? 'Terkurasi Puspresnas' . ($publishWeb ? ' & disinkron ke Website.' : '.') : 'Prestasi Sekolah' . ($publishWeb ? ' & disinkron ke Website.' : '.')))
                             ->success()
                             ->send();
                     }),
 
-                Action::make('edit_description')
-                    ->label(fn (StudentAchievement $record): string => filled($record->description) ? 'Edit Deskripsi' : '+ Deskripsi')
-                    ->tooltip('Tambah / Ubah Deskripsi Prestasi (tampil di Website Sekolah)')
-                    ->icon('heroicon-o-document-text')
-                    ->color(fn (StudentAchievement $record): string => filled($record->description) ? 'gray' : 'warning')
+                Action::make('quick_message')
+                    ->label('Pesan Cepat')
+                    ->tooltip('Kirim pengingat notifikasi aplikasi + tautan WhatsApp ke siswa')
+                    ->icon('heroicon-o-chat-bubble-left-right')
+                    ->color('warning')
                     ->size('xs')
                     ->outlined()
-                    ->modalHeading('Deskripsi / Cerita Prestasi Siswa')
-                    ->modalDescription('Deskripsi ini akan ikut tampil sebagai ulasan kegiatan saat prestasi disinkronkan ke Website SMAN 1 Gianyar.')
-                    ->modalSubmitActionLabel('Simpan Deskripsi')
-                    ->fillForm(fn (StudentAchievement $record): array => [
-                        'description' => $record->description,
-                    ])
+                    ->modalHeading(fn (StudentAchievement $record) => "Pesan Cepat ke {$record->student?->name}")
+                    ->modalDescription(function (StudentAchievement $record): string {
+                        $phone = $record->effectivePhone() ?: 'Belum ada nomor HP';
+                        return "No. HP/WA Siswa: {$phone} • Prestasi: {$record->title}";
+                    })
+                    ->modalSubmitActionLabel('Kirim Pesan')
+                    ->fillForm(function (StudentAchievement $record): array {
+                        $templates = AchievementNarrativeService::quickMessageTemplates($record);
+                        $defaultKey = $record->certificate_pending || blank($record->certificate) ? 'lengkapi_piagam' : 'lengkapi_foto';
+                        return [
+                            'template'      => $defaultKey,
+                            'message'       => $templates[$defaultKey]['body'] ?? '',
+                            'send_push'     => true,
+                            'mark_revision' => false,
+                        ];
+                    })
                     ->form([
-                        Textarea::make('description')
-                            ->label('Deskripsi / Cerita Singkat Prestasi')
-                            ->placeholder('Tuliskan uraian singkat jalannya lomba, karya/inovasi, atau apresiasi...')
-                            ->rows(5)
-                            ->maxLength(2000),
+                        Select::make('template')
+                            ->label('Pilih Template Pesan Cepat')
+                            ->options(fn (StudentAchievement $record) => collect(AchievementNarrativeService::quickMessageTemplates($record))->mapWithKeys(fn ($t, $k) => [$k => $t['label']])->toArray())
+                            ->live()
+                            ->afterStateUpdated(function (?string $state, Set $set, StudentAchievement $record): void {
+                                $templates = AchievementNarrativeService::quickMessageTemplates($record);
+                                if ($state && isset($templates[$state])) {
+                                    $set('message', $templates[$state]['body']);
+                                }
+                            }),
+
+                        Textarea::make('message')
+                            ->label('Isi Pesan ke Siswa')
+                            ->required()
+                            ->rows(4),
+
+                        Toggle::make('send_push')
+                            ->label('Kirim Notifikasi Push ke Aplikasi SIMAK Siswa')
+                            ->default(true),
+
+                        Toggle::make('mark_revision')
+                            ->label('Sekaligus tandai status menjadi "Perlu Revisi / Lengkapi Berkas"')
+                            ->default(false),
                     ])
                     ->action(function (StudentAchievement $record, array $data): void {
-                        $desc = isset($data['description']) ? trim((string) $data['description']) : null;
-                        $desc = ($desc !== '' && $desc !== null) ? $desc : null;
+                        $res = AchievementNarrativeService::sendQuickMessage(
+                            record: $record,
+                            message: (string) $data['message'],
+                            sendPush: (bool) ($data['send_push'] ?? true),
+                            markRevision: (bool) ($data['mark_revision'] ?? false),
+                            actorId: auth()->id()
+                        );
 
-                        $record->update(['description' => $desc]);
+                        $notif = Notification::make()
+                            ->title("Pesan tercatat untuk {$res['affected']} siswa")
+                            ->body(! empty($data['send_push']) ? 'Notifikasi push SIMAK sudah dikirim.' : 'Pesan siap dikirim via WhatsApp.')
+                            ->success();
 
-                        if ($record->isBeregu() && ! empty($record->team_code)) {
-                            StudentAchievement::where('team_code', $record->team_code)->update(['description' => $desc]);
+                        if (! empty($res['wa_url'])) {
+                            $notif->actions([
+                                Action::make('open_wa')
+                                    ->label('Kirim via WhatsApp ↗')
+                                    ->url($res['wa_url'])
+                                    ->openUrlInNewTab(),
+                            ]);
                         }
 
-                        Notification::make()
-                            ->title('Deskripsi prestasi berhasil disimpan')
-                            ->success()
-                            ->send();
+                        $notif->send();
                     }),
 
                 ViewAction::make()
@@ -832,6 +1047,143 @@ class StudentAchievementResource extends Resource
                     ->outlined(),
 
                 ActionGroup::make([
+                    Action::make('edit_pembina')
+                        ->label('Pilih / Ganti Pembina & Ekstra')
+                        ->icon('heroicon-o-user-plus')
+                        ->color('success')
+                        ->modalHeading('Pilih / Ganti Pembina Ekstra')
+                        ->modalDescription('Kaitkan prestasi ini dengan Ekstrakurikuler dan Guru Pembina yang sesuai.')
+                        ->fillForm(fn (StudentAchievement $record): array => [
+                            'extracurricular_id' => $record->extracurricular_id,
+                            'pembina_id'         => $record->pembina_id,
+                        ])
+                        ->form([
+                            Select::make('extracurricular_id')
+                                ->label('Ekstrakurikuler Terkait')
+                                ->options(fn () => Extracurricular::with(['pembina', 'teachers'])->orderBy('name')->get()->mapWithKeys(fn (Extracurricular $e) => [
+                                    $e->id => $e->name . ($e->pembina_names !== '—' ? " (Pembina: {$e->pembina_names})" : ''),
+                                ])->toArray())
+                                ->searchable()
+                                ->preload()
+                                ->live()
+                                ->afterStateUpdated(function ($state, Set $set): void {
+                                    if ($state) {
+                                        $extra = Extracurricular::with(['pembina', 'teachers'])->find($state);
+                                        $pembinaId = AchievementPembinaMatcher::resolvePembinaFromExtra($extra);
+                                        if ($pembinaId) {
+                                            $set('pembina_id', $pembinaId);
+                                        }
+                                    }
+                                })
+                                ->placeholder('— Pilih Ekstrakurikuler —'),
+
+                            Select::make('pembina_id')
+                                ->label('Guru Pembina / Pendamping')
+                                ->options(fn () => User::where('role', 'guru')->with('extracurricularsAsTeacher')->orderBy('name')->get()->mapWithKeys(function (User $g) {
+                                    $ekstra = $g->extracurricularsAsTeacher?->pluck('name')->implode(', ');
+                                    return [$g->id => $g->name . ($ekstra ? " — Pembina {$ekstra}" : ($g->subject ? " ({$g->subject})" : ''))];
+                                })->toArray())
+                                ->searchable()
+                                ->preload()
+                                ->required()
+                                ->placeholder('— Pilih Nama Guru Pembina —'),
+                        ])
+                        ->action(function (StudentAchievement $record, array $data): void {
+                            $updatePayload = [
+                                'extracurricular_id' => $data['extracurricular_id'] ?? null,
+                                'pembina_id'         => $data['pembina_id'] ?? null,
+                            ];
+                            $record->update($updatePayload);
+
+                            if ($record->isBeregu() && $record->team_code) {
+                                StudentAchievement::where('team_code', $record->team_code)->update($updatePayload);
+                            }
+
+                            Notification::make()
+                                ->title('Pembina Ekstra berhasil diperbarui')
+                                ->success()
+                                ->send();
+                        }),
+
+                    Action::make('edit_description')
+                        ->label('Edit Narasi Website & Deskripsi')
+                        ->icon('heroicon-o-document-text')
+                        ->color('info')
+                        ->modalHeading('Edit Narasi Website & Deskripsi Prestasi')
+                        ->modalSubmitActionLabel('Simpan Narasi')
+                        ->fillForm(fn (StudentAchievement $record): array => [
+                            'publish_to_web'  => (bool) $record->publish_to_web,
+                            'web_description' => $record->web_description ?: AchievementNarrativeService::generateForWeb($record),
+                            'description'     => $record->description,
+                        ])
+                        ->form([
+                            Toggle::make('publish_to_web')
+                                ->label('Tayangkan ke Website SMAN 1 Gianyar'),
+                            Textarea::make('web_description')
+                                ->label('Narasi Siap Tayang Website')
+                                ->rows(5)
+                                ->maxLength(3000),
+                            Textarea::make('description')
+                                ->label('Catatan / Deskripsi Asli Siswa')
+                                ->rows(3)
+                                ->maxLength(2000),
+                        ])
+                        ->action(function (StudentAchievement $record, array $data): void {
+                            $payload = [
+                                'publish_to_web'  => (bool) ($data['publish_to_web'] ?? false),
+                                'web_description' => trim((string) ($data['web_description'] ?? '')) ?: null,
+                                'description'     => trim((string) ($data['description'] ?? '')) ?: null,
+                            ];
+                            $record->update($payload);
+                            if ($record->isBeregu() && ! empty($record->team_code)) {
+                                StudentAchievement::where('team_code', $record->team_code)->update($payload);
+                            }
+                            if ($payload['publish_to_web'] && $record->status === 'approved') {
+                                WebDosmanSyncNotifier::triggerAfterResponse(['reason' => 'achievement_narrative_updated']);
+                            }
+                            Notification::make()->title('Narasi prestasi berhasil disimpan')->success()->send();
+                        }),
+
+                    Action::make('save_to_master_event')
+                        ->label('Simpan ke Bank Lomba')
+                        ->icon('heroicon-o-building-library')
+                        ->color('primary')
+                        ->visible(fn (StudentAchievement $record): bool => empty($record->achievement_event_id))
+                        ->modalHeading('Jadikan Ajang di Bank Lomba')
+                        ->fillForm(fn (StudentAchievement $record): array => [
+                            'name'                 => $record->event_name ?: $record->title,
+                            'organizer'            => $record->organizer,
+                            'level'                => $record->level ?: 'kabupaten',
+                            'field_category'       => $record->field_category ?: 'akademik',
+                            'curation_eligibility' => $record->curation_status === 'curated' ? 'curated_simt' : ($record->level === 'sekolah' ? 'not_curatable' : 'candidate'),
+                            'event_url'            => $record->event_url,
+                        ])
+                        ->form([
+                            TextInput::make('name')->label('Nama Ajang')->required()->maxLength(200),
+                            TextInput::make('organizer')->label('Penyelenggara')->maxLength(200),
+                            Select::make('level')->label('Tingkat')->options([
+                                'sekolah' => 'Sekolah', 'kabupaten' => 'Kabupaten/Kota', 'provinsi' => 'Provinsi', 'nasional' => 'Nasional', 'internasional' => 'Internasional',
+                            ])->required(),
+                            Select::make('field_category')->label('Rumpun Bidang')->options([
+                                'akademik' => 'Akademik', 'sains_riset' => 'Sains & Riset', 'olahraga' => 'Olahraga', 'seni_budaya' => 'Seni & Budaya', 'bahasa_debat' => 'Bahasa & Debat', 'keagamaan' => 'Keagamaan', 'lainnya' => 'Lainnya',
+                            ]),
+                            Select::make('curation_eligibility')->label('Status Kurasi SIMT')->options([
+                                'curated_simt' => '✅ Sudah Terkurasi Resmi di SIMT',
+                                'candidate' => '🟡 Kandidat / Perlu Dicek di SIMT',
+                                'not_curatable' => '⚪ Tidak Bisa Dikurasi',
+                            ])->required(),
+                            TextInput::make('event_url')->label('Link Resmi Ajang')->url()->maxLength(500),
+                        ])
+                        ->action(function (StudentAchievement $record, array $data): void {
+                            $event = AchievementEvent::create([
+                                ...$data,
+                                'is_active'  => true,
+                                'created_by' => auth()->id(),
+                            ]);
+                            $record->update(['achievement_event_id' => $event->id]);
+                            Notification::make()->title("Ajang \"{$event->name}\" ditambahkan ke Bank Lomba")->success()->send();
+                        }),
+
                     Action::make('link_to_team')
                         ->label('Gabungkan ke Tim / Prestasi Lain')
                         ->icon('heroicon-o-link')
@@ -1055,7 +1407,7 @@ class StudentAchievementResource extends Resource
 
         return $query
             ->whereIn('id', $representativeIds ?: [0])
-            ->with(['student.schoolClass', 'category', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina']);
+            ->with(['student.schoolClass', 'category', 'achievementEvent', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina']);
     }
 
     public static function getPages(): array

@@ -9,7 +9,10 @@ use App\Models\ActivityLog;
 use App\Models\Extracurricular;
 use App\Models\StudentAchievement;
 use App\Models\User;
+use App\Services\AchievementNarrativeService;
 use App\Services\AchievementPembinaMatcher;
+use App\Services\NotificationService;
+use App\Services\WebDosmanSyncNotifier;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -127,6 +130,69 @@ class ViewStudentAchievement extends ViewRecord
                         ->success()
                         ->send();
                 }),
+
+            Action::make('quick_message')
+                ->label('Pesan Cepat ke Siswa')
+                ->icon('heroicon-o-chat-bubble-left-right')
+                ->color('warning')
+                ->modalHeading(fn (StudentAchievement $record) => "Pesan Cepat ke {$record->student?->name}")
+                ->modalDescription(fn (StudentAchievement $record) => 'No. HP/WA: ' . ($record->effectivePhone() ?: 'Belum tersedia'))
+                ->modalSubmitActionLabel('Kirim Pesan')
+                ->fillForm(function (StudentAchievement $record): array {
+                    $templates = AchievementNarrativeService::quickMessageTemplates($record);
+                    $defaultKey = $record->certificate_pending || blank($record->certificate) ? 'lengkapi_piagam' : 'lengkapi_foto';
+                    return [
+                        'template'      => $defaultKey,
+                        'message'       => $templates[$defaultKey]['body'] ?? '',
+                        'send_push'     => true,
+                        'mark_revision' => false,
+                    ];
+                })
+                ->form([
+                    Select::make('template')
+                        ->label('Template Pesan Cepat')
+                        ->options(fn (StudentAchievement $record) => collect(AchievementNarrativeService::quickMessageTemplates($record))->mapWithKeys(fn ($t, $k) => [$k => $t['label']])->toArray())
+                        ->live()
+                        ->afterStateUpdated(function (?string $state, Set $set, StudentAchievement $record): void {
+                            $templates = AchievementNarrativeService::quickMessageTemplates($record);
+                            if ($state && isset($templates[$state])) {
+                                $set('message', $templates[$state]['body']);
+                            }
+                        }),
+                    Textarea::make('message')->label('Isi Pesan')->required()->rows(4),
+                    Toggle::make('send_push')->label('Kirim Notifikasi Push ke HP Siswa (SIMAK)')->default(true),
+                    Toggle::make('mark_revision')->label('Tandai sebagai "Perlu Revisi / Lengkapi Berkas"')->default(false),
+                ])
+                ->action(function (StudentAchievement $record, array $data): void {
+                    $res = AchievementNarrativeService::sendQuickMessage(
+                        record: $record,
+                        message: (string) $data['message'],
+                        sendPush: (bool) ($data['send_push'] ?? true),
+                        markRevision: (bool) ($data['mark_revision'] ?? false),
+                        actorId: auth()->id()
+                    );
+                    $notif = Notification::make()
+                        ->title("Pesan terkirim ({$res['affected']} siswa)")
+                        ->success();
+                    if (! empty($res['wa_url'])) {
+                        $notif->actions([
+                            Action::make('open_wa')->label('Buka WhatsApp ↗')->url($res['wa_url'])->openUrlInNewTab(),
+                        ]);
+                    }
+                    $notif->send();
+                }),
+
+            Action::make('chat_wa')
+                ->label('Chat WhatsApp')
+                ->icon('heroicon-o-chat-bubble-left-ellipsis')
+                ->color('success')
+                ->outlined()
+                ->visible(fn (StudentAchievement $record): bool => filled(AchievementNarrativeService::normalizeWhatsappNumber($record->effectivePhone())))
+                ->url(fn (StudentAchievement $record): ?string => AchievementNarrativeService::buildWhatsappUrl(
+                    $record->effectivePhone(),
+                    "Halo {$record->student?->name}, terkait laporan prestasi \"{$record->title}\" di SIMAK DOSMAN."
+                ))
+                ->openUrlInNewTab(),
 
             Action::make('back')
                 ->label('Kembali ke Daftar')
@@ -762,44 +828,91 @@ class ViewStudentAchievement extends ViewRecord
                 ->modalDescription(function (StudentAchievement $record): string {
                     if ($record->isBeregu()) {
                         $count = $record->team_members->count();
-                        return "Prestasi beregu ini akan disetujui untuk SELURUH tim ({$count} siswa) dan disematkan otomatis ke Website SMAN 1 Gianyar.";
+                        return "Prestasi beregu ini akan disetujui untuk SELURUH tim ({$count} siswa).";
                     }
-                    return 'Prestasi siswa ini akan disetujui, masuk Rekapitulasi Sekolah, dan disematkan otomatis ke Website SMAN 1 Gianyar.';
+                    return 'Pilih status kurasi, tayang Website Sekolah, dan periksa narasi otomatis sebelum menyetujui.';
                 })
                 ->modalSubmitActionLabel('Setujui & Sahkan')
+                ->modalWidth('2xl')
                 ->fillForm(fn (StudentAchievement $record): array => [
-                    'is_curated' => $record->curation_status === 'curated' || (bool) $record->is_curation,
+                    'report_type'     => $record->isParticipation() ? 'partisipasi' : 'juara',
+                    'is_curated'      => $record->curation_status === 'curated' || (bool) $record->is_curation,
+                    'publish_to_web'  => $record->isParticipation() ? false : (bool) $record->publish_to_web,
+                    'web_description' => $record->web_description ?: AchievementNarrativeService::generateForWeb($record),
                 ])
                 ->form([
+                    Select::make('report_type')
+                        ->label('Jalur Laporan')
+                        ->options([
+                            'juara'       => '🏆 Juara / Prestasi',
+                            'partisipasi' => '🎯 Partisipasi (1 Siswa 1 Kompetisi)',
+                        ])
+                        ->live()
+                        ->afterStateUpdated(function (?string $state, Set $set): void {
+                            if ($state === 'partisipasi') {
+                                $set('is_curated', false);
+                                $set('publish_to_web', false);
+                            }
+                        })
+                        ->required(),
                     Toggle::make('is_curated')
                         ->label('Lomba Terkurasi Puspresnas / Kemendikdasmen')
-                        ->helperText('Aktifkan bila lomba ini berstatus Kurasi Puspresnas. Di Website SMAN 1 Gianyar akan tampil dengan tampilan kartu eksklusif & tag "Terkurasi Puspresnas".')
+                        ->helperText('Aktifkan bila lomba ini berstatus Kurasi Puspresnas. Di Website SMAN 1 Gianyar akan tampil dengan tag "Terkurasi Puspresnas".')
                         ->onColor('warning')
                         ->offColor('gray'),
+                    Toggle::make('publish_to_web')
+                        ->label('Tayangkan ke Website SMAN 1 Gianyar')
+                        ->default(true),
+                    Textarea::make('web_description')
+                        ->label('Narasi Siap Tayang Website Sekolah (Otomatis — boleh diedit)')
+                        ->rows(4),
                 ])
                 ->action(function (StudentAchievement $record, array $data): void {
-                    $isCurated = (bool) ($data['is_curated'] ?? false);
+                    $isPart = ($data['report_type'] ?? 'juara') === 'partisipasi';
+                    $isCurated = ! $isPart && (bool) ($data['is_curated'] ?? false);
+                    $publishWeb = ! $isPart && (bool) ($data['publish_to_web'] ?? true);
+                    $webDesc = trim((string) ($data['web_description'] ?? ''));
+                    if ($publishWeb && $webDesc === '') {
+                        $webDesc = AchievementNarrativeService::generateForWeb($record);
+                    }
                     $updatePayload = [
+                        'report_type'     => $isPart ? 'partisipasi' : 'juara',
                         'status'          => 'approved',
                         'is_curation'     => $isCurated,
                         'curation_status' => $isCurated ? 'curated' : 'not_curatable',
                         'curation_note'   => null,
+                        'publish_to_web'  => $publishWeb,
                         'verified_by'     => auth()->id(),
                         'verified_at'     => now(),
                     ];
+                    if ($webDesc !== '') {
+                        $updatePayload['web_description'] = $webDesc;
+                    }
 
                     if ($record->isBeregu() && ! empty($record->team_code)) {
-                        $affected = StudentAchievement::where('team_code', $record->team_code)->update($updatePayload);
+                        $query = StudentAchievement::where('team_code', $record->team_code);
                     } elseif ($record->isBeregu()) {
-                        $affected = StudentAchievement::where('participation_type', 'beregu')
+                        $query = StudentAchievement::where('participation_type', 'beregu')
                             ->where('title', $record->title)
-                            ->where('achievement_date', $record->achievement_date)
-                            ->update($updatePayload);
+                            ->where('achievement_date', $record->achievement_date);
                     } else {
-                        $record->update($updatePayload);
-                        $affected = 1;
+                        $query = StudentAchievement::where('id', $record->id);
                     }
-                    $badgeInfo = $isCurated ? ' • Terkurasi Puspresnas' : ' • Non-Kurasi';
+                    $studentIds = (clone $query)->pluck('student_id')->filter()->unique()->values()->all();
+                    $affected = $query->update($updatePayload);
+
+                    NotificationService::sendToMany(
+                        $studentIds,
+                        $isPart ? 'Partisipasi Kompetisi Disetujui' : 'Prestasi Siswa Disetujui',
+                        "Selamat! Laporan \"{$record->title}\" telah disetujui admin sekolah.",
+                        'success',
+                        '/siswa/prestasi'
+                    );
+                    if ($publishWeb) {
+                        WebDosmanSyncNotifier::triggerAfterResponse(['reason' => 'achievement_approved']);
+                    }
+
+                    $badgeInfo = $isPart ? ' • Partisipasi' : ($isCurated ? ' • Terkurasi Puspresnas' : ' • Non-Kurasi');
                     $record->loadMissing('student.schoolClass');
                     ActivityLog::record('achievement_approve', $record, [
                         'channel'      => 'admin',

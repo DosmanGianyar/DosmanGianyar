@@ -7,8 +7,10 @@ use App\Models\AchievementCategory;
 use App\Models\Extracurricular;
 use App\Models\StudentAchievement;
 use App\Models\User;
+use App\Services\AchievementNarrativeService;
 use App\Services\AchievementPembinaMatcher;
 use App\Services\ImageService;
+use App\Services\OrangtuaSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -60,6 +62,13 @@ class AchievementController extends Controller
     {
         $rules = [
             'is_curation'                 => 'nullable|boolean',
+            'report_type'                 => 'nullable|in:juara,partisipasi',
+            'achievement_event_id'        => 'nullable|exists:achievement_events,id',
+            'student_phone'               => 'nullable|string|max:30',
+            'certificate_pending'         => 'nullable|boolean',
+            'story_branch'                => 'nullable|string|max:200',
+            'story_scale'                 => 'nullable|string|max:200',
+            'story_quote'                 => 'nullable|string|max:600',
             'title'                       => 'required|string|max:200',
             'event_name'                  => 'nullable|string|max:200',
             'organizer'                   => 'nullable|string|max:200',
@@ -116,10 +125,27 @@ class AchievementController extends Controller
         $teamMemberIds = $data['team_member_ids'] ?? [];
         unset($data['team_member_ids']);
 
-        $data['student_id']     = $siswa->id;
-        $data['status']         = 'pending';
-        $data['curation_status']= 'pending';
-        $data['is_curation']    = false; // Ditentukan oleh Admin/Tim Kurasi Sekolah saat verifikasi
+        $rawPhone = filled($data['student_phone'] ?? null) ? trim((string) $data['student_phone']) : trim((string) ($siswa->phone ?? ''));
+        $normalizedPhone = $rawPhone !== '' ? (OrangtuaSyncService::normalizePhone($rawPhone) ?: $rawPhone) : null;
+        if ($normalizedPhone !== null && blank($siswa->phone)) {
+            $conflictParent = User::where('role', 'orangtua')->where('phone', $normalizedPhone)->exists();
+            if (! $conflictParent) {
+                $siswa->update(['phone' => $normalizedPhone]);
+            }
+        }
+
+        $reportType = ($data['report_type'] ?? 'juara') === 'partisipasi' ? 'partisipasi' : 'juara';
+        $data['student_id']          = $siswa->id;
+        $data['student_phone']       = $normalizedPhone;
+        $data['report_type']         = $reportType;
+        $data['certificate_pending'] = $request->hasFile('certificate') ? false : $request->boolean('certificate_pending');
+        $data['status']              = 'pending';
+        $data['curation_status']     = $reportType === 'partisipasi' ? 'not_curatable' : 'pending';
+        $data['is_curation']         = false; // Ditentukan oleh Admin/Tim Kurasi Sekolah saat verifikasi
+        $data['publish_to_web']      = $reportType !== 'partisipasi';
+        if ($reportType === 'partisipasi' && blank($data['rank'] ?? null)) {
+            $data['rank'] = 'Peserta';
+        }
 
         if (empty($data['extracurricular_id'])) {
             $matched = AchievementPembinaMatcher::matchForAchievement(
@@ -172,7 +198,14 @@ class AchievementController extends Controller
             $data['team_code'] = 'TEAM-' . strtoupper(\Illuminate\Support\Str::random(8)) . '-' . time();
         }
 
-        StudentAchievement::create($data);
+        $achievement = StudentAchievement::create($data);
+        $achievement->load(['category', 'achievementEvent', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina', 'student.schoolClass']);
+
+        if ($reportType === 'juara' && blank($achievement->web_description)) {
+            $generatedWebDesc = AchievementNarrativeService::generateForWeb($achievement);
+            $achievement->update(['web_description' => $generatedWebDesc]);
+            $data['web_description'] = $generatedWebDesc;
+        }
 
         // Jika beregu dan ada anggota tim yang dipilih, buatkan record otomatis untuk setiap anggota tim
         if (($data['participation_type'] ?? 'individu') === 'beregu' && ! empty($teamMemberIds)) {

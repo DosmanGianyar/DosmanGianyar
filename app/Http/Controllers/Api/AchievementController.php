@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AchievementCategory;
+use App\Models\AchievementEvent;
 use App\Models\Extracurricular;
 use App\Models\StudentAchievement;
 use App\Models\User;
+use App\Services\AchievementNarrativeService;
 use App\Services\AchievementPembinaMatcher;
 use App\Services\ImageService;
+use App\Services\OrangtuaSyncService;
 use App\Services\StudentDataService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,6 +54,8 @@ class AchievementController extends Controller
             'categories'       => $cats,
             'pembinas'         => $this->getPembinaOptions(),
             'extracurriculars' => $this->getExtracurricularOptions(),
+            'events'           => $this->getEventOptions(),
+            'student_phone'    => Auth::user()?->phone,
         ]);
     }
 
@@ -62,8 +67,28 @@ class AchievementController extends Controller
         $payload = StudentDataService::achievements($siswa);
         $payload['pembinas']         = $this->getPembinaOptions();
         $payload['extracurriculars'] = $this->getExtracurricularOptions();
+        $payload['events']           = $this->getEventOptions();
 
         return response()->json($payload);
+    }
+
+    protected function getEventOptions(): array
+    {
+        return AchievementEvent::where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(fn (AchievementEvent $ev) => [
+                'id'                         => $ev->id,
+                'name'                       => $ev->name,
+                'organizer'                  => $ev->organizer,
+                'field_category'             => $ev->field_category,
+                'level'                      => $ev->level,
+                'curation_eligibility'       => $ev->curation_eligibility,
+                'curation_eligibility_label' => $ev->curationEligibilityLabel(),
+                'event_url'                  => $ev->event_url,
+            ])
+            ->values()
+            ->toArray();
     }
 
     protected function getPembinaOptions(): array
@@ -108,13 +133,20 @@ class AchievementController extends Controller
     public function store(Request $request): JsonResponse
     {
         $rules = [
-            'is_curation'        => 'nullable|boolean',
-            'title'              => 'required|string|max:200',
-            'event_name'         => 'nullable|string|max:200',
-            'organizer'          => 'nullable|string|max:200',
-            'category_id'        => 'required|exists:achievement_categories,id',
-            'extracurricular_id' => 'nullable|exists:extracurriculars,id',
-            'pembina_id'         => 'required|exists:users,id',
+            'is_curation'          => 'nullable|boolean',
+            'report_type'          => 'nullable|in:juara,partisipasi',
+            'achievement_event_id' => 'nullable|exists:achievement_events,id',
+            'student_phone'        => 'nullable|string|max:30',
+            'certificate_pending'  => 'nullable|boolean',
+            'story_branch'         => 'nullable|string|max:200',
+            'story_scale'          => 'nullable|string|max:200',
+            'story_quote'          => 'nullable|string|max:600',
+            'title'                => 'required|string|max:200',
+            'event_name'           => 'nullable|string|max:200',
+            'organizer'            => 'nullable|string|max:200',
+            'category_id'          => 'required|exists:achievement_categories,id',
+            'extracurricular_id'   => 'nullable|exists:extracurriculars,id',
+            'pembina_id'           => 'required|exists:users,id',
             'field_category'     => 'nullable|string|in:sains_riset,olahraga,seni_budaya,bahasa_debat,keagamaan,akademik,lainnya',
             'level'              => 'required|in:sekolah,kabupaten,provinsi,nasional,internasional',
             'rank'               => 'nullable|string|max:50',
@@ -182,13 +214,66 @@ class AchievementController extends Controller
         /** @var \App\Models\User $siswa */
         $siswa = Auth::user();
 
+        $rawPhone = trim((string) ($data['student_phone'] ?? ''));
+        if ($rawPhone === '') {
+            $rawPhone = trim((string) ($siswa->phone ?? ''));
+        }
+        $phoneDigits = preg_replace('/[^0-9]/', '', $rawPhone) ?? '';
+        if ($rawPhone === '' || strlen($phoneDigits) < 9 || strlen($phoneDigits) > 15) {
+            return response()->json([
+                'message' => 'Nomor HP / WhatsApp aktif siswa wajib diisi (minimal 9–15 digit angka).',
+                'errors'  => [
+                    'student_phone' => ['Nomor HP / WhatsApp aktif siswa wajib diisi (minimal 9–15 digit angka).'],
+                ],
+            ], 422);
+        }
+        $normalizedPhone = OrangtuaSyncService::normalizePhone($rawPhone) ?: $phoneDigits;
+        $data['student_phone'] = $normalizedPhone;
+
+        // Sinkronkan ke profil siswa jika kosong dan tidak bentrok dengan akun orangtua
+        if (blank($siswa->phone)) {
+            $conflictParent = User::where('role', 'orangtua')->where('phone', $normalizedPhone)->exists();
+            if (! $conflictParent) {
+                $siswa->update(['phone' => $normalizedPhone]);
+            }
+        }
+
+        if (! empty($data['achievement_event_id'])) {
+            $masterEvent = AchievementEvent::find($data['achievement_event_id']);
+            if ($masterEvent) {
+                if (blank($data['event_name'] ?? null)) {
+                    $data['event_name'] = $masterEvent->name;
+                }
+                if (blank($data['organizer'] ?? null) && filled($masterEvent->organizer)) {
+                    $data['organizer'] = $masterEvent->organizer;
+                }
+                if (blank($data['event_url'] ?? null) && filled($masterEvent->event_url)) {
+                    $data['event_url'] = $masterEvent->event_url;
+                }
+                if (blank($data['field_category'] ?? null) && filled($masterEvent->field_category)) {
+                    $data['field_category'] = $masterEvent->field_category;
+                }
+            }
+        }
+
+        $reportType = ($data['report_type'] ?? 'juara') === 'partisipasi' ? 'partisipasi' : 'juara';
+        $data['report_type']         = $reportType;
+        $data['certificate_pending'] = $request->boolean('certificate_pending');
+        if ($request->hasFile('certificate')) {
+            $data['certificate_pending'] = false;
+        }
+
         $teamMemberIds = $data['team_member_ids'] ?? [];
         unset($data['team_member_ids']);
 
         $data['student_id']      = $siswa->id;
         $data['status']          = 'pending';
-        $data['curation_status'] = 'pending';
-        $data['is_curation']    = false; // Ditentukan oleh Admin/Tim Kurasi Sekolah saat verifikasi
+        $data['curation_status'] = $reportType === 'partisipasi' ? 'not_curatable' : 'pending';
+        $data['is_curation']     = false; // Ditentukan oleh Admin/Tim Kurasi Sekolah saat verifikasi
+        $data['publish_to_web']  = $reportType !== 'partisipasi';
+        if ($reportType === 'partisipasi' && blank($data['rank'] ?? null)) {
+            $data['rank'] = 'Peserta';
+        }
 
         if (empty($data['extracurricular_id'])) {
             $matched = AchievementPembinaMatcher::matchForAchievement(
@@ -265,7 +350,15 @@ class AchievementController extends Controller
         }
 
         $achievement = StudentAchievement::create($data);
-        $achievement->load(['category', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina']);
+        $achievement->load(['category', 'achievementEvent', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina', 'student.schoolClass']);
+
+        $generatedWebDesc = $reportType === 'juara'
+            ? AchievementNarrativeService::generateForWeb($achievement)
+            : null;
+        if ($generatedWebDesc !== null && blank($achievement->web_description)) {
+            $achievement->update(['web_description' => $generatedWebDesc]);
+            $data['web_description'] = $generatedWebDesc;
+        }
 
         if (($data['participation_type'] ?? 'individu') === 'beregu' && ! empty($teamMemberIds)) {
             foreach ($teamMemberIds as $memberId) {
@@ -278,9 +371,121 @@ class AchievementController extends Controller
             }
         }
 
+        $msg = $reportType === 'partisipasi'
+            ? 'Laporan keikutsertaan kompetisi berhasil dikirim untuk program 1 Siswa 1 Kompetisi!'
+            : 'Laporan prestasi & berkas berhasil dikirim! Admin akan meninjau dan menentukan status kurasi prestasi Anda.';
+
         return response()->json([
-            'message'     => 'Laporan prestasi & berkas berhasil dikirim! Admin akan meninjau dan menentukan status kurasi prestasi Anda.',
-            'achievement' => StudentDataService::formatAchievement($achievement),
+            'message'     => $msg,
+            'achievement' => StudentDataService::formatAchievement($achievement->fresh(['category', 'achievementEvent', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina'])),
         ], 201);
+    }
+
+    public function supplement(Request $request, StudentAchievement $achievement): JsonResponse
+    {
+        /** @var \App\Models\User $siswa */
+        $siswa = Auth::user();
+
+        if ((int) $achievement->student_id !== (int) $siswa->id) {
+            return response()->json(['message' => 'Anda tidak berwenang mengubah laporan ini.'], 403);
+        }
+
+        if (! $achievement->canStudentSupplement()) {
+            return response()->json(['message' => 'Laporan ini sudah final dan tidak dapat diubah lagi.'], 422);
+        }
+
+        $validated = $request->validate([
+            'student_phone'       => 'nullable|string|max:30',
+            'rank'                => 'nullable|string|max:50',
+            'event_url'           => 'nullable|string|max:500',
+            'description'         => 'nullable|string|max:2000',
+            'story_branch'        => 'nullable|string|max:200',
+            'story_scale'         => 'nullable|string|max:200',
+            'story_quote'         => 'nullable|string|max:600',
+            'certificate_pending' => 'nullable|boolean',
+            'certificate'         => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
+            'photos'              => 'nullable|array|max:5',
+            'photos.*'            => 'image|max:10240',
+            'photo'               => 'nullable|image|max:10240',
+        ], [
+            'certificate.mimes' => 'Sertifikat / piagam harus berformat PDF, JPG, atau PNG.',
+            'certificate.max'   => 'Ukuran file sertifikat maksimal 10 MB.',
+            'photos.max'        => 'Maksimal 5 foto kegiatan untuk setiap prestasi.',
+        ]);
+
+        $updatePayload = [];
+
+        if (array_key_exists('student_phone', $validated) && filled($validated['student_phone'])) {
+            $digits = preg_replace('/[^0-9]/', '', (string) $validated['student_phone']) ?? '';
+            if (strlen($digits) < 9 || strlen($digits) > 15) {
+                return response()->json([
+                    'message' => 'Nomor HP / WhatsApp siswa harus 9–15 digit angka.',
+                ], 422);
+            }
+            $norm = OrangtuaSyncService::normalizePhone((string) $validated['student_phone']) ?: $digits;
+            $updatePayload['student_phone'] = $norm;
+            if (blank($siswa->phone) && ! User::where('role', 'orangtua')->where('phone', $norm)->exists()) {
+                $siswa->update(['phone' => $norm]);
+            }
+        }
+
+        foreach (['rank', 'event_url', 'description', 'story_branch', 'story_scale', 'story_quote'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $updatePayload[$field] = filled($validated[$field]) ? trim((string) $validated[$field]) : null;
+            }
+        }
+
+        if ($request->hasFile('certificate')) {
+            $updatePayload['certificate'] = $request->file('certificate')->store('achievements/certificates/' . $siswa->id, 'public');
+            $updatePayload['certificate_pending'] = false;
+        } elseif ($request->has('certificate_pending')) {
+            $updatePayload['certificate_pending'] = $request->boolean('certificate_pending');
+        }
+
+        $newPhotos = [];
+        if ($request->hasFile('photos')) {
+            $rawFiles = $request->file('photos');
+            $files = is_array($rawFiles) ? array_slice($rawFiles, 0, 5) : [$rawFiles];
+            foreach ($files as $img) {
+                if ($img && $img->isValid()) {
+                    $newPhotos[] = ImageService::store($img, 'achievements/photos/' . $siswa->id, 1280, 80);
+                }
+            }
+        } elseif ($request->hasFile('photo')) {
+            $newPhotos[] = ImageService::store($request->file('photo'), 'achievements/photos/' . $siswa->id, 1280, 80);
+        }
+
+        if (! empty($newPhotos)) {
+            $merged = array_values(array_slice(array_unique(array_merge($achievement->activityPhotoPaths(), $newPhotos)), 0, 5));
+            $updatePayload['photos'] = $merged;
+            $updatePayload['photo'] = $merged[0] ?? $achievement->photo;
+        }
+
+        // Jika sebelumnya diminta revisi, kembalikan ke antrean tunggu verifikasi
+        if ($achievement->curation_status === 'revision') {
+            $updatePayload['status'] = 'pending';
+            $updatePayload['curation_status'] = $achievement->isParticipation() ? 'not_curatable' : 'pending';
+        }
+
+        if (! empty($updatePayload)) {
+            if ($achievement->isBeregu() && filled($achievement->team_code)) {
+                StudentAchievement::where('team_code', $achievement->team_code)->update($updatePayload);
+            } else {
+                $achievement->update($updatePayload);
+            }
+        }
+
+        $achievement->refresh();
+        if (! $achievement->isParticipation()) {
+            $narrative = AchievementNarrativeService::generateForWeb($achievement);
+            $achievement->update(['web_description' => $narrative]);
+        }
+
+        $achievement->load(['category', 'achievementEvent', 'pembina', 'extracurricular.teachers', 'extracurricular.pembina']);
+
+        return response()->json([
+            'message'     => 'Berkas / data prestasi berhasil dilengkapi dan dikirim ulang ke admin.',
+            'achievement' => StudentDataService::formatAchievement($achievement),
+        ]);
     }
 }

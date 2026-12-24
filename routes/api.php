@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ForgotAttendanceController;
 use App\Http\Controllers\Api\GradeController;
 use App\Http\Controllers\Api\GuruExtracurricularController;
 use App\Http\Controllers\Api\GuruLegerApiController;
+use App\Http\Controllers\Api\GuruHomeroomCompetitionController;
 use App\Http\Controllers\Api\GuruHomeroomExtracurricularController;
 use App\Http\Controllers\Api\GuruHomeroomParentLoginController;
 use App\Http\Controllers\Api\HomeroomConsultationController;
@@ -136,8 +137,9 @@ Route::prefix('v1')->group(function () {
             // Prestasi
             Route::get('/achievement-categories', [AchievementController::class, 'categories']);
             Route::get('/achievements/categories', [AchievementController::class, 'categories']);
-            Route::get('/achievements',            [AchievementController::class, 'index']);
-            Route::post('/achievements',           [AchievementController::class, 'store']);
+            Route::get('/achievements',                          [AchievementController::class, 'index']);
+            Route::post('/achievements',                         [AchievementController::class, 'store']);
+            Route::post('/achievements/{achievement}/supplement', [AchievementController::class, 'supplement']);
             Route::get('/students/search',         [AchievementController::class, 'searchStudents'])->middleware('throttle:60,1');
 
             // Nilai / Rapor
@@ -301,6 +303,8 @@ Route::prefix('v1')->group(function () {
                 Route::get('/guru/homeroom/extracurriculars',         [GuruHomeroomExtracurricularController::class, 'index']);
                 // Status Login Akun Orang Tua Kelas Wali
                 Route::get('/guru/homeroom/parent-logins',            [GuruHomeroomParentLoginController::class, 'index']);
+                // Pantauan Program 1 Siswa 1 Kompetisi Kelas Wali
+                Route::get('/guru/homeroom/competitions',             [GuruHomeroomCompetitionController::class, 'index']);
             });
 
             // Kesiswaan Summary

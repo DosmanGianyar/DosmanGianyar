@@ -595,6 +595,7 @@ class WebDosmanIntegrationController extends Controller
                 'pembina:id,name',
             ])
             ->where('status', 'approved')
+            ->where('publish_to_web', true)
             ->orderByDesc('achievement_date')
             ->orderByDesc('id')
             ->get();
@@ -688,7 +689,10 @@ class WebDosmanIntegrationController extends Controller
                 'achievement_date' => $primary->achievement_date ? $primary->achievement_date->format('Y-m-d') : null,
                 'extracurricular_name' => $primary->extracurricular?->name ? trim((string) $primary->extracurricular->name) : '',
                 'pembina_names' => $pembinaNames,
-                'description' => trim((string) ($primary->description ?? '')),
+                'description' => trim((string) (
+                    $primary->web_description
+                        ?: ($primary->description ?: \App\Services\AchievementNarrativeService::generateForWeb($primary))
+                )),
                 'students' => array_values($group['students_map']),
                 'photo_key' => $photoKey,
                 'photo_url' => $photoUrl,

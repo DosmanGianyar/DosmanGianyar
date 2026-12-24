@@ -16,6 +16,7 @@ import 'guru_permit_screen.dart';
 import 'guru_sarpras_screen.dart';
 import 'guru_leger_screen.dart';
 import 'guru_homeroom_extracurricular_screen.dart';
+import 'guru_homeroom_competition_screen.dart';
 import 'guru_homeroom_parent_login_screen.dart';
 import 'guru_homeroom_consultation_screen.dart';
 import '../kesiswaan/school_regulation_screen.dart';
@@ -899,6 +900,14 @@ class _GuruHomeScreenState extends State<GuruHomeScreen> {
         'color': const Color(0xFF7C3AED),
         'bg': const Color(0xFFEDE9FE),
         'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuruHomeroomParentLoginScreen())),
+      },
+      {
+        'title': '1 Siswa 1 Kompetisi',
+        'subtitle': 'Progres Lomba Kelas',
+        'icon': Icons.flag_rounded,
+        'color': const Color(0xFFD97706),
+        'bg': const Color(0xFFFEF3C7),
+        'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuruHomeroomCompetitionScreen())),
       },
     ];
 

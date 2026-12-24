@@ -106,6 +106,49 @@
                 Informasi Utama Prestasi & Perlombaan
             </h4>
 
+            {{-- Jalur Pelaporan (Juara vs Partisipasi 1S1K) --}}
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Jalur Pelaporan <span class="text-red-500">*</span></label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="flex items-start gap-3 p-3.5 border-2 rounded-2xl cursor-pointer transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/70 border-gray-200">
+                        <input type="radio" name="report_type" value="juara" {{ old('report_type', 'juara') === 'juara' ? 'checked' : '' }} class="mt-0.5 text-blue-600 focus:ring-blue-500">
+                        <div>
+                            <span class="text-xs font-extrabold text-gray-900 block">🏆 Juara / Peraih Prestasi</span>
+                            <span class="text-[10px] text-gray-500 font-normal">Meraih juara/medali/harapan. Dapat tayang di Website Sekolah & diajukan Kurasi.</span>
+                        </div>
+                    </label>
+                    <label class="flex items-start gap-3 p-3.5 border-2 rounded-2xl cursor-pointer transition-all has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50/70 border-gray-200">
+                        <input type="radio" name="report_type" value="partisipasi" {{ old('report_type') === 'partisipasi' ? 'checked' : '' }} class="mt-0.5 text-emerald-600 focus:ring-emerald-500">
+                        <div>
+                            <span class="text-xs font-extrabold text-gray-900 block">🎯 Partisipasi (1 Siswa 1 Kompetisi)</span>
+                            <span class="text-[10px] text-gray-500 font-normal">Sudah mengikuti lomba sebagai peserta/finalis (tidak tayang di Website).</span>
+                        </div>
+                    </label>
+                </div>
+                @error('report_type') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+            </div>
+
+            {{-- No. HP / WhatsApp Siswa & Status Piagam --}}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">No. HP / WhatsApp Aktif Siswa <span class="text-red-500">*</span></label>
+                    <input type="tel" name="student_phone" value="{{ old('student_phone', auth()->user()->phone) }}" required maxlength="30"
+                        placeholder="Contoh: 081234567890"
+                        class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('student_phone') border-red-400 @enderror">
+                    <p class="text-[10px] text-gray-500 mt-1">Wajib aktif agar Admin dapat menghubungi jika berkas/data perlu dilengkapi.</p>
+                    @error('student_phone') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div class="md:pt-5">
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/70 cursor-pointer">
+                        <input type="checkbox" name="certificate_pending" value="1" {{ old('certificate_pending') ? 'checked' : '' }} class="mt-0.5 rounded text-amber-600 focus:ring-amber-500">
+                        <div>
+                            <span class="text-xs font-bold text-amber-900 block">⏳ Piagam / Sertifikat Menyusul</span>
+                            <span class="text-[10px] text-amber-800">Centang jika lomba baru selesai dan piagam belum terbit (dapat dilengkapi nanti).</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
             {{-- Judul Prestasi --}}
             <div>
                 <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Judul Capaian / Nama Lomba <span class="text-red-500">*</span></label>

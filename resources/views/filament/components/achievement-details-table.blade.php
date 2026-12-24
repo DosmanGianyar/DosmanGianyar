@@ -248,6 +248,120 @@ style="width: 100% !important; box-sizing: border-box !important;">
         @endif
     </div>
 
+    @php
+        $check = $record->curationChecklist();
+        $effPhone = $record->effectivePhone();
+        $waDirectUrl = \App\Services\AchievementNarrativeService::buildWhatsappUrl(
+            $effPhone,
+            "Halo {$record->student?->name}, terkait laporan prestasi \"{$record->title}\" di SIMAK DOSMAN."
+        );
+        $previewPhotos = $record->activityPhotoUrls();
+        $webPreviewText = $record->web_description ?: \App\Services\AchievementNarrativeService::generateForWeb($record);
+    @endphp
+
+    <!-- Panel Ringkasan Pemeriksaan Cepat Admin -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;">
+        <!-- Kontak Siswa & Pengingat Terakhir -->
+        <div style="padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.25);">
+            <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 8px;">
+                Kontak Siswa &amp; Jalur Laporan
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
+                @if($record->isParticipation())
+                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #ede9fe; color: #5b21b6;">🎯 Partisipasi (1S1K)</span>
+                @else
+                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #fef3c7; color: #92400e;">🏆 Juara / Prestasi</span>
+                @endif
+                @if($record->certificate_pending)
+                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #ffedd5; color: #9a3412;">⏳ Piagam Menyusul</span>
+                @endif
+                @if($record->publish_to_web)
+                    <span style="padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; background: #dcfce7; color: #166534;">🌐 Tayang Web</span>
+                @endif
+            </div>
+            <div style="font-size: 0.85rem; font-weight: 700; margin-bottom: 6px;">
+                No. HP/WA: {{ $effPhone ?: 'Belum tersedia' }}
+            </div>
+            @if($waDirectUrl)
+                <a href="{{ $waDirectUrl }}" target="_blank" rel="noopener noreferrer"
+                   style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 8px; background: #059669; color: #ffffff; font-size: 0.75rem; font-weight: 700; text-decoration: none;">
+                    💬 Chat WhatsApp Sekarang ↗
+                </a>
+            @endif
+            @if($record->last_reminded_at)
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(148,163,184,0.3); font-size: 0.73rem; color: #cbd5e1;">
+                    <strong>Pesan terakhir ({{ $record->last_reminded_at->translatedFormat('d M Y, H:i') }}):</strong>
+                    <div style="margin-top: 2px; font-style: italic;">{{ \Illuminate\Support\Str::limit($record->last_reminded_note, 140) }}</div>
+                </div>
+            @endif
+        </div>
+
+        <!-- Lampu Kelengkapan 4 Syarat Kurasi Puspresnas -->
+        <div style="padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.25);">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                <span style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8;">
+                    4 Syarat Kurasi Puspresnas
+                </span>
+                <span style="font-size: 0.75rem; font-weight: 800; color: {{ $check['eligible_basic'] ? '#38bdf8' : '#94a3b8' }};">
+                    {{ $check['eligible_basic'] ? 'Skor ' . $check['summary'] : 'Non-Kurasi' }}
+                </span>
+            </div>
+            @if(!$check['eligible_basic'] && $check['reason'])
+                <div style="font-size: 0.75rem; color: #fcd34d; margin-bottom: 8px;">
+                    ℹ️ {{ $check['reason'] }}
+                </div>
+            @endif
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                @foreach($check['items'] as $item)
+                    <div style="padding: 6px 8px; border-radius: 8px; font-size: 0.74rem; border: 1px solid {{ $item['ok'] ? 'rgba(16,185,129,0.5)' : 'rgba(239,68,68,0.45)' }}; background: {{ $item['ok'] ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.1)' }};">
+                        <div style="font-weight: 800; color: {{ $item['ok'] ? '#34d399' : '#f87171' }};">
+                            {{ $item['ok'] ? '✓' : '✗' }} {{ $item['label'] }}
+                        </div>
+                        <div style="font-size: 0.68rem; color: #cbd5e1; margin-top: 1px;">{{ $item['detail'] }}</div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <!-- Narasi Website Sekolah -->
+        <div style="padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.25);">
+            <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 6px;">
+                Preview Narasi Website Sekolah
+            </div>
+            <div style="font-size: 0.76rem; line-height: 1.45; white-space: pre-line; max-height: 130px; overflow-y: auto; color: #e2e8f0;">
+                {{ $webPreviewText }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Preview Foto & Piagam Berdampingan -->
+    @if(count($previewPhotos) > 0 || $certUrl)
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;">
+            @foreach($previewPhotos as $idx => $pUrl)
+                <button type="button" @click="openDoc('{{ $pUrl }}', 'Foto Kegiatan #{{ $idx + 1 }}', 'image')"
+                        style="text-align: left; padding: 8px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.35); background: rgba(15,23,42,0.2); cursor: pointer;">
+                    <img src="{{ $pUrl }}" alt="Foto Kegiatan {{ $idx + 1 }}" style="width: 100%; height: 150px; object-fit: cover; border-radius: 6px; display: block;">
+                    <div style="font-size: 0.72rem; font-weight: 700; margin-top: 6px; color: #38bdf8;">📷 Foto Kegiatan #{{ $idx + 1 }} (Klik perbesar)</div>
+                </button>
+            @endforeach
+            @if($certUrl)
+                @php $certIsPdf = str_ends_with(strtolower(explode('?', $certUrl)[0]), '.pdf'); @endphp
+                <button type="button" @click="openDoc('{{ $certUrl }}', 'Piagam / Sertifikat', '{{ $certIsPdf ? 'pdf' : 'image' }}')"
+                        style="text-align: left; padding: 8px; border-radius: 10px; border: 1px solid rgba(16,185,129,0.45); background: rgba(16,185,129,0.08); cursor: pointer;">
+                    @if(!$certIsPdf)
+                        <img src="{{ $certUrl }}" alt="Piagam" style="width: 100%; height: 150px; object-fit: cover; border-radius: 6px; display: block;">
+                    @else
+                        <div style="height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 6px; background: rgba(15,23,42,0.35); color: #34d399; font-weight: 800;">
+                            <span style="font-size: 2rem;">📄</span>
+                            <span style="font-size: 0.78rem; margin-top: 4px;">Dokumen Piagam (PDF)</span>
+                        </div>
+                    @endif
+                    <div style="font-size: 0.72rem; font-weight: 700; margin-top: 6px; color: #34d399;">📜 Piagam / Sertifikat (Klik perbesar)</div>
+                </button>
+            @endif
+        </div>
+    @endif
+
     <!-- Tabel Rincian Tagihan Menurun (No. 1 s/d 13) -->
     <div style="overflow-x: auto; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.15);">
         <table class="sims-tagihan-table">

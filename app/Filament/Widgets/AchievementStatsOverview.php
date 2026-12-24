@@ -44,6 +44,16 @@ class AchievementStatsOverview extends BaseWidget
             fn ($group) => $group->pluck('student_id')->filter()->unique()->count()
         );
         $uniqueStudents          = $allMatching->pluck('student_id')->filter()->unique()->count();
+        $totalActiveStudents     = \App\Models\User::whereIn('role', ['siswa', 'pengelola'])->count();
+        $participatingStudents   = StudentAchievement::query()
+            ->where('status', '!=', 'rejected')
+            ->distinct()
+            ->pluck('student_id')
+            ->filter()
+            ->count();
+        $participationPct        = $totalActiveStudents > 0
+            ? round(($participatingStudents / $totalActiveStudents) * 100, 1)
+            : 0;
 
         $gradeLabel = $grade === 'all' ? '' : " (Kelas {$grade})";
 
@@ -63,9 +73,9 @@ class AchievementStatsOverview extends BaseWidget
                 ->descriptionIcon('heroicon-m-trophy')
                 ->color('warning'),
 
-            Stat::make('Jumlah Total Berkas Siswa' . $gradeLabel, number_format((clone $approvedQuery)->count()) . ' Berkas')
-                ->description('Termasuk seluruh berkas anggota tim beregu')
-                ->descriptionIcon('heroicon-m-document-text')
+            Stat::make('1 Siswa 1 Kompetisi', "{$participatingStudents}/{$totalActiveStudents} ({$participationPct}%)")
+                ->description('Siswa dengan laporan juara maupun partisipasi')
+                ->descriptionIcon('heroicon-m-flag')
                 ->color('info'),
         ];
     }

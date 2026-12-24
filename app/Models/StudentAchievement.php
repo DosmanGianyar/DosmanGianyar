@@ -9,14 +9,18 @@ class StudentAchievement extends Model
 {
     protected $fillable = [
         'achievement_code',
-        'student_id', 'category_id', 'extracurricular_id', 'pembina_id',
-        'title', 'description',
+        'student_id', 'student_phone', 'category_id', 'achievement_event_id',
+        'extracurricular_id', 'pembina_id',
+        'title', 'description', 'web_description',
+        'story_branch', 'story_scale', 'story_quote',
         'event_name', 'organizer', 'field_category', 'participation_type', 'team_code',
-        'achievement_date', 'level', 'rank', 'photo', 'photos', 'certificate',
+        'achievement_date', 'level', 'rank', 'photo', 'photos',
+        'certificate', 'certificate_pending',
         'event_url', 'assignment_letter',
-        'status', 'curation_status', 'curation_note',
+        'status', 'publish_to_web', 'curation_status', 'curation_note',
+        'last_reminded_at', 'last_reminded_note',
         'verified_by', 'verified_at', 'rejection_reason',
-        'is_curation',
+        'is_curation', 'report_type',
         'doc_standard_checklist', 'doc_standard_file', 'doc_standard_url',
         'selection_level', 'selection_level_file', 'selection_level_url',
         'frequency_consistency', 'frequency_consistency_file', 'frequency_consistency_url',
@@ -77,7 +81,10 @@ class StudentAchievement extends Model
     protected $casts = [
         'achievement_date'       => 'date',
         'verified_at'            => 'datetime',
+        'last_reminded_at'       => 'datetime',
         'is_curation'            => 'boolean',
+        'certificate_pending'    => 'boolean',
+        'publish_to_web'         => 'boolean',
         'doc_standard_checklist' => 'array',
         'reward_types'           => 'array',
         'photos'                 => 'array',
@@ -129,6 +136,48 @@ class StudentAchievement extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(AchievementCategory::class, 'category_id');
+    }
+
+    public function achievementEvent(): BelongsTo
+    {
+        return $this->belongsTo(AchievementEvent::class, 'achievement_event_id');
+    }
+
+    public function isParticipation(): bool
+    {
+        return $this->report_type === 'partisipasi';
+    }
+
+    public function reportTypeLabel(): string
+    {
+        return $this->isParticipation()
+            ? 'Partisipasi (1 Siswa 1 Kompetisi)'
+            : 'Juara / Prestasi';
+    }
+
+    public function effectivePhone(): ?string
+    {
+        if (filled($this->student_phone)) {
+            return trim((string) $this->student_phone);
+        }
+        if (filled($this->student?->phone)) {
+            return trim((string) $this->student->phone);
+        }
+        if (filled($this->student?->parent_phone)) {
+            return trim((string) $this->student->parent_phone);
+        }
+        return null;
+    }
+
+    public function curationChecklist(): array
+    {
+        return \App\Services\AchievementNarrativeService::curationChecklist($this);
+    }
+
+    public function canStudentSupplement(): bool
+    {
+        return $this->status !== 'rejected'
+            && ($this->status === 'pending' || $this->curation_status === 'revision' || (bool) $this->certificate_pending);
     }
 
     public function verifier(): BelongsTo
